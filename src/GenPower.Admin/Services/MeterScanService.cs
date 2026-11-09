@@ -18,7 +18,8 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
 {
     private readonly ITimeLimitedDataProtector protector = protection.CreateProtector("GenPower.MeterScan.v1").ToTimeLimitedDataProtector();
     private sealed record ScanReceipt(string Actor, string FileName, string Period, string? MeterId,
-        string? SubscriptionId, decimal? SuggestedValue, decimal? Confidence, string Status, string MatchMethod);
+        string? SubscriptionId, decimal? SuggestedValue, decimal? Confidence, string Status, string MatchMethod,
+        IReadOnlyList<MeterCounterCandidate>? Counters = null);
 
     public async Task<MeterScanReviewViewModel> ScanAsync(IFormFile photo, string period, string actor, CancellationToken ct)
     {
@@ -29,7 +30,9 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         var analysis = MeterImageAnalyzer.Analyze(result, subscriptions.Select(x => new MeterIdentity(x.Meter!.Id, x.Meter.MeterNumber)));
         var subscription = subscriptions.SingleOrDefault(x => x.Meter!.Id == analysis.MeterId);
         var receipt = new ScanReceipt(actor, stored.FileName, period, analysis.MeterId, subscription?.Id,
-            analysis.Value, analysis.Confidence, analysis.Status, subscription is null ? "" : "Photo");
+            analysis.Value, analysis.Confidence, analysis.Status, subscription is null ? "" : "Photo",
+            result.Counters?.Where(c => c.MeterNumber.Length == 0 || subscriptions.Any(s =>
+                MeterImageAnalyzer.NormalizeNumber(s.Meter!.MeterNumber) == MeterImageAnalyzer.NormalizeNumber(c.MeterNumber))).Take(4).ToList());
         return BuildPreview(Protect(receipt), receipt, subscription);
     }
 
@@ -43,6 +46,16 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         var subscription = matches[0];
         if (receipt.MeterId is not null && (receipt.MeterId != subscription.Meter!.Id || receipt.SubscriptionId != subscription.Id))
             throw new BusinessRuleException("This photo was identified as a different meter. Start again with the correct photo.");
+        if (receipt.Counters is not null)
+        {
+            var ownCounter = receipt.Counters.Where(c => MeterImageAnalyzer.NormalizeNumber(c.MeterNumber)
+                == MeterImageAnalyzer.NormalizeNumber(subscription.Meter!.MeterNumber)).ToList();
+            receipt = receipt with
+            {
+                SuggestedValue = ownCounter.Count == 1 ? ownCounter[0].Value : null,
+                Confidence = ownCounter.Count == 1 ? ownCounter[0].Confidence : null
+            };
+        }
         var serialIsSuggestion = decimal.TryParse(subscription.Meter!.MeterNumber, NumberStyles.None,
             CultureInfo.InvariantCulture, out var serial) && serial == receipt.SuggestedValue;
         receipt = receipt with
@@ -80,7 +93,8 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
 
     private async Task<Subscription?> FindSubscription(ScanReceipt receipt, CancellationToken ct)
     {
-        if (receipt.MeterId is null) return null;
+        if (receipt.MeterId is null)
+            return null;
         var subscription = (await ActiveSubscriptions(ct)).SingleOrDefault(x => x.Id == receipt.SubscriptionId && x.Meter!.Id == receipt.MeterId);
         return subscription ?? throw new BusinessRuleException("The meter assignment changed. Scan the photo again before recording a reading.");
     }
@@ -91,7 +105,8 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(token) || token.Length > 16000) throw new CryptographicException();
+            if (string.IsNullOrWhiteSpace(token) || token.Length > 16000)
+                throw new CryptographicException();
             var receipt = JsonSerializer.Deserialize<ScanReceipt>(protector.Unprotect(token, out _));
             if (receipt is null || receipt.Actor != actor || !File.Exists(photos.Resolve(receipt.FileName)))
                 throw new CryptographicException();
@@ -105,8 +120,13 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
 
     private static MeterScanReviewViewModel BuildPreview(string token, ScanReceipt receipt, Subscription? subscription) => new()
     {
-        Token = token, Period = receipt.Period, Subscription = subscription,
-        Value = receipt.SuggestedValue, SuggestedValue = receipt.SuggestedValue,
-        Confidence = receipt.Confidence, OcrStatus = receipt.Status, MatchMethod = receipt.MatchMethod
+        Token = token,
+        Period = receipt.Period,
+        Subscription = subscription,
+        Value = receipt.SuggestedValue,
+        SuggestedValue = receipt.SuggestedValue,
+        Confidence = receipt.Confidence,
+        OcrStatus = receipt.Status,
+        MatchMethod = receipt.MatchMethod
     };
 }

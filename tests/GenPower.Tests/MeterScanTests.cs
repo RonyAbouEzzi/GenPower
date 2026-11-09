@@ -14,11 +14,17 @@ public sealed class MeterScanTests
 {
     internal static MeterOcrResult Read(params string[] lines)
     {
-        var payload = JsonSerializer.Serialize(new { readResult = new { blocks = new[] { new { lines = lines.Select(text => new
+        var payload = JsonSerializer.Serialize(new
+        {
+            readResult = new
+            {
+                blocks = new[] { new { lines = lines.Select(text => new
         {
             text,
             words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => new { text = word, confidence = .98m })
-        }) } } } });
+        }) } }
+            }
+        });
         using var document = JsonDocument.Parse(payload);
         return AzureMeterOcrService.Parse(document.RootElement);
     }
@@ -187,11 +193,38 @@ public sealed class MeterScanTests
         Assert.Null((await fixture.Service.ScanAsync(ScanFixture.Photo(), DateTime.UtcNow.ToString("yyyy-MM"), "collector-a", default)).Subscription);
     }
 
+    [Fact]
+    public async Task Exact_meter_selection_from_a_multi_meter_photo_loads_only_its_own_counter()
+    {
+        using var fixture = new ScanFixture(new(null, null, "", Counters:
+            [new("MT-42", 12345, .98m, "Review"), new("MT-99", 67890, .98m, "Review")]));
+        fixture.Repository.Subscriptions.Add(ScanFixture.Subscription("subscription-b", "meter-b", "MT-99"));
+        var preview = await fixture.Service.ScanAsync(ScanFixture.Photo(), DateTime.UtcNow.ToString("yyyy-MM"), "collector-a", default);
+        Assert.Null(preview.Subscription);
+        Assert.Null(preview.Value);
+        var selected = await fixture.Service.IdentifyAsync(preview.Token, "MT-99", "collector-a", default);
+        Assert.Equal("subscription-b", selected.Subscription!.Id);
+        Assert.Equal(67890m, selected.Value);
+        Assert.Equal(1000m, selected.Subscription.Meter!.LastReading);
+    }
+
+    [Fact]
+    public async Task An_unseen_meter_never_inherits_another_photographed_meters_counter()
+    {
+        using var fixture = new ScanFixture(new(null, null, "", Counters: [new("not-assigned", 12345, .98m, "Review")]));
+        var preview = await fixture.Service.ScanAsync(ScanFixture.Photo(), DateTime.UtcNow.ToString("yyyy-MM"), "collector-a", default);
+        var selected = await fixture.Service.IdentifyAsync(preview.Token, "MT-42", "collector-a", default);
+        Assert.Null(selected.Value);
+    }
+
     private sealed class ScanFixture : IDisposable
     {
         private readonly string directory = Directory.CreateTempSubdirectory("GenPowerScan-").FullName;
         public StubRepository Repository { get; } = new();
-        public MeterScanService Service { get; }
+        public MeterScanService Service
+        {
+            get;
+        }
         public ScanFixture(MeterOcrResult result)
         {
             Repository.Subscriptions.Add(Subscription("subscription-a", "meter-a", "MT-42"));
@@ -200,10 +233,32 @@ public sealed class MeterScanTests
         }
         public static Subscription Subscription(string id, string meterId, string number) => new()
         {
-            Id = id, CustomerId = "resident-a", BillingType = "Metered", Status = "Active",
-            Customer = new() { Id = "resident-a", FullName = "Rami Haddad", Email = "rami@example.test" },
-            Generator = new() { Name = "Hamra" }, Plan = new() { Name = "Metered 5A" },
-            Meter = new() { Id = meterId, SubscriptionId = id, MeterNumber = number, InitialReading = 1000, LastReading = 1000 }
+            Id = id,
+            CustomerId = "resident-a",
+            BillingType = "Metered",
+            Status = "Active",
+            Customer = new()
+            {
+                Id = "resident-a",
+                FullName = "Rami Haddad",
+                Email = "rami@example.test"
+            },
+            Generator = new()
+            {
+                Name = "Hamra"
+            },
+            Plan = new()
+            {
+                Name = "Metered 5A"
+            },
+            Meter = new()
+            {
+                Id = meterId,
+                SubscriptionId = id,
+                MeterNumber = number,
+                InitialReading = 1000,
+                LastReading = 1000
+            }
         };
         public static IFormFile Photo()
         {

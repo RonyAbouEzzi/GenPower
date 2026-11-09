@@ -61,7 +61,7 @@ Meter readings offer two separate entry paths:
 
 If a meter cannot be identified, the photo screen asks for its exact meter number or a clearer photo. It never guesses a resident. After confirmation, the resident's meter history receives the previous value, new value, and consumption through RabbitMQ. See `docs/METER-READINGS.md` for the complete flow and its checks.
 
-If no credentials are configured or the API is unavailable, the screen clearly requests manual entry. The real HTTP integration and response parser are implemented; a live Azure call still needs your credentials and representative meter-photo validation. No API key is bundled.
+If no credentials are configured or the API is unavailable, the screen clearly requests manual entry. Live Azure recognition has been verified with five real meter photos. Mechanical black and red digits are combined as a whole number (012366 → 12366 kWh), with focused enhancement for unclear digits and mandatory human review. No API key or private photo is bundled.
 
 ## Map locations and generator coverage
 

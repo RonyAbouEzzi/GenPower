@@ -17,20 +17,26 @@ public static class MeterImageAnalyzer
 
     public static MeterImageAnalysis Analyze(MeterOcrResult result, IEnumerable<MeterIdentity> registered)
     {
+        if (result.Counters is { Count: > 0 })
+            return AnalyzeCounters(result, registered);
         var lines = result.Lines ?? [];
         var matches = new Dictionary<string, (MeterIdentity Meter, HashSet<int> Lines)>();
         foreach (var meter in registered)
         {
             var normalized = string.Concat(meter.Number.Where(char.IsLetterOrDigit));
-            if (normalized.Length == 0) continue;
+            if (normalized.Length == 0)
+                continue;
             var pattern = @"(?<![\p{L}\p{N}])" + string.Join(@"[\s\-_/.:]*", normalized.Select(c => Regex.Escape(c.ToString()))) + @"(?![\p{L}\p{N}])";
             for (var i = 0; i < lines.Count; i++)
             {
                 var serialContext = SerialLabel.IsMatch(lines[i].Text) || (i > 0 && SerialLabelOnly.IsMatch(lines[i - 1].Text.Trim()));
                 // A numeric LCD value alone must never identify a customer's meter.
-                if (normalized.All(char.IsDigit) && !serialContext) continue;
-                if (!Regex.IsMatch(lines[i].Text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                if (!matches.TryGetValue(meter.Id, out var match)) match = (meter, []);
+                if (normalized.All(char.IsDigit) && !serialContext)
+                    continue;
+                if (!Regex.IsMatch(lines[i].Text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    continue;
+                if (!matches.TryGetValue(meter.Id, out var match))
+                    match = (meter, []);
                 match.Lines.Add(i);
                 matches[meter.Id] = match;
             }
@@ -46,6 +52,25 @@ public static class MeterImageAnalyzer
         return new(found.Id, found.Number, reading.SuggestedValue, reading.Confidence, reading.Status);
     }
 
+    public static string NormalizeNumber(string number) => string.Concat(number.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+
+    private static MeterImageAnalysis AnalyzeCounters(MeterOcrResult result, IEnumerable<MeterIdentity> registered)
+    {
+        var counters = result.Counters!;
+        var matches = registered.Where(m => counters.Any(c => c.MeterNumber.Length > 0
+            && NormalizeNumber(c.MeterNumber) == NormalizeNumber(m.Number))).ToList();
+        if (matches.Count > 1)
+            return new(null, null, null, null, "Multiple assigned meters were detected. Enter the exact meter number to load its resident and its own reading.", true);
+        if (matches.Count == 0)
+            return new(null, null, null, null, "No assigned meter was identified. Enter the exact meter number printed after NO. or upload a clearer photo.");
+        var meter = matches[0];
+        var found = counters.Where(c => NormalizeNumber(c.MeterNumber) == NormalizeNumber(meter.Number)).ToList();
+        if (found.Count != 1)
+            return new(meter.Id, meter.Number, null, null, "The meter appears more than once. Enter its reading manually.");
+        var counter = found[0];
+        return new(meter.Id, meter.Number, counter.Value, counter.Confidence, counter.Status);
+    }
+
     public static MeterOcrResult SuggestReading(IReadOnlyList<MeterOcrLine> lines, ISet<int>? excluded = null)
     {
         var candidates = new List<(decimal Value, decimal Confidence, bool HasUnit)>();
@@ -53,11 +78,13 @@ public static class MeterImageAnalyzer
         {
             var line = lines[i];
             if (excluded?.Contains(i) == true || SerialLabel.IsMatch(line.Text) || Rating.IsMatch(line.Text)
-                || (i > 0 && SerialLabelOnly.IsMatch(lines[i - 1].Text.Trim()))) continue;
+                || (i > 0 && SerialLabelOnly.IsMatch(lines[i - 1].Text.Trim())))
+                continue;
             foreach (var word in line.Words)
             {
                 var match = Number.Match(word.Text.Trim());
-                if (!match.Success || word.Confidence < .60m) continue;
+                if (!match.Success || word.Confidence < .60m)
+                    continue;
                 if (decimal.TryParse(match.Groups["value"].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
                     && value <= 99999999999m)
                     candidates.Add((value, word.Confidence, line.Text.Contains("kWh", StringComparison.OrdinalIgnoreCase)));

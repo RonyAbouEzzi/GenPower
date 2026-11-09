@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "scope": "isolated MySQL and RabbitMQ; real Azure OCR; real MVC forms",
+  "checks": [
+    "Login admin@genpower.test",
+    "Login collector@genpower.test",
+    "Actual MVC photo upload matches NO. serial to its assigned resident",
+    "Black plus red digits produce 12366 whole kWh",
+    "Previous confirmed kWh comes from the database",
+    "Scanning alone creates no draft or invoice",
+    "Another collector cannot view the protected photo",
+    "Anonymous photo access requires login",
+    "A cumulative value below the database previous reading is rejected",
+    "Saved reading uses the protected subscription rather than a posted resident",
+    "Photo save creates only an unconfirmed draft",
+    "Explicitly confirmed whole reading reaches the resident with previous and new kWh"
+  ],
+  "live_photos_checked": 5,
+  "complete_counters_matched": 6,
+  "private_photos_or_keys_in_repository": false
+}

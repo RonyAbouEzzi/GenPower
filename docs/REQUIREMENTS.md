@@ -15,7 +15,7 @@ Source: *Advanced Programming — Project, Academic year 2026–2027*, supplied 
 | 9 | SignalR | Authenticated hubs, customer groups, in-page updates after message commits, reconnect handling |
 | 10 | Reports and export | Filtered Chart.js bar chart, monthly statistics, generator summary table, real .xlsx export using the same report result |
 | 11 | Validation, errors, logging | Data annotations, unobtrusive browser validation, service rules, database constraints, anti-forgery protection, message logs, audit logs, friendly validation errors |
-| 12 | External AI/advanced API | Azure AI Vision Image Analysis Read adapter; separate photo-first meter-number identification and optional-photo manual entry; previous/new kWh preview, suggested reading/confidence, required human verification; live call requires your own credentials |
+| 12 | External AI/advanced API | Azure AI Vision Image Analysis Read adapter; separate photo-first meter-number identification and optional-photo manual entry; previous/new kWh preview, suggested reading/confidence, required human verification; live Azure recognition verified on five photos; deployers configure their own credentials |
 | 13 | Online payment and result message | Stripe-hosted test-card checkout, server-verified results, signed webhooks and recovery, amount/owner checks, private receipts, duplicate-payment protection, result event, Admin ledger and paid-invoice return event |
 
 ## Submission artifacts

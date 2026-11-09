@@ -1,5 +1,11 @@
 # Verification record
 
+## Mechanical meter OCR update — 9 November 2026
+
+**79 .NET tests passed, none skipped**, including real MySQL/RabbitMQ integration. Debug and Release builds completed with zero warnings and errors. All five supplied real photos were processed through Azure; all six complete counters matched their expected whole-number readings. The first counter is 012366 → 12366 kWh.
+
+The actual MVC photo upload was separately tested with live Azure: meter-number lookup, database previous value, protected photo access, invalid decreasing value rejection, draft saving, explicit confirmation, and delivery of previous/new readings through RabbitMQ. No database migration or data reset is needed. Raw photos, serials, private OCR responses, and keys are excluded from the repository. See `evidence/mechanical-ocr-tests.json` and `evidence/mechanical-ocr-http.json`. Earlier verification records below describe previous versions.
+
 Verified on Windows on 7–8 November 2026, using .NET SDK 10.0.403 / ASP.NET runtime 10.0.14, MySQL 8.0.42, and RabbitMQ 4.4.0. Tests used an isolated local MySQL instance and broker, separate from the user's existing databases.
 
 ## Automated checks
@@ -61,7 +67,7 @@ The browser checked upload without selecting a resident, exact-number resident l
 
 ## Explicit remaining external checks
 
-**Azure OCR:** the real API adapter is implemented and its request/response handling is covered with an injected HTTP response. No real Azure endpoint/key was provided. A live paid/external call and OCR accuracy on representative Lebanese meter photos remain to be checked after you configure your resource. Manual fallback is implemented, but should not be presented as a completed live AI demonstration.
+**Azure OCR:** superseded by the live verification on 9 November 2026. Five supplied photos were processed with the configured Azure resource, and all six complete counters matched the expected whole-number readings. The actual MVC upload/confirmation flow was also exercised against Azure, isolated MySQL, and RabbitMQ. See `METER-READINGS.md` and `evidence/mechanical-ocr-http.json`.
 
 **Docker:** Compose and Dockerfiles are included. Docker was unavailable in this environment, so containers were not built or run. The native Visual Studio/MySQL/RabbitMQ setup is the verified runtime path.
 
@@ -90,7 +96,7 @@ Browser checks selected a Fixed plan as an unassigned resident, saved and submit
 
 Evidence: `evidence/test-results.trx`, `evidence/initial-subscription-http.json`, `evidence/initial-subscription-browser.json`, `screenshots/initial-plan-choice.png`, and `screenshots/initial-subscription-approved.png`.
 
-The local database update is already applied. Stop and restart both apps in Visual Studio to rebuild and load the updated shared contract and screens. No SQL needs to be run again. The live Azure OCR and Docker limitations above are unchanged.
+The local database update is already applied. Stop and restart both apps in Visual Studio to rebuild and load the updated shared contract and screens. No SQL needs to be run again. The Docker limitation remains; live Azure OCR was subsequently verified in the mechanical-counter update.
 
 
 ## Monthly billing, saved prices, reading edits and capacity — 8 November 2026
@@ -103,7 +109,7 @@ Browser checks verified the current controls are used even when Generate is pres
 
 The existing-installation migration was rehearsed on disposable prior-version schemas. It preserved invoice snapshots, recovered only uniform matching historical rates, declined to infer conflicting historical rates, and installed both resident/month unique indexes. Both local databases were then backed up and updated; their existing invoice snapshots and private connection settings were preserved. No actual customer invoice or reading was generated or edited by the tests.
 
-Evidence: `evidence/test-results.trx`, `evidence/monthly-billing-http.json`, `evidence/monthly-billing-migration.json`, `evidence/monthly-billing-browser.json`, and `screenshots/monthly-billing.png`, `monthly-billing-repeat.png`, `monthly-prices.png`, `reading-month-filter.png`, `confirmed-reading-edit.png`. Restart both apps in Visual Studio to load the update. External Azure OCR and Docker verification limitations documented above remain unchanged.
+Evidence: `evidence/test-results.trx`, `evidence/monthly-billing-http.json`, `evidence/monthly-billing-migration.json`, `evidence/monthly-billing-browser.json`, and `screenshots/monthly-billing.png`, `monthly-billing-repeat.png`, `monthly-prices.png`, `reading-month-filter.png`, `confirmed-reading-edit.png`. Restart both apps in Visual Studio to load the update. The Docker verification limitation remains. Azure OCR was subsequently verified in the mechanical-counter update.
 
 
 ## My plan, optional reasons and working demo receipts — 9 November 2026

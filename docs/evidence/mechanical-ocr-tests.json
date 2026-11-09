@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "date": "2026-11-09",
+  "total": 79,
+  "passed": 79,
+  "failed": 0,
+  "skipped": 0,
+  "real_mysql_and_rabbitmq": true,
+  "live_photos": 5,
+  "complete_counters": 6,
+  "expected_whole_number_readings_matched": 6,
+  "debug_and_release_build": "0 warnings, 0 errors",
+  "privacy": "Original photos, meter identifiers, OCR responses, and local API keys excluded from source control."
+}
