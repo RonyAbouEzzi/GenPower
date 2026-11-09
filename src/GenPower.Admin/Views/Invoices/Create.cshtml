@@ -1,0 +1,34 @@
+@model IssueInvoiceViewModel
+@{ViewData["Title"]="Issue an invoice";}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Issue an invoice</h1>
+<p>Issue one invoice for the billing month using confirmed values.</p>
+</div>
+</div>
+<section class="panel form-panel">
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<div class="field">
+<label asp-for="SubscriptionId">Subscription</label>
+<select asp-for="SubscriptionId">
+<option value="">Select connection</option>@foreach(var s in Model.Subscriptions){<option value="@s.Id">@s.Customer.FullName · @s.Plan.Name · @s.BillingType</option>}</select>
+<span asp-validation-for="SubscriptionId">
+</span>
+</div>
+<div class="field">
+<label asp-for="Period">Billing month</label>
+<input asp-for="Period" type="month" />
+<span asp-validation-for="Period">
+</span>
+</div>
+<p class="muted">Metered invoices require a confirmed reading for the selected month. A subscription can have only one invoice per month.</p>
+<div class="actions">
+<button class="button">Issue invoice</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

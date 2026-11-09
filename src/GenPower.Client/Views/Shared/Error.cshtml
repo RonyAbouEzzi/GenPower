@@ -1,0 +1,18 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<div class="page-heading"><h1>We couldn't complete that request</h1></div>
+<section class="panel">
+<p>Please try again. If the problem continues, share the reference below with the administrator.</p>
+
+@if (Model.ShowRequestId)
+{
+    <p>
+        <strong>Reference:</strong> <code>@Model.RequestId</code>
+    </p>
+}
+
+<a class="button" asp-controller="Home" asp-action="Index">Return home</a>
+</section>

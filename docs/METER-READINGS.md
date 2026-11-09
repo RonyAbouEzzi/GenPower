@@ -1,0 +1,51 @@
+# Two ways to enter a meter reading
+
+Open **Admin → Meter readings**. Both entry options are also available on the staff overview.
+
+| | Enter manually | Read from photo |
+|---|---|---|
+| First input | Select the resident / metered subscription | Upload a meter photo and choose its billing month |
+| How the meter is chosen | Staff selects the assigned connection | OCR matches the number against registered active metered connections |
+| Previous kWh | Last confirmed value stored for that meter | Last confirmed value stored for the identified meter |
+| New cumulative kWh | Staff types it | OCR suggests it; staff reviews or corrects it |
+| Is a photo required? | No; optional evidence is supported | Yes |
+| Resident-name search required? | A resident/meter selection is used | No |
+| When the resident sees the update | After explicit confirmation | After explicit confirmation |
+
+The previous value is authoritative database history, not a second OCR guess. For example, a saved previous value of 1000 and a new value of 1100 produce consumption of 100 kWh. The existing metered invoice formula then multiplies that consumption by the agreed price per kWh. Fixed subscriptions do not need meter readings.
+
+## Photo entry
+
+1. Choose **Read from photo**. Include one meter's unique number and its cumulative kWh display in a clear JPEG/PNG, up to 5 MB.
+2. Azure OCR returns text lines and word confidence. The application matches complete registered meter numbers, allowing case/spacing/separator variations. A numeric-only meter number must occur in a meter/serial label context, so a consumption value cannot identify a resident by itself.
+3. One unambiguous match loads the assigned resident, exact meter number, generator, previous confirmed kWh, and suggested new value. There is no resident selector in this flow.
+4. If no match is available, enter the exact number shown on the photo or upload another image. An unknown number cannot create a draft. When entered explicitly, the screen labels the match as **Exact meter number entered**.
+5. Review the new reading, save the draft, then confirm the resident, meter number, kWh value, and billing month. Only confirmation advances the meter history and queues `MeterReadingPosted` for the resident app.
+
+Serial numbers, voltage/current/frequency labels, and multiple competing values are not automatically treated as kWh. Ambiguous comma-separated values and low-confidence digits require entry by a person. OCR is assistance; a human remains responsible for comparing the display and identifying the meter correctly.
+
+## Correctness and privacy
+
+- A photo review carries an encrypted receipt valid for 20 minutes, tied to the uploading staff account. It binds the photo to the identified meter and subscription. Posted resident/subscription IDs cannot redirect the reading.
+- The assignment and previous reading are checked from the database again. The new value cannot decrease. Duplicate meter/month records are rejected.
+- Two registered meters or conflicting normalized identifiers do not automatically select a resident.
+- A photo attached through manual entry is rejected if it positively identifies another meter or multiple registered meters.
+- Temporary photos require the uploading account's valid receipt. Uploaded files are kept outside `wwwroot`. Saved reading photos remain behind the existing authenticated reading route.
+- Confirmation writes the meter change and outgoing event together. The Client app displays that resident's previous/current readings and calculated consumption from its own database.
+
+No database schema change or re-scaffolding is required for these entry screens.
+
+## Verification
+
+The .NET tests cover recognition/parsing, numeric serial versus display values, complete-number matching, normalization collisions, ambiguity, invalid/modified/cross-account receipts, changed assignments, and fixed-plan exclusion. A real-MySQL integration test uses an injected OCR response to identify a resident, save and confirm a photo reading, then save/confirm a manual reading without a photo. The Client handler persists 1000 → 1100 and 1100 → 1150 kWh respectively.
+
+Twenty HTTP/form checks against both running apps and RabbitMQ verify the separate pages, upload with no resident selection, missing-key fallback, exact-number lookup, protected photo access, draft/confirmation, optional-photo manual entry, and delivery of previous/new values to the resident. The browser also verified both forms, live consumption previews, and narrow-screen layout. Screenshots `meter-photo-review.jpg` and `manual-reading-entry.jpg` use a clearly labeled synthetic test meter; the photo-screen capture demonstrates the exact-number fallback with OCR unavailable.
+
+**Live Azure recognition is still unverified:** no real Azure resource/key was supplied. Automated tests inject an Azure-format response; the actual HTTP/form checks deliberately ran with OCR unconfigured. Validate representative meter photos using your own resource before claiming a live AI demonstration.
+
+The adapter uses Azure's documented [Image Analysis Read response](https://learn.microsoft.com/en-us/rest/api/computervision/analyze/image?view=rest-computervision-v4.0%20%282024-02-01%29), retaining text lines and word confidence for meter identification.
+
+
+## Month filtering and confirmed corrections
+
+The readings list defaults to the current month in Beirut and accepts another billing month through its month filter. Drafts have an explicit Edit action. The latest confirmed reading can be corrected before invoicing, with its original previous value retained, a correction reason, explicit verification, and a version check. The resident receives the corrected snapshot through the existing message type. Invoiced readings and older confirmed readings followed by a later confirmation remain protected. See `MONTHLY-BILLING.md` for the full workflow and concurrency rules.

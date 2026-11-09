@@ -1,0 +1,161 @@
+using System.ComponentModel.DataAnnotations;
+using GenPower.Admin.Models.Entities;
+namespace GenPower.Admin.ViewModels;
+
+public sealed class GeneratorViewModel
+{
+    [StringLength(255)]
+    public string? ManagerId
+    {
+        get; set;
+    }
+    public List<string> AreaIds { get; set; } = [];
+
+    public string? Id
+    {
+        get; set;
+    }
+    [Required, StringLength(100)] public string Name { get; set; } = "";
+    [Required, StringLength(200)] public string Location { get; set; } = "";
+    [Range(1, 100000)] public int CapacityAmps { get; set; } = 100;
+    public bool IsActive { get; set; } = true;
+    public long Version
+    {
+        get; set;
+    }
+}
+public sealed class PlanViewModel : IValidatableObject
+{
+    [StringLength(255)]
+    public string? ManagerId
+    {
+        get; set;
+    }
+
+    public string? Id
+    {
+        get; set;
+    }
+    [Required, StringLength(100)] public string Name { get; set; } = "";
+    [Required, RegularExpression("^(Metered|Fixed)$")] public string BillingType { get; set; } = "Metered";
+    [Range(1, 1000)] public int Amps { get; set; } = 5;
+    [Range(typeof(decimal), "0.0001", "100000")]
+    public decimal? PricePerKwh
+    {
+        get; set;
+    }
+    [Range(typeof(decimal), "0.01", "1000000")]
+    public decimal? FixedMonthlyAmount
+    {
+        get; set;
+    }
+    public bool IsActive { get; set; } = true;
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        if (BillingType == "Metered" && (PricePerKwh is null || FixedMonthlyAmount is not null))
+            yield return new("Metered plans need a kWh price and no fixed charge.", [nameof(PricePerKwh)]);
+        if (BillingType == "Fixed" && (FixedMonthlyAmount is null || PricePerKwh is not null))
+            yield return new("Fixed plans need a monthly amount and no kWh charge.", [nameof(FixedMonthlyAmount)]);
+    }
+}
+public sealed class AssignmentViewModel
+{
+    [Required] public string CustomerId { get; set; } = "";
+    [Required] public string GeneratorId { get; set; } = "";
+    [Required] public string PlanId { get; set; } = "";
+    [StringLength(80)]
+    public string? MeterNumber
+    {
+        get; set;
+    }
+    [Range(typeof(decimal), "0", "99999999999")]
+    public decimal InitialReading
+    {
+        get; set;
+    }
+    public List<Customer> Customers { get; set; } = []; public List<Generator> Generators { get; set; } = []; public List<Plan> Plans { get; set; } = [];
+}
+public sealed class DecisionViewModel
+{
+    [Required] public string Id { get; set; } = "";
+    [Required, RegularExpression("^(Approved|Rejected)$")] public string Outcome { get; set; } = "Approved";
+    [StringLength(500)]
+    public string? Reason
+    {
+        get; set;
+    }
+    [StringLength(36)]
+    public string? GeneratorId
+    {
+        get; set;
+    }
+    [StringLength(80)]
+    public string? MeterNumber
+    {
+        get; set;
+    }
+    public decimal InitialReading
+    {
+        get; set;
+    }
+}
+public sealed class ReadingViewModel
+{
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public bool IsConfirmed
+    {
+        get; set;
+    }
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public decimal? PreviousValue
+    {
+        get; set;
+    }
+    public long? Version
+    {
+        get; set;
+    }
+    public bool Verified
+    {
+        get; set;
+    }
+    [StringLength(500)]
+    public string? CorrectionReason
+    {
+        get; set;
+    }
+
+    public string? Id
+    {
+        get; set;
+    }
+    [Required] public string SubscriptionId { get; set; } = "";
+    [Required, RegularExpression(@"^\d{4}-(0[1-9]|1[0-2])$")] public string Period { get; set; } = GenPower.Admin.Services.BillingRules.CurrentPeriod;
+    [Range(typeof(decimal), "0", "99999999999")]
+    public decimal Value
+    {
+        get; set;
+    }
+    public IFormFile? Photo
+    {
+        get; set;
+    }
+    public List<Subscription> Subscriptions { get; set; } = [];
+}
+public sealed class IssueInvoiceViewModel
+{
+    [Required] public string SubscriptionId { get; set; } = "";
+    [Required, RegularExpression(@"^\d{4}-(0[1-9]|1[0-2])$")] public string Period { get; set; } = GenPower.Admin.Services.BillingRules.CurrentPeriod;
+    public List<Subscription> Subscriptions { get; set; } = [];
+}
+public sealed class StaffViewModel
+{
+    [Required, StringLength(100)] public string DisplayName { get; set; } = "";
+    public string? ManagerId
+    {
+        get; set;
+    }
+    [Required, EmailAddress] public string Email { get; set; } = "";
+    [Required, StringLength(100, MinimumLength = 10), DataType(DataType.Password)] public string Password { get; set; } = "";
+    [Required, RegularExpression("^(Admin|Manager|Staff|Collector)$")] public string Role { get; set; } = "Staff";
+}

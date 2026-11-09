@@ -1,0 +1,18 @@
+[
+  "Login qa.fixed.c20016f@genpower.test",
+  "Fixed-plan dashboard shows its agreed monthly amount",
+  "Fixed-plan dashboard explains that no readings are needed",
+  "Fixed-plan dashboard has no invented consumption chart",
+  "5101: supplied light and dark palette is present",
+  "5101: presentation asset /js/theme.js",
+  "5101: presentation asset /js/ui.js",
+  "5101: presentation asset /images/brand-mark.svg",
+  "5101: presentation asset /images/generator-scene.svg",
+  "5101: presentation asset /images/residence-scene.svg",
+  "5102: supplied light and dark palette is present",
+  "5102: presentation asset /js/theme.js",
+  "5102: presentation asset /js/ui.js",
+  "5102: presentation asset /images/brand-mark.svg",
+  "5102: presentation asset /images/generator-scene.svg",
+  "5102: presentation asset /images/residence-scene.svg"
+]

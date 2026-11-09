@@ -1,0 +1,5 @@
+{
+  "status": "unavailable",
+  "reason": "Browser preview timed out twice and reset its session. No visual result was claimed.",
+  "alternative_verification": "Running MVC pages, forms, receipts and authorization were exercised by automated HTTP workflow checks."
+}

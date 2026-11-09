@@ -1,0 +1,37 @@
+{
+  "Client": [
+    "outbox_messages",
+    "processed_messages",
+    "message_logs",
+    "catalogue_states",
+    "customer_profiles",
+    "plan_copies",
+    "subscription_copies",
+    "plan_change_requests",
+    "payment_attempts",
+    "meter_reading_copies",
+    "invoice_copies",
+    "area_copies",
+    "generator_copies",
+    "generator_area_copies"
+  ],
+  "Admin": [
+    "outbox_messages",
+    "processed_messages",
+    "message_logs",
+    "catalogue_states",
+    "customers",
+    "generators",
+    "plans",
+    "subscriptions",
+    "meters",
+    "plan_change_requests",
+    "meter_readings",
+    "invoices",
+    "payment_ledger",
+    "audit_logs",
+    "plan_monthly_prices",
+    "areas",
+    "generator_coverage"
+  ]
+}

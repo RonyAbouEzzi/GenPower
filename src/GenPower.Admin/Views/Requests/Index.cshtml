@@ -1,0 +1,34 @@
+@model List<PlanChangeRequest>
+@{ ViewData["Title"] = "Plan requests"; ViewData["Live"] = true;
+var plans = (List<Plan>)ViewBag.Plans; var customers = (List<Customer>)ViewBag.Customers;
+var generators = (List<Generator>)ViewBag.Generators; var subscriptions = (List<Subscription>)ViewBag.Subscriptions; }
+<div class="page-heading"><div><h1>Plan requests</h1><p>Review applications, replacements, and cancellations. A decision reason is optional.</p></div></div>
+<section class="request-list">
+@if (Model.Count == 0) { <div class="empty"><strong>No requests yet</strong>Resident submissions appear here automatically.</div> }
+else {
+@foreach (var item in Model) {
+var plan = plans.SingleOrDefault(p => p.Id == item.RequestedPlanId);
+var current = subscriptions.SingleOrDefault(s => s.CustomerId == item.CustomerId);
+var needsActivation = item.Action != "Cancel" && current?.Status != "Active";
+var needsMeter = item.Action != "Cancel" && plan?.BillingType == "Metered";
+<details class="request-card"><summary><span class="request-date">@item.SubmittedAt.ToString("dd MMM yyyy")</span><span><strong>@(item.CustomerName ?? customers.SingleOrDefault(c => c.Id == item.CustomerId)?.FullName ?? "Resident")</strong><small>@plan?.Name · @plan?.Amps A · @(item.Action=="Cancel"?"Cancellation":item.Action=="Subscribe"?"Application":"Replacement")</small></span><span class="badge @item.Status">@item.Status</span><span class="request-toggle">Review <span aria-hidden="true">⌄</span></span></summary><div class="request-body"><div class="request-info">
+<span class="sub">@(item.Action == "Cancel" ? "Cancellation" : current?.Status == "Active" ? "Plan replacement" : "Plan application")</span>
+<span class="sub">Selected: @plan?.Name &#183; @plan?.Amps A</span>
+@if (current?.Status == "Active") { <span class="sub">Active plan: @current.Plan.Name &#183; @current.Generator.Name</span> }
+@if (plan is not null && item.Action != "Cancel") { <span class="sub">@(plan.BillingType == "Fixed" ? plan.FixedMonthlyAmount?.ToString("N2") + " USD / month" : plan.PricePerKwh?.ToString("N4") + " USD / kWh")</span> }
+<p class="small">@item.Reason</p>
+@if(item.GeneratorId is {} generatorId){<p><span class="muted">Selected generator</span><br /><strong>@generators.FirstOrDefault(g=>g.Id==generatorId)?.Name</strong></p>}
+</div><div>
+@if (item.Status == "Pending") {
+<form asp-action="Decide" method="post" data-request-review><input name="Id" value="@item.Id" type="hidden" />
+<div class="field"><label for="outcome-@item.Id">Decision</label><select id="outcome-@item.Id" name="Outcome"><option>Approved</option><option>Rejected</option></select></div>
+<div data-approval-fields>
+@if (needsActivation) { <div class="field"><label for="generator-@item.Id">Generator for approval</label><select id="generator-@item.Id" name="GeneratorId" required data-required-for-approval><option value="">Choose a generator</option>@foreach (var g in generators.Where(g=>item.GeneratorId is null || g.Id==item.GeneratorId)) { <option value="@g.Id" selected="@(g.Id == item.GeneratorId)" disabled="@(plan is not null && g.CapacityAmps-g.AllocatedAmps < plan.Amps)">@g.Name &#183; @(g.CapacityAmps-g.AllocatedAmps) A available</option> }</select></div> }
+@if (needsMeter) {
+if (current?.Meter is {} meter) { <div class="field"><label for="meter-@item.Id">Meter number</label><input id="meter-@item.Id" name="MeterNumber" value="@meter.MeterNumber" readonly /></div><p class="muted small">Keep the resident's existing meter and confirmed history.</p> }
+else { <div class="field"><label for="meter-@item.Id">Meter number</label><input id="meter-@item.Id" name="MeterNumber" maxlength="80" required data-required-for-approval /></div><div class="field"><label for="reading-@item.Id">Starting meter reading (kWh)</label><input id="reading-@item.Id" name="InitialReading" type="number" min="0" max="99999999999" step="0.001" value="0" /></div> }
+}
+<p class="muted small">@(item.Action == "Cancel" ? "Approval cancels the subscription and releases its amperage. Existing invoices remain payable." : current?.Status == "Active" ? "Approval replaces the active plan on the same connection. Capacity is checked before changing it." : "Approval activates the selected plan after assigning its generator and meter if needed.")</p></div>
+<div class="field"><label for="reason-@item.Id">Decision reason (optional)</label><input id="reason-@item.Id" name="Reason" maxlength="500" /></div><button class="button">Send decision</button></form>
+} else { <p class="muted">@item.DecisionReason</p> }</div></div></details>
+} }</section>

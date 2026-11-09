@@ -1,0 +1,11 @@
+@model AreaForm
+@{ViewData["Title"]="Service coverage";ViewData["Map"]=true;}
+<div class="page-heading"><div><h1>Service coverage</h1><p>Choose the generator location on the map and define the radius it supplies.</p></div></div>
+<section class="panel form-panel"><form method="post"><div asp-validation-summary="All"></div><input asp-for="Id" type="hidden" /><input asp-for="Version" type="hidden" />
+@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Manager</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Assign a Manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+else{<p class="muted">This coverage belongs to your workspace.</p>}
+<partial name="_LocationPicker" model="new LocationPickerViewModel {Latitude=Model.Latitude,Longitude=Model.Longitude,RadiusMeters=Model.RadiusMeters,Coverage=true}" />
+<div class="field"><label asp-for="Name">Coverage label (optional)</label><input asp-for="Name" placeholder="For example: Main generator" /><span asp-validation-for="Name"></span></div>
+<label class="check"><input asp-for="IsActive" />Available for residents and generator coverage</label>
+<div class="actions"><button class="button">Save coverage</button><a class="button secondary" asp-action="Index">Cancel</a></div></form></section>
+@section Scripts{<partial name="_ValidationScriptsPartial" />}

@@ -1,0 +1,43 @@
+@model List<Plan>
+@{ViewData["Title"]="Plan catalogue";ViewData["Live"]=true;}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Plan catalogue</h1>
+<p>Each plan uses either consumption billing or a fixed monthly amount.</p>
+</div>
+<a class="button" asp-action="Edit">Add plan</a>
+</div>
+<section class="panel">
+<div class="table-wrap">@if(Model.Count==0){<div class="empty">
+<strong>Nothing here yet</strong>New records will appear here automatically.</div>}else{<table>
+<thead>
+<tr>
+<th>Plan</th>
+<th>Option</th>
+<th>Capacity</th>
+<th>Price</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>@foreach(var item in Model){<tr>
+<td>
+<strong>@item.Name</strong>
+</td>
+<td>@item.BillingType</td>
+<td>@item.Amps A</td>
+<td>@if(item.BillingType=="Metered"){@item.PricePerKwh?.ToString("N4")<text> USD / kWh</text>}else{@item.FixedMonthlyAmount?.ToString("N2")<text> USD / month</text>}</td>
+<td>@(item.IsActive?"Active":"Inactive")</td>
+<td>
+<div class="actions">
+<a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+<form asp-action="Delete" method="post">
+<input name="id" value="@item.Id" type="hidden"/>
+<button class="button danger">Delete</button>
+</form>
+</div>
+</td>
+</tr>}</tbody>
+</table>}</div>
+</section>

@@ -1,0 +1,35 @@
+@model List<Subscription>
+@{
+    ViewData["Title"] = "Subscribers";
+    ViewData["Live"] = true;
+    var selectedId = Context.Request.Query["selected"].ToString();
+    var selected = Model.FirstOrDefault(x => x.Id == selectedId) ?? Model.FirstOrDefault();
+}
+<div class="page-heading"><div><h1>Subscribers</h1><p>Manage customer connections, meters, and subscription plans.</p></div><a class="button" asp-action="Create"><gp-icon name="plus" /> Assign subscription</a></div>
+<div class="cards">
+    <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="users" /></span><div><div class="label">Total subscribers</div><div class="value">@Model.Count</div><div class="foot">Assigned customer connections</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Active accounts</div><div class="value">@Model.Count(x => x.Status == "Active")</div><div class="foot">Current service subscriptions</div></div></div>
+    <div class="card stat-card"><span class="stat-icon"><gp-icon name="meter" /></span><div><div class="label">Metered connections</div><div class="value">@Model.Count(x => x.BillingType == "Metered")</div><div class="foot">Billed by confirmed kWh</div></div></div>
+    <div class="card stat-card"><span class="stat-icon amber"><gp-icon name="plan" /></span><div><div class="label">Fixed connections</div><div class="value">@Model.Count(x => x.BillingType == "Fixed")</div><div class="foot">Agreed monthly amounts</div></div></div>
+</div>
+<div class="split-view">
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="users" /><div><h2>Subscriber list</h2><p class="panel-subtitle">@Model.Count connections · select a subscriber for details</p></div></div></div>
+        @if (Model.Count == 0) { <div class="empty"><strong>Your subscribers will appear here</strong>Assign a synchronized customer to their first plan.</div> }
+        else {
+            <div class="table-wrap"><table><thead><tr><th>Subscriber</th><th>Plan</th><th>Meter number</th><th>Status</th><th></th></tr></thead><tbody>
+            @foreach (var item in Model) {
+                <tr class="@(item.Id == selected?.Id ? "is-selected" : "")"><td><div class="table-person"><span class="person-icon"><gp-icon name="users" /></span><span><a asp-route-selected="@item.Id"><strong>@item.Customer.FullName</strong></a><span class="sub">@item.Generator.Name</span></span></div></td><td>@item.Plan.Name<span class="sub">@item.Amps A · @item.BillingType</span></td><td>@(item.Meter?.MeterNumber ?? "Not required")</td><td><span class="badge @item.Status">@item.Status</span></td><td><a class="icon-button" asp-route-selected="@item.Id" aria-label="View @item.Customer.FullName"><gp-icon name="eye" /></a></td></tr>
+            }
+            </tbody></table></div><p class="table-summary">Each metered connection has one exclusively assigned meter.</p>
+        }
+    </section>
+    <section class="panel subscriber-detail">
+        @if (selected is not null) {
+            <div class="panel-head"><div class="panel-title"><span class="stat-icon"><gp-icon name="users" /></span><div><h2>@selected.Customer.FullName</h2><p class="panel-subtitle">Subscriber connection</p></div></div><span class="badge @selected.Status">@selected.Status</span></div>
+            <dl class="contact-details"><div><dt><gp-icon name="users" />Phone</dt><dd>@selected.Customer.Phone</dd></div><div><dt><gp-icon name="mail" />Email</dt><dd>@selected.Customer.Email</dd></div><div><dt><gp-icon name="home" />Address</dt><dd>@selected.Customer.Address</dd></div><div><dt><gp-icon name="bolt" />Plan</dt><dd>@selected.Plan.Name · @selected.Amps A</dd></div><div><dt><gp-icon name="generator" />Generator</dt><dd>@selected.Generator.Name</dd></div><div><dt><gp-icon name="meter" />Meter</dt><dd>@(selected.Meter?.MeterNumber ?? "Fixed billing · no meter required")</dd></div></dl>
+            <div class="reading-figure"><small>@(selected.BillingType == "Metered" ? "Latest confirmed meter value" : "Fixed monthly amount")</small><strong>@(selected.BillingType == "Metered" ? selected.Meter?.LastReading.ToString("N1") : selected.Plan.FixedMonthlyAmount?.ToString("N2")) <span>@(selected.BillingType == "Metered" ? "kWh" : "USD / month")</span></strong></div>
+            <div class="quick-actions"><a class="button" asp-controller="Invoices" asp-action="Create"><gp-icon name="invoice" /> Create an invoice</a><a class="button secondary" asp-controller="Requests" asp-action="Index"><gp-icon name="plan" /> Review plan requests</a></div>
+        } else { <div class="empty"><gp-icon name="users" /><strong>No subscriber selected</strong>Connection details appear alongside the list.</div> }
+    </section>
+</div>

@@ -1,0 +1,11 @@
+@model CheckoutViewModel
+@{ ViewData["Title"] = "Online payment"; var amount = (Model.Invoice?.Total ?? 0) - (Model.Invoice?.PaidAmount ?? 0); }
+<div class="page-heading"><div><h1>Online payment</h1><p>Complete a demonstration payment for your invoice.</p></div></div>
+<section class="panel form-panel"><form method="post" asp-action="Pay"><div asp-validation-summary="All"></div><input asp-for="InvoiceId" type="hidden" /><input asp-for="AttemptId" type="hidden" />
+<div class="alert info">Demonstration checkout. No real money or card details are collected.</div>
+<div class="reading-figure"><small>Amount to pay</small><strong>@amount.ToString("N2") <span>@Model.Invoice?.Currency</span></strong></div>
+<p>@Model.Invoice?.PlanName &#183; billing month @Model.Invoice?.Period</p>
+<div class="field"><label asp-for="Outcome">Demonstration result</label><select asp-for="Outcome"><option value="Succeeded">Successful payment</option><option value="Failed">Failed payment</option><option value="Cancelled">Cancelled payment</option></select></div>
+<p class="muted">After payment, you will receive a receipt. Successful payments update the invoice and appear in your payment history.</p>
+<div class="actions"><button class="button">Pay @amount.ToString("N2") @Model.Invoice?.Currency (demo)</button><a class="button secondary" asp-action="Details" asp-route-id="@Model.InvoiceId">Back to invoice</a></div></form></section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

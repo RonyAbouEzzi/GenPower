@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "isolated": true,
+  "actual_project_changed": false,
+  "backup_verified": true,
+  "only_admin_retained": true,
+  "admin_password_hash_unchanged": true,
+  "business_records_after_reset": {
+    "GenPowerAdminDb": 0,
+    "GenPowerClientDb": 0
+  },
+  "demo_disabled_and_startup_checked": true,
+  "only_target_queues_purged": true,
+  "repeat_reset_prevented": true,
+  "new_schema_and_apps_started": true,
+  "dotnet_tests": 54,
+  "fixture": "owner-reset-414bf0d0"
+}

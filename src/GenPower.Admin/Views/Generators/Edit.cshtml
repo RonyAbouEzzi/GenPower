@@ -1,0 +1,49 @@
+@model GeneratorViewModel
+@{ViewData["Title"]="Generator details";}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Generator details</h1>
+<p>Set the generator details and its available amperage capacity.</p>
+</div>
+</div>
+<section class="panel form-panel">
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<input asp-for="Id" type="hidden"/>
+@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Generator owner</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" data-generator-owner required><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+
+@if(!User.IsInRole("Admin")){<input asp-for="ManagerId" type="hidden" data-generator-owner />}
+<input asp-for="Version" type="hidden"/>
+<div class="field">
+<label asp-for="Name">Name</label>
+<input asp-for="Name" />
+<span asp-validation-for="Name">
+</span>
+</div>
+<div class="field">
+<label asp-for="Location">Location</label>
+<input asp-for="Location" />
+<span asp-validation-for="Location">
+</span>
+</div>
+<div class="field">
+<label asp-for="CapacityAmps">Total capacity (A)</label>
+<input asp-for="CapacityAmps" />
+<span asp-validation-for="CapacityAmps">
+</span>
+</div>
+<fieldset class="coverage-options" data-coverage-options><legend>Service areas</legend><p class="muted small">Residents inside these map coverage circles can apply to this generator.</p>
+@foreach(var area in (List<Area>)ViewBag.Areas){<label class="check" data-coverage-option data-area-owner="@area.ManagerId"><input type="checkbox" name="AreaIds" value="@area.Id" checked="@Model.AreaIds.Contains(area.Id)" />@area.Name (@area.RadiusMeters m)</label>}
+<p class="muted" data-no-owner-areas hidden>Choose a Manager with active service areas, or create a service area for that Manager first.</p>
+<div class="actions"><a asp-controller="Areas" asp-action="Edit">Add service area</a><a asp-controller="Areas" asp-action="Index">Manage service areas</a></div>
+</fieldset><label class="check">
+<input asp-for="IsActive"/>Available for new assignments</label>
+<div class="actions">
+<button class="button">Save changes</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

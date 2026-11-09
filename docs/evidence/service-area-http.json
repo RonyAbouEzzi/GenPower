@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "isolated": true,
+  "checks": [
+    "Area migration preserves existing area names, status and versions",
+    "Area migration infers only a single unambiguous generator owner",
+    "Login admin@genpower.test",
+    "Login manager@genpower.test",
+    "Login area.owner.5f53985b@genpower.test",
+    "Manager has service-area navigation and can open the add form",
+    "Manager creation assigns the current Manager automatically",
+    "Manager can edit their own service area",
+    "Area lists and guessed edit URLs are isolated by Manager",
+    "Forged cross-owner area edits cannot change stored records",
+    "Manager cannot assign a service area to another Manager",
+    "Admin service-area creation requires a Manager on the server and form",
+    "Admin can create and assign an area to a selected Manager",
+    "Generator form offers own service areas and direct management links",
+    "Admin cannot attach another Managers area to a generator",
+    "Referenced area ownership cannot be changed across generator owners",
+    "Existing catalogue messaging publishes areas for all owners",
+    "Login staff@genpower.test",
+    "Staff cannot manage service areas",
+    "Login collector@genpower.test",
+    "Collector cannot manage service areas"
+  ],
+  "actual_user_data_used": false
+}

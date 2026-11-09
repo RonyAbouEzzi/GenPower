@@ -1,0 +1,30 @@
+@model List<MeterReadingCopy>
+@{ViewData["Title"]="Meter readings";ViewData["Live"]=true;}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Meter readings</h1>
+<p>Confirmed readings for your assigned meter, measured in kWh.</p>
+</div>
+</div>
+<section class="panel">
+<div class="table-wrap">@if(Model.Count==0){<div class="empty">
+<strong>Nothing here yet</strong>New records will appear here automatically.</div>}else{<table>
+<thead>
+<tr>
+<th>Period</th>
+<th>Meter</th>
+<th>Previous</th>
+<th>Current</th>
+<th>Consumption</th>
+</tr>
+</thead>
+<tbody>@foreach(var item in Model){<tr>
+<td>@item.Period</td>
+<td>@item.MeterNumber</td>
+<td>@item.PreviousValue.ToString("N3")</td>
+<td>@item.Value.ToString("N3")</td>
+<td>@((item.Value-item.PreviousValue).ToString("N3")) kWh</td>
+</tr>}</tbody>
+</table>}</div>
+</section>

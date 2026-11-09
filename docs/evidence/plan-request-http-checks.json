@@ -1,0 +1,13 @@
+{
+  "result": "passed",
+  "checks": [
+    "Login resident@genpower.test",
+    "Unassigned resident sees the subscription assignment explanation",
+    "Unassigned resident is not shown an empty plan selector or save button",
+    "Request list explains why a new resident cannot request a change",
+    "Forging an assigned subscription cannot create a request"
+  ],
+  "test_port": 5111,
+  "broker_consumer_enabled": false,
+  "business_records_created": 0
+}

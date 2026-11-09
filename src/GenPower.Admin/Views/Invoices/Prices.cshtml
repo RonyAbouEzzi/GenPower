@@ -1,0 +1,11 @@
+@model MonthlyPricesViewModel
+@{ ViewData["Title"] = "Monthly prices"; }
+<div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>Monthly prices</h1><p>Set the prices used for new invoices in each billing month.</p></div><a class="button secondary" asp-action="Index" asp-route-period="@Model.Period">Back to billing</a></div>
+<section class="panel"><form method="get" class="billing-filter"><div class="field"><label for="price-month">Billing month</label><input id="price-month" name="period" type="month" value="@Model.Period" required /></div><button class="button secondary">Choose month</button></form>
+<p class="muted">Changing these prices affects only invoices generated afterward for this month. Issued invoices, payments, and reports retain their saved amounts. Plan catalogue prices provide the starting defaults for a new month.</p>
+<div class="table-wrap"><table><thead><tr><th>Plan</th><th>Option</th><th>Capacity</th><th>Price for @Model.Period</th></tr></thead><tbody>
+@foreach (var row in Model.Rows) { <tr><td><strong>@row.Name</strong><span class="sub">@(row.Version == 0 ? "Plan default; saved on first generation" : "Saved monthly price")</span></td><td>@row.BillingType</td><td>@row.Amps A</td><td>
+<form asp-action="Price" method="post" class="price-form"><input name="PlanId" value="@row.PlanId" type="hidden" /><input name="Period" value="@Model.Period" type="hidden" /><input name="Version" value="@row.Version" type="hidden" />
+<label class="sr-only" for="price-@row.PlanId">@row.Name price</label><input id="price-@row.PlanId" name="Price" type="number" value="@row.Price.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" min="@(row.BillingType == "Metered" ? "0.0001" : "0.01")" max="@(row.BillingType == "Metered" ? "100000" : "1000000")" step="@(row.BillingType == "Metered" ? "0.0001" : "0.01")" required /><span class="small">@(row.BillingType == "Metered" ? "USD / kWh" : "USD / month")</span><button class="button secondary small">Save price</button></form>
+</td></tr> }
+</tbody></table></div></section>

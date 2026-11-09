@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2600" height="1910" viewBox="0 0 2600 1910">
+<title>GenPower implemented architecture</title>
+<desc>Two ASP.NET Core MVC applications with separate SQL databases exchange all information through RabbitMQ. Each app runs its own consumer and Outbox dispatcher. Contracts and Messaging are build-time libraries. Admin alone calls an external OCR API. SignalR connects each application to its own users.</desc>
+<rect width="2600" height="1910" fill="#f5f7fb"/>
+<text x="80" y="42" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">GENPOWER</text>
+<text x="80" y="115" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Neighborhood Generator Subscription System  |  Implemented architecture</text>
+<rect x="80" y="177" width="370" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
+<text x="265.0" y="186" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">2 MVC WEB APPLICATIONS</text>
+<rect x="475" y="177" width="375" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
+<text x="662.5" y="186" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">2 ISOLATED DATABASES</text>
+<rect x="875" y="177" width="535" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
+<text x="1142.5" y="186" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">RABBITMQ BETWEEN APPLICATIONS</text>
+<rect x="1435" y="177" width="1085" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
+<text x="1977.5" y="186" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">DATABASE FIRST: MYSQL WORKBENCH -&gt; EF CORE SCAFFOLDING</text>
+<rect x="950" y="270" width="700" height="132" rx="22" fill="#eef0f7" stroke="#b8c1d4" stroke-width="2"/>
+<text x="1300" y="287" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">SHARED LIBRARIES</text>
+<text x="1300" y="334" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Contracts + messaging | .NET class libraries</text>
+<text x="1300" y="369" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Build-time reference; no server or database</text>
+<polyline points="950,334 865,334 865,470 800,470" fill="none" stroke="#8794a5" stroke-width="3" stroke-linejoin="round" stroke-dasharray="11 9"/>
+<polyline points="1650,334 1735,334 1735,470 1800,470" fill="none" stroke="#8794a5" stroke-width="3" stroke-linejoin="round" stroke-dasharray="11 9"/>
+<rect x="80" y="290" width="720" height="105" rx="22" fill="#ffffff" stroke="#cbd6e4" stroke-width="2"/>
+<text x="440.0" y="307" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">RESIDENT BROWSER</text>
+<text x="440.0" y="351" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Customer</text>
+<polyline points="440.0,395 440.0,474" fill="none" stroke="#2563a6" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="440.0,474 431.84976584372856,459.0810964478637 448.15023415627144,459.0810964478637" fill="#2563a6"/>
+<polygon points="440.0,395 448.15023415627144,409.9189035521363 431.84976584372856,409.9189035521363" fill="#2563a6"/>
+<text x="462.0" y="418" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">HTTPS + SignalR</text>
+<rect x="1800" y="290" width="720" height="105" rx="22" fill="#ffffff" stroke="#cbd6e4" stroke-width="2"/>
+<text x="2160.0" y="307" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">STAFF BROWSER</text>
+<text x="2160.0" y="351" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Admin / Manager / Staff / Collector</text>
+<polyline points="2160.0,395 2160.0,474" fill="none" stroke="#087d74" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="2160.0,474 2151.8497658437286,459.0810964478637 2168.1502341562714,459.0810964478637" fill="#087d74"/>
+<polygon points="2160.0,395 2168.1502341562714,409.9189035521363 2151.8497658437286,409.9189035521363" fill="#087d74"/>
+<text x="2182.0" y="418" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">HTTPS + SignalR</text>
+<rect x="80" y="480" width="720" height="825" rx="25" fill="#edf4fd" stroke="#2563a6" stroke-width="3"/>
+<text x="110" y="503" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">01  CLIENT WEB APP</text>
+<text x="110" y="554" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Residents | ASP.NET Core MVC</text>
+<rect x="1800" y="480" width="720" height="825" rx="25" fill="#edf8f5" stroke="#087d74" stroke-width="3"/>
+<text x="1830" y="503" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">02  ADMIN &amp; REPORTING APP</text>
+<text x="1830" y="554" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Operator team | ASP.NET Core MVC</text>
+<rect x="110" y="609" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="132" y="624" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">MVC views + controllers + Identity</text>
+<text x="132" y="666" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Own login, validation and SignalR hub</text>
+<rect x="110" y="752" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="132" y="767" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Application services</text>
+<text x="132" y="809" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Profiles, requests, online dummy payment</text>
+<rect x="110" y="895" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="132" y="910" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Repositories + EF Core</text>
+<text x="132" y="952" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">ClientDbContext | own database only</text>
+<rect x="110" y="1038" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="132" y="1053" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Messaging hosted services</text>
+<text x="132" y="1095" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Outbox publisher + inbox consumer</text>
+<text x="110" y="1171" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Customer sees local copies of billing data.</text>
+<text x="110" y="1217" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Hosted workers apply local message handlers.</text>
+<rect x="1830" y="609" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="1852" y="624" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">MVC views + controllers + Identity</text>
+<text x="1852" y="666" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Roles, mobile reading page and SignalR hub</text>
+<rect x="1830" y="752" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="1852" y="767" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Application services</text>
+<text x="1852" y="809" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Capacity, metered / fixed billing, readings</text>
+<rect x="1830" y="895" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="1852" y="910" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Repositories + EF Core</text>
+<text x="1852" y="952" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">AdminDbContext | own database only</text>
+<rect x="1830" y="1038" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
+<text x="1852" y="1053" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Messaging hosted services</text>
+<text x="1852" y="1095" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Outbox publisher + inbox consumer</text>
+<text x="1830" y="1171" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Reports + Excel export + OCR integration.</text>
+<text x="1830" y="1217" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Private photo volume belongs to Admin.</text>
+<text x="1830" y="1260" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Unique meter number -&gt; one subscription</text>
+<polyline points="440,720 440,745" fill="none" stroke="#2563a6" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="440,745 431.84976584372856,730.0810964478636 448.15023415627144,730.0810964478636" fill="#2563a6"/>
+<polyline points="440,863 440,888" fill="none" stroke="#2563a6" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="440,888 431.84976584372856,873.0810964478636 448.15023415627144,873.0810964478636" fill="#2563a6"/>
+<polyline points="2160,720 2160,745" fill="none" stroke="#087d74" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="2160,745 2151.8497658437286,730.0810964478636 2168.1502341562714,730.0810964478636" fill="#087d74"/>
+<polyline points="2160,863 2160,888" fill="none" stroke="#087d74" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="2160,888 2151.8497658437286,873.0810964478636 2168.1502341562714,873.0810964478636" fill="#087d74"/>
+<rect x="950" y="480" width="700" height="825" rx="25" fill="#fff8ee" stroke="#d4ad74" stroke-width="3"/>
+<text x="1300" y="503" fill="#a45c07" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">RABBITMQ</text>
+<text x="1300" y="552" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Only runtime bridge between the apps</text>
+<rect x="1000" y="611" width="600" height="102" rx="16" fill="#ffffff" stroke="#d4ad74" stroke-width="2"/>
+<text x="1300" y="626" fill="#a45c07" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">genpower.events</text>
+<text x="1300" y="670" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Durable topic exchange</text>
+<polyline points="800,654 1000,654" fill="none" stroke="#2563a6" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="1000,654 985.0810964478636,662.1502341562715 985.0810964478636,645.8497658437285" fill="#2563a6"/>
+<text x="900" y="606" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">publish</text>
+<text x="900" y="677" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Client events</text>
+<polyline points="1800,654 1600,654" fill="none" stroke="#087d74" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="1600,654 1614.9189035521363,645.8497658437285 1614.9189035521363,662.1502341562715" fill="#087d74"/>
+<text x="1700" y="606" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">publish</text>
+<text x="1700" y="677" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Admin events</text>
+<rect x="1000" y="792" width="600" height="102" rx="16" fill="#ffffff" stroke="#b8cce2" stroke-width="2"/>
+<text x="1300" y="807" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">admin.inbox</text>
+<text x="1300" y="850" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Binding: client.# | consumed by Admin</text>
+<polyline points="1140,713 1140,792" fill="none" stroke="#2563a6" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="1140,792 1131.8497658437286,777.0810964478636 1148.1502341562714,777.0810964478636" fill="#2563a6"/>
+<polyline points="1600,842 1800,842" fill="none" stroke="#2563a6" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="1800,842 1785.0810964478637,850.1502341562715 1785.0810964478637,833.8497658437285" fill="#2563a6"/>
+<text x="1700" y="805" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">consume</text>
+<rect x="1000" y="997" width="600" height="102" rx="16" fill="#ffffff" stroke="#b0d9d0" stroke-width="2"/>
+<text x="1300" y="1012" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">client.inbox</text>
+<text x="1300" y="1055" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Binding: admin.# | consumed by Client</text>
+<polyline points="1460,713 1623,713 1623,966 1460,966 1460,997" fill="none" stroke="#087d74" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="1460,997 1451.8497658437286,982.0810964478636 1468.1502341562714,982.0810964478636" fill="#087d74"/>
+<polyline points="1000,1048 800,1048" fill="none" stroke="#087d74" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="800,1048 814.9189035521364,1039.8497658437286 814.9189035521364,1056.1502341562714" fill="#087d74"/>
+<text x="900" y="1009" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">consume</text>
+<rect x="1000" y="1153" width="600" height="112" rx="16" fill="#fff0f0" stroke="#d9a5a8" stroke-width="2"/>
+<text x="1300" y="1168" fill="#a34249" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">Failure route: genpower.dlx</text>
+<text x="1300" y="1215" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">admin.dlq + client.dlq | inspect / replay</text>
+<polyline points="440,1305 440,1434" fill="none" stroke="#2563a6" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="440,1434 431.84976584372856,1419.0810964478637 448.15023415627144,1419.0810964478637" fill="#2563a6"/>
+<polygon points="440,1305 448.15023415627144,1319.9189035521363 431.84976584372856,1319.9189035521363" fill="#2563a6"/>
+<text x="460" y="1350" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">EF Core</text>
+<rect x="80" y="1440" width="720" height="240" rx="24" fill="#ffffff" stroke="#2563a6" stroke-width="3"/>
+<text x="110" y="1460" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">GenPowerClientDb</text>
+<text x="110" y="1510" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">MySQL database | private app credentials</text>
+<text x="110" y="1555" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Resident Identity, profiles, request drafts, payments</text>
+<text x="110" y="1592" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Local plan / subscription / reading / invoice copies</text>
+<text x="110" y="1629" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">OutboxMessages, ProcessedMessages, MessageLog</text>
+<polyline points="2160,1305 2160,1434" fill="none" stroke="#087d74" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="2160,1434 2151.8497658437286,1419.0810964478637 2168.1502341562714,1419.0810964478637" fill="#087d74"/>
+<polygon points="2160,1305 2168.1502341562714,1319.9189035521363 2151.8497658437286,1319.9189035521363" fill="#087d74"/>
+<text x="2180" y="1350" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">EF Core</text>
+<rect x="1800" y="1440" width="720" height="240" rx="24" fill="#ffffff" stroke="#087d74" stroke-width="3"/>
+<text x="1830" y="1460" fill="#087d74" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">GenPowerAdminDb</text>
+<text x="1830" y="1510" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">MySQL database | private app credentials</text>
+<text x="1830" y="1555" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Staff Identity, meters, generators, plans, subscriptions</text>
+<text x="1830" y="1592" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Received customers / requests / payments; billing</text>
+<text x="1830" y="1629" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">OutboxMessages, ProcessedMessages, MessageLog</text>
+<rect x="950" y="1440" width="700" height="143" rx="20" fill="#f3eefb" stroke="#b8a4d6" stroke-width="2"/>
+<text x="1300" y="1457" fill="#6c4598" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">EXTERNAL OCR / VISION API</text>
+<text x="1300" y="1500" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Metered: photo -&gt; digits -&gt; collector confirms</text>
+<text x="1300" y="1540" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Called by Admin only, over HTTPS</text>
+<polyline points="1895,1305 1895,1383 1615,1383 1615,1440" fill="none" stroke="#8053ac" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="1615,1440 1606.8497658437286,1425.0810964478637 1623.1502341562714,1425.0810964478637" fill="#8053ac"/>
+<polygon points="1895,1305 1903.1502341562714,1319.9189035521363 1886.8497658437286,1319.9189035521363" fill="#8053ac"/>
+<text x="1550" y="1341" fill="#6c4598" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">OCR request / response</text>
+<rect x="950" y="1608" width="700" height="72" rx="16" fill="#edf2f8" stroke="#d5dfeb" stroke-width="2"/>
+<text x="1300" y="1625" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Dummy payment gateway is inside the Client app.</text>
+<rect x="80" y="1734" width="2440" height="127" rx="22" fill="#15263e" stroke="#15263e" stroke-width="2"/>
+<text x="120" y="1751" fill="#a8c8ee" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">RELIABLE HANDOFF</text>
+<text x="120" y="1792" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Business change + Outbox commit  -&gt;  RabbitMQ  -&gt;  business change + processed ID commit  -&gt;  ACK</text>
+<text x="80" y="1880" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Solid arrows: runtime flow     Dashed lines: shared library reference     Each app reads and writes only its own database.</text>
+</svg>

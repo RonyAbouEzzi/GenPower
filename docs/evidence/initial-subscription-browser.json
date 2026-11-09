@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-08",
+  "status": "passed",
+  "data": "isolated test databases and broker vhost",
+  "checks": [
+    "Resident selected Fixed Essential, saved without an optional message, and submitted for approval.",
+    "Admin rejection hides generator fields and removes their required flag; switching back restores approval fields.",
+    "Admin approved the resident selected plan with an available generator.",
+    "Resident dashboard received the active Fixed Essential subscription, 5 A and 50.00 USD/month.",
+    "Resident request history shows Approved with the Admin reason.",
+    "Final compiled Admin labels render separators correctly and the activated dashboard uses accurate invoice guidance."
+  ],
+  "screenshots": [
+    "initial-plan-choice.png",
+    "initial-subscription-approved.png"
+  ]
+}

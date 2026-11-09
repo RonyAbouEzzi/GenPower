@@ -1,0 +1,76 @@
+@model GenPower.Admin.Reporting.ReportResult
+@{ViewData["Title"]="Reports";ViewData["Live"]=true;}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Billing & collections</h1>
+<p>A clear monthly view across your generators.</p>
+</div>
+<a class="button" asp-action="Export" asp-route-period="@Model.Period" asp-route-generatorId="@Model.GeneratorId">Export Excel ↓</a>
+</div>
+<form class="filter-bar" method="get">
+<div class="field">
+<label for="period">Month</label>
+<input id="period" name="period" type="month" value="@Model.Period" required/>
+</div>
+<div class="field">
+<label for="generatorId">Generator</label>
+<select id="generatorId" name="generatorId">
+<option value="">All generators</option>@foreach(Generator g in ViewBag.Generators){<option value="@g.Id" selected="@(g.Id==Model.GeneratorId)">@g.Name</option>}</select>
+</div>
+<button class="button secondary">Apply filters</button>
+</form>
+<div class="cards">
+<div class="card">
+<div class="label">Billed this month</div>
+<div class="value">@Model.Billed.ToString("N2")</div>
+<div class="foot">@Model.Currency · invoice period</div>
+</div>
+<div class="card">
+<div class="label">Collected this month</div>
+<div class="value">@Model.Collected.ToString("N2")</div>
+<div class="foot">@Model.Currency · payment date in Beirut</div>
+</div>
+<div class="card">
+<div class="label">Outstanding</div>
+<div class="value">@Model.Outstanding.ToString("N2")</div>
+<div class="foot">@Model.Currency · selected invoices</div>
+</div>
+<div class="card">
+<div class="label">Allocated capacity</div>
+<div class="value">@Model.Rows.Sum(x=>x.AllocatedAmps) <small>A</small>
+</div>
+<div class="foot">Current allocation</div>
+</div>
+</div>
+<section class="panel">
+<h2>Billed and collected · @Model.Period</h2>
+<div class="chart-box">
+<canvas id="billing-chart" data-rows="@System.Text.Json.JsonSerializer.Serialize(Model.Rows)" aria-label="Billed and collected amounts per generator" role="img">
+</canvas>
+</div>
+</section>
+<section class="panel">
+<h2>Generator summary</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Generator</th>
+<th>Billed</th>
+<th>Collected</th>
+<th>Outstanding</th>
+<th>Capacity</th>
+</tr>
+</thead>
+<tbody>@foreach(var r in Model.Rows){<tr>
+<td>@r.Generator</td>
+<td>@r.Billed.ToString("N2")</td>
+<td>@r.Collected.ToString("N2")</td>
+<td>@r.Outstanding.ToString("N2")</td>
+<td>@r.AllocatedAmps / @r.CapacityAmps A</td>
+</tr>}</tbody>
+</table>
+</div>
+<p class="muted small">Collected amounts use successful payment dates in Asia/Beirut. They may include payments for earlier invoice periods. Export uses these same filters.</p>
+</section>

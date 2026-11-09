@@ -1,0 +1,45 @@
+@model StaffViewModel
+@{ViewData["Title"]="Create staff account";}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Add team account</h1>
+<p>
+</p>
+</div>
+</div>
+<section class="panel form-panel">
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<div class="field"><label asp-for="DisplayName">Name / business name</label><input asp-for="DisplayName" /><span asp-validation-for="DisplayName"></span></div>
+<div class="field">
+<label asp-for="Email">Email</label>
+<input asp-for="Email" />
+<span asp-validation-for="Email">
+</span>
+</div>
+<div class="field">
+<label asp-for="Password">Password</label>
+<input asp-for="Password" />
+<span asp-validation-for="Password">
+</span>
+</div>
+<div class="field">
+<label asp-for="Role">Access role</label>
+<select asp-for="Role">
+<option>Staff</option>
+<option>Collector</option>
+@if(User.IsInRole("Admin")){<option>Manager</option><option>Admin</option>}
+</select>
+<span asp-validation-for="Role">
+</span>
+</div>
+@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Manager (required for staff and collectors)</label><select asp-for="ManagerId" asp-items="ViewBag.Managers"><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+<div class="actions">
+<button class="button">Create account</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

@@ -1,0 +1,20 @@
+@model InvoiceFilterViewModel
+@{ ViewData["Title"] = "Invoices"; ViewData["Live"] = true; }
+<div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>Monthly billing</h1><p>Generate missing invoices for fixed plans and confirmed meter readings.</p></div>
+@if (User.IsInRole("Admin") || User.IsInRole("Manager")) { <a class="button secondary" asp-action="Prices" asp-route-period="@Model.Period">Monthly prices</a> }</div>
+<section class="panel billing-controls">
+<form method="get" asp-action="Index" class="billing-filter" data-invoice-filter>
+<div asp-validation-summary="All"></div>
+<div class="field"><label asp-for="Period">Billing month</label><input asp-for="Period" type="month" /></div>
+<div class="field"><label asp-for="BillingType">Billing option</label><select asp-for="BillingType"><option>All</option><option>Fixed</option><option>Metered</option></select></div>
+<div class="field"><label asp-for="CustomerId">Resident</label><select asp-for="CustomerId"><option value="">All residents</option>@foreach (var c in Model.Customers) { <option value="@c.Id">@c.FullName</option> }</select></div>
+<button class="button secondary" type="submit">Apply filters</button>
+</form>
+<div class="billing-run"><p class="muted small">Generate for the month and residents shown above. Existing invoices are skipped. Meters without a confirmed reading wait for the next run.</p>
+<form method="post" asp-action="Generate" data-invoice-generation><input asp-for="Period" type="hidden" id="generate-period" /><input asp-for="BillingType" type="hidden" id="generate-type" /><input asp-for="CustomerId" type="hidden" id="generate-resident" /><button class="button" type="submit"><gp-icon name="invoice" /> Generate invoices</button></form></div>
+</section>
+<section class="panel"><div class="table-wrap">
+@if (Model.Invoices.Count == 0) { <div class="empty"><strong>No invoices for these filters</strong>Generate invoices when the month's prices and readings are ready.</div> }
+else { <table><thead><tr><th>Month</th><th>Resident</th><th>Plan</th><th>Billing</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+@foreach (var item in Model.Invoices) { <tr><td>@item.Period</td><td>@(item.CustomerName ?? Model.Customers.SingleOrDefault(c => c.Id == item.CustomerId)?.FullName ?? "Resident")</td><td>@item.PlanName</td><td>@item.BillingType</td><td>@item.Total.ToString("N2") @item.Currency</td><td><span class="badge @item.Status">@item.Status</span></td><td><a asp-action="Details" asp-route-id="@item.Id">View &#8594;</a></td></tr> }
+</tbody></table> }</div><p class="table-summary">@Model.Invoices.Count invoice(s) &#183; one invoice per resident and month.</p></section>

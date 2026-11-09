@@ -1,0 +1,9 @@
+**/bin
+**/obj
+**/App_Data
+**/appsettings.Local.json
+**/TestResults
+.git
+.vs
+.env
+docs/screenshots

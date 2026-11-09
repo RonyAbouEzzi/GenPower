@@ -1,0 +1,59 @@
+@model RegisterViewModel
+@{ViewData["Title"]="Create your account";ViewData["Map"]=true;}
+<div class="auth-wrap register-wrap"><section class="panel"><div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Create your account</h1>
+<p>
+</p>
+</div>
+</div>
+
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<p class="muted">After registration, choose a generator covering your map location and apply for one of its plans.</p>
+<div class="form-grid"><div class="field">
+<label asp-for="FullName">Full name</label>
+<input asp-for="FullName" />
+<span asp-validation-for="FullName">
+</span>
+</div>
+<div class="field">
+<label asp-for="Email">Email</label>
+<input asp-for="Email" />
+<span asp-validation-for="Email">
+</span>
+</div>
+<div class="field">
+<label asp-for="Phone">Phone number</label>
+<input asp-for="Phone" />
+<span asp-validation-for="Phone">
+</span>
+</div>
+<partial name="_LocationPicker" model="new LocationPickerViewModel {Latitude=Model.Latitude,Longitude=Model.Longitude}" />
+<div class="field">
+<label asp-for="Address">Address</label>
+<input asp-for="Address" />
+<span asp-validation-for="Address">
+</span>
+</div>
+<div class="field">
+<label asp-for="Password">Password</label>
+<input asp-for="Password" />
+<span asp-validation-for="Password">
+</span>
+</div>
+<div class="field">
+<label asp-for="ConfirmPassword">Confirm password</label>
+<input asp-for="ConfirmPassword" />
+<span asp-validation-for="ConfirmPassword">
+</span>
+</div>
+</div><div class="actions">
+<button class="button">Create account</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section></div>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

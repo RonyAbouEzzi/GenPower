@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "GenPower (Client + Admin)",
+    "Projects": [
+      {
+        "Path": "src\\GenPower.Client\\GenPower.Client.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\GenPower.Admin\\GenPower.Admin.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      }
+    ]
+  }
+]

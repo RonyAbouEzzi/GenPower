@@ -1,0 +1,29 @@
+**/bin/
+**/obj/
+.vs/
+.env
+**/appsettings.Local.json
+**/App_Data/
+**/*.user
+TestResults/
+
+# This computer's isolated testing services and local instructions
+.local/
+LOCAL-TESTING.md
+
+.fake
+# Machine-specific services, credentials, backups and runtime state
+.local/
+.idea/
+**/appsettings.Development.local.json
+**/appsettings.Production.local.json
+**/*.log
+**/*.pfx
+**/*.pem
+**/*.key
+LOCAL-TESTING.md
+**/TestResults/
+
+# This workstation's private portable-service launchers
+/Start-Services.cmd
+/scripts/Start-Services.ps1

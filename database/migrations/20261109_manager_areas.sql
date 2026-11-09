@@ -1,0 +1,23 @@
+ALTER TABLE GenPowerAdminDb.generators ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.plans ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.subscriptions ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.plan_change_requests ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.meter_readings ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.invoices ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.plan_monthly_prices ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerAdminDb.asp_net_users ADD COLUMN ManagerId varchar(255) NULL, ADD COLUMN DisplayName varchar(100) NULL;
+ALTER TABLE GenPowerAdminDb.customers ADD COLUMN AreaId varchar(36) NULL;
+ALTER TABLE GenPowerAdminDb.plan_change_requests ADD COLUMN GeneratorId varchar(36) NULL, ADD COLUMN CustomerName varchar(120) NULL;
+ALTER TABLE GenPowerAdminDb.meter_readings ADD COLUMN CustomerName varchar(120) NULL, ADD COLUMN MeterNumber varchar(80) NULL;
+ALTER TABLE GenPowerAdminDb.invoices ADD COLUMN CustomerName varchar(120) NULL;
+USE GenPowerAdminDb;
+CREATE TABLE IF NOT EXISTS areas (Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL UNIQUE, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS generator_coverage (GeneratorId varchar(36) NOT NULL, AreaId varchar(36) NOT NULL, PRIMARY KEY(GeneratorId,AreaId), FOREIGN KEY(GeneratorId) REFERENCES generators(Id) ON DELETE CASCADE, FOREIGN KEY(AreaId) REFERENCES areas(Id)) ENGINE=InnoDB;
+ALTER TABLE GenPowerClientDb.customer_profiles ADD COLUMN AreaId varchar(36) NULL;
+ALTER TABLE GenPowerClientDb.plan_copies ADD COLUMN ManagerId varchar(255) NULL;
+ALTER TABLE GenPowerClientDb.plan_change_requests ADD COLUMN GeneratorId varchar(36) NULL;
+USE GenPowerClientDb;
+CREATE TABLE IF NOT EXISTS area_copies (Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, IsActive tinyint(1) NOT NULL) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS generator_copies (Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, Location varchar(200) NOT NULL, ManagerId varchar(255), ManagerName varchar(100) NOT NULL, CapacityAmps int NOT NULL, AvailableAmps int NOT NULL, IsActive tinyint(1) NOT NULL) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS generator_area_copies (GeneratorId varchar(36) NOT NULL, AreaId varchar(36) NOT NULL, PRIMARY KEY(GeneratorId,AreaId), FOREIGN KEY(GeneratorId) REFERENCES generator_copies(Id) ON DELETE CASCADE) ENGINE=InnoDB;
+-- Unassigned legacy operational records stay visible only to Admin. The requested clean reset follows a verified backup.

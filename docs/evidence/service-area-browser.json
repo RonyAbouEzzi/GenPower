@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "manager_service_area_menu": true,
+  "manager_owned_coverage_and_management_links": true,
+  "admin_manager_selector_required": true,
+  "coverage_follows_selected_manager": true,
+  "foreign_selections_disabled_and_cleared": true,
+  "screenshots": [
+    "manager-owned-service-areas.jpg",
+    "admin-service-area-owner.jpg"
+  ]
+}

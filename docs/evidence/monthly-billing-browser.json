@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "environment": "isolated test databases",
+  "checks": [
+    "Selected October, Fixed and Rami then generated without Apply filters: existing invoice skipped and no new invoice created",
+    "Monthly price saved from 0.30 to 0.31 while issued metered invoices remained 33.00 and 60.00 USD",
+    "Readings defaulted to current Beirut month and filtered October correctly",
+    "Only eligible latest unbilled reading showed Edit",
+    "Verified correction changed 1200 to 1210, preserved previous 1100 and remained Confirmed"
+  ],
+  "screenshots": [
+    "monthly-billing.png",
+    "monthly-billing-repeat.png",
+    "monthly-prices.png",
+    "reading-month-filter.png",
+    "confirmed-reading-edit.png"
+  ]
+}

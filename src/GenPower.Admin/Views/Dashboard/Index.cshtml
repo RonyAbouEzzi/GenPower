@@ -1,0 +1,83 @@
+@model AdminDashboard
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Overview";
+    ViewData["Live"] = true;
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Manager");
+    var canBill = canManage || User.IsInRole("Staff");
+    var confirmed = Model.Readings.Where(x => x.Status == "Confirmed").ToList();
+    var usage = confirmed.GroupBy(x => x.Period).OrderBy(x => x.Key).TakeLast(6)
+        .Select(x => new { Period = x.Key, Amount = x.Sum(r => r.Value - (r.PreviousValue ?? r.Value)) }).ToList();
+    var revenue = Model.Invoices.GroupBy(x => x.Period).OrderBy(x => x.Key).TakeLast(6)
+        .Select(x => new { Period = x.Key, Amount = x.Sum(i => i.PaidAmount) }).ToList();
+    var metered = Model.Subscriptions.Count(x => x.BillingType == "Metered");
+    var fixedPlans = Model.Subscriptions.Count(x => x.BillingType == "Fixed");
+    var pending = Model.Requests.Count(x => x.Status == "Pending");
+    var drafts = Model.Readings.Count(x => x.Status == "Draft");
+    var unpaid = Model.Invoices.Count(x => x.Status != "Paid");
+    var currency = Model.Invoices.FirstOrDefault()?.Currency ?? "USD";
+}
+<div class="page-heading">
+    <div><h1>Overview</h1><p>Smart generator operations at a glance.</p></div>
+    <div class="actions">
+        <a class="button secondary" asp-controller="Readings" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a>
+        <a class="button secondary" asp-controller="Readings" asp-action="Scan"><gp-icon name="eye" /> Read from photo</a>
+        @if (canBill) { <a class="button" asp-controller="Invoices" asp-action="Create"><gp-icon name="invoice" /> Create invoice</a> }
+    </div>
+</div>
+<div class="cards">
+    <div class="card stat-card"><span class="stat-icon"><gp-icon name="generator" /></span><div><div class="label">Active generators</div><div class="value">@Model.Generators.Count(x => x.IsActive)</div><div class="foot">@Model.Generators.Count total generators</div></div></div>
+    <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="users" /></span><div><div class="label">Total subscribers</div><div class="value">@Model.Subscriptions.Count</div><div class="foot">Metered & fixed connections</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed usage</div><div class="value">@confirmed.Sum(x => x.Value - (x.PreviousValue ?? x.Value)).ToString("N0") <small>kWh</small></div><div class="foot">Across recorded billing months</div></div></div>
+    <div class="card stat-card"><span class="stat-icon"><gp-icon name="wallet" /></span><div><div class="label">Collected revenue</div><div class="value">@Model.Invoices.Sum(x => x.PaidAmount).ToString("N2")</div><div class="foot">@currency · all issued invoices</div></div></div>
+</div>
+<div class="chart-grid">
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="bolt" /><div><h2>Energy consumption</h2><p class="panel-subtitle">Confirmed monthly readings</p></div></div></div>
+        @if (usage.Count > 0) {
+            <div class="chart-box"><canvas data-chart="line" data-labels="@JsonSerializer.Serialize(usage.Select(x => x.Period))" data-series="@JsonSerializer.Serialize(new[] { new { label = "Consumption", values = usage.Select(x => x.Amount) } })" data-unit="kWh" role="img" aria-label="Confirmed energy consumption by billing month"></canvas></div>
+            <div class="chart-meta"><span>Last @usage.Count recorded months</span><strong>@usage.Sum(x => x.Amount).ToString("N1") kWh</strong></div>
+        } else { <div class="chart-empty"><div><gp-icon name="meter" />Confirm a reading to see consumption here.</div></div> }
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="wallet" /><div><h2>Invoice collections</h2><p class="panel-subtitle">Paid amounts by invoice month</p></div></div></div>
+        @if (revenue.Count > 0) {
+            <div class="chart-box"><canvas data-chart="bar" data-labels="@JsonSerializer.Serialize(revenue.Select(x => x.Period))" data-series="@JsonSerializer.Serialize(new[] { new { label = "Collected", values = revenue.Select(x => x.Amount) } })" data-unit="@currency" role="img" aria-label="Collected amounts grouped by invoice month"></canvas></div>
+            <div class="chart-meta"><span>All settled amounts</span><strong>@currency</strong></div>
+        } else { <div class="chart-empty"><div><gp-icon name="invoice" />Issued invoices will appear here.</div></div> }
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="users" /><div><h2>Subscriber mix</h2><p class="panel-subtitle">By billing option</p></div></div></div>
+        @if (Model.Subscriptions.Count > 0) {
+            <div class="donut-wrap"><canvas data-chart="doughnut" data-labels='["Metered","Fixed"]' data-series="@JsonSerializer.Serialize(new[] { new { label = "Subscribers", values = new[] { metered, fixedPlans } } })" role="img" aria-label="Metered and fixed subscriber distribution"></canvas><div class="donut-center"><strong>@Model.Subscriptions.Count</strong><span>Subscribers</span></div></div>
+            <div class="chart-legend"><span><i></i>Metered (@metered)</span><span><i class="cyan"></i>Fixed (@fixedPlans)</span></div>
+        } else { <div class="chart-empty"><div><gp-icon name="users" />Assigned subscriptions will appear here.</div></div> }
+    </section>
+</div>
+<div class="dashboard-lower">
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="meter" /><div><h2>Recent meter readings</h2><p class="panel-subtitle">The latest recorded submissions</p></div></div><a asp-controller="Readings" asp-action="Index">View all <gp-icon name="arrow" /></a></div>
+        @if (Model.Readings.Count == 0) { <div class="empty"><strong>Ready for the first reading</strong>Record a meter reading to begin.</div> }
+        else {
+            <div class="table-wrap"><table><thead><tr><th>Subscriber / meter</th><th>Previous</th><th>Current</th><th>Usage</th><th>Status</th><th>Month</th></tr></thead><tbody>
+            @foreach (var reading in Model.Readings.Take(5)) {
+                var name = reading.CustomerName ?? Model.Subscriptions.FirstOrDefault(s => s.Id == reading.SubscriptionId)?.Customer.FullName ?? "Subscriber";
+                <tr><td><div class="table-person"><span class="meter-icon"><gp-icon name="meter" /></span><span><strong>@name</strong><span class="sub">@reading.Meter.MeterNumber</span></span></div></td><td>@(reading.PreviousValue?.ToString("N1") ?? "—")</td><td>@reading.Value.ToString("N1")</td><td><strong>@(reading.PreviousValue is decimal previous ? (reading.Value - previous).ToString("N1") : "—")</strong></td><td><span class="badge @reading.Status"><gp-icon name="@(reading.Status == "Confirmed" ? "check" : "clock")" />@reading.Status</span></td><td><a asp-controller="Readings" asp-action="Details" asp-route-id="@reading.Id">@reading.Period</a></td></tr>
+            }
+            </tbody></table></div><p class="table-summary">Showing the latest @Math.Min(5, Model.Readings.Count) of @Model.Readings.Count readings · values in kWh</p>
+        }
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div class="panel-title"><gp-icon name="activity" /><div><h2>Needs your attention</h2><p class="panel-subtitle">Keep service moving smoothly</p></div></div></div>
+        <div class="action-stack">
+            <a class="action-tile warning" asp-controller="Readings" asp-action="Index"><gp-icon name="meter" /><span><strong>@drafts reading drafts</strong><small>Review and confirm the entered values.</small></span><gp-icon name="arrow" /></a>
+            @if (canManage) { <a class="action-tile cyan" asp-controller="Requests" asp-action="Index"><gp-icon name="plan" /><span><strong>@pending pending plan requests</strong><small>Review changes against available capacity.</small></span><gp-icon name="arrow" /></a> }
+            @if (canBill) { <a class="action-tile" asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /><span><strong>@unpaid unpaid invoices</strong><small>Follow issued bills and settlement status.</small></span><gp-icon name="arrow" /></a> }
+        </div>
+    </section>
+</div>
+<section class="panel">
+    <div class="panel-head"><div class="panel-title"><gp-icon name="generator" /><div><h2>Generator capacity</h2><p class="panel-subtitle">Allocated amperage across your generators</p></div></div>@if (canManage) { <a asp-controller="Generators" asp-action="Index">Manage <gp-icon name="arrow" /></a> }</div>
+    @if (Model.Generators.Count == 0) { <p class="muted small">Add a generator to start assigning subscriptions.</p> }
+    @foreach (var generator in Model.Generators) { <div class="capacity"><div><strong>@generator.Name</strong><span>@generator.AllocatedAmps / @generator.CapacityAmps A</span></div><progress value="@generator.AllocatedAmps" max="@generator.CapacityAmps" aria-label="@generator.Name allocated capacity"></progress><small>@generator.Location · @(generator.IsActive ? "Active" : "Inactive")</small></div> }
+</section>

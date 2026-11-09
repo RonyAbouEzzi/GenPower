@@ -1,0 +1,33 @@
+{
+  "status": "passed",
+  "dotnet_tests": 58,
+  "failed": 0,
+  "skipped": 0,
+  "checks": [
+    "Map migration preserves existing area fields without inventing coordinates",
+    "Login admin@genpower.test",
+    "Login manager@genpower.test",
+    "Coverage requires a real valid map pin and radius",
+    "Admin must assign map coverage to a Manager",
+    "Manager owns their saved circle",
+    "Coordinates and radii synchronize through the existing catalogue message",
+    "Registration requires an explicit map pin",
+    "Resident coordinates replicate independently of neighborhood names",
+    "Only generators covering the residents coordinates are offered",
+    "Unassigned resident can move and eligibility follows the new pin",
+    "Server rejects a forged generator outside coverage",
+    "Admin independently blocks approval outside the real generator circle",
+    "Pending approval locks the service pin on the server",
+    "Covered resident can receive an approved plan",
+    "Active plan locks map in UI and rejects forged location changes",
+    "Contact details remain editable while the location is locked",
+    "Coverage edits cannot strand active subscribers",
+    "Generator coverage replacement cannot strand active subscribers",
+    "Login map.resident.bf17b43f@genpower.test",
+    "Login admin@genpower.test",
+    "Approved cancellation unlocks the resident service location",
+    "After cancellation the resident can move and apply to coverage at the new pin"
+  ],
+  "database_reset": false,
+  "visual_browser_check": "unavailable: computer-use browser address verification failed"
+}

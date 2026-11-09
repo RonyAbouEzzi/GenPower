@@ -1,0 +1,28 @@
+@model ReadingListViewModel
+@{
+    ViewData["Title"] = "Meter readings";
+    ViewData["Live"] = true;
+    var readings = Model.Readings;
+    var drafts = readings.Count(x => x.Status == "Draft");
+    var confirmed = readings.Where(x => x.Status == "Confirmed").ToList();
+    var confidence = readings.Where(x => x.OcrConfidence.HasValue).Select(x => x.OcrConfidence!.Value).ToList();
+}
+<div class="page-heading"><div><h1>Meter readings</h1><p>Read a meter photo or enter a resident's reading manually.</p></div><div class="actions"><a class="button secondary" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a><a class="button" asp-action="Scan"><gp-icon name="eye" /> Read from photo</a></div></div>
+<section class="panel"><form method="get" asp-action="Index" class="billing-filter"><div asp-validation-summary="All"></div><div class="field"><label for="reading-month">Billing month</label><input id="reading-month" name="period" type="month" value="@Model.Period" required /></div><button class="button secondary">Apply month</button></form><p class="muted small">Showing @Model.Period. The current month is selected by default.</p></section>
+<div class="cards">
+    <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="plan" /></span><div><div class="label">Awaiting confirmation</div><div class="value">@drafts</div><div class="foot">Reading drafts to review</div></div></div>
+    <div class="card stat-card"><span class="stat-icon"><gp-icon name="check" /></span><div><div class="label">Confirmed readings</div><div class="value">@confirmed.Count</div><div class="foot">Verified for invoicing</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed consumption</div><div class="value">@confirmed.Sum(x => x.Value - (x.PreviousValue ?? x.Value)).ToString("N1")</div><div class="foot">kWh · recorded billing months</div></div></div>
+    <div class="card stat-card"><span class="stat-icon amber"><gp-icon name="eye" /></span><div><div class="label">Average OCR confidence</div><div class="value">@(confidence.Count > 0 ? confidence.Average().ToString("P0") : "—")</div><div class="foot">Human verification is required</div></div></div>
+</div>
+<div class="record-toolbar" role="group" aria-label="Filter readings by status"><button class="filter-chip" type="button" data-status-filter="all" aria-pressed="true">All readings (@readings.Count)</button><button class="filter-chip" type="button" data-status-filter="Draft" aria-pressed="false"><span class="dot"></span>Drafts (@drafts)</button><button class="filter-chip" type="button" data-status-filter="Confirmed" aria-pressed="false"><span class="dot"></span>Confirmed (@confirmed.Count)</button></div>
+<section class="panel">
+    @if (readings.Count == 0) { <div class="empty"><strong>Ready for the first reading</strong>Save a reading draft, then verify its photo and value.</div> }
+    else {
+        <div class="table-wrap"><table><thead><tr><th>Resident / meter</th><th>Month</th><th>Previous (kWh)</th><th>Entered (kWh)</th><th>Usage (kWh)</th><th>OCR confidence</th><th>Status</th><th>Review</th></tr></thead><tbody>
+        @foreach (var item in readings) {
+            <tr data-status="@item.Status"><td><div class="table-person"><span class="meter-icon"><gp-icon name="meter" /></span><span><strong>@(item.CustomerName ?? "Resident")</strong><small class="sub">@item.Meter.MeterNumber</small></span></div></td><td>@item.Period</td><td>@(item.PreviousValue?.ToString("N1") ?? "—")</td><td>@item.Value.ToString("N1")</td><td><strong>@(item.PreviousValue is decimal previous ? (item.Value - previous).ToString("N1") : "—")</strong></td><td><span class="badge" title="@item.OcrStatus">@(item.OcrConfidence?.ToString("P0") ?? "Unavailable")</span></td><td><span class="badge @item.Status"><gp-icon name="@(item.Status == "Confirmed" ? "check" : "clock")" />@item.Status</span></td><td><a class="icon-button" asp-action="Details" asp-route-id="@item.Id" aria-label="Review @item.Meter.MeterNumber for @item.Period"><gp-icon name="eye" /></a> @if (Model.EditableIds.Contains(item.Id)) { <a class="button secondary small" asp-action="Edit" asp-route-id="@item.Id">Edit</a> }</td></tr>
+        }
+        </tbody></table></div><p class="table-summary">@readings.Count recorded readings · drafts cannot be used for billing.</p>
+    }
+</section>

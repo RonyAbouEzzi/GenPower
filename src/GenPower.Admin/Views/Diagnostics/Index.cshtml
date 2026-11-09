@@ -1,0 +1,71 @@
+@model GenPower.Admin.Services.DiagnosticsResult
+@{ViewData["Title"]="Message activity";ViewData["Live"]=true;}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Message activity</h1>
+<p>Trace delivery and staff actions across the system.</p>
+</div>
+</div>
+<div class="cards">
+<div class="card">
+<div class="label">Waiting to publish</div>
+<div class="value">@Model.Pending</div>
+</div>
+<div class="card">
+<div class="label">Recorded dead letters</div>
+<div class="value">@Model.Failed</div>
+</div>
+</div>
+<form class="filter-bar" method="get">
+<div class="field">
+<label for="messageId">Message ID</label>
+<input id="messageId" name="messageId" value="@Context.Request.Query["messageId"]"/>
+</div>
+<button class="button secondary">Trace message</button>
+</form>
+<section class="panel">
+<h2>Recent message log</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Time (UTC)</th>
+<th>Message</th>
+<th>Direction</th>
+<th>Status</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>@foreach(var log in Model.Logs){<tr>
+<td>@log.CreatedAt.ToString("MM-dd HH:mm:ss")</td>
+<td>@log.MessageType<span class="sub mono">@log.MessageId</span>
+</td>
+<td>@log.Direction</td>
+<td>@log.Status</td>
+<td>@log.Detail</td>
+</tr>}</tbody>
+</table>
+</div>
+</section>
+<section class="panel">
+<h2>Recent staff actions</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Time (UTC)</th>
+<th>Action</th>
+<th>Detail</th>
+<th>Actor</th>
+</tr>
+</thead>
+<tbody>@foreach(var audit in Model.Audits){<tr>
+<td>@audit.CreatedAt.ToString("MM-dd HH:mm:ss")</td>
+<td>@audit.Action</td>
+<td>@audit.Detail</td>
+<td class="mono">@audit.Actor</td>
+</tr>}</tbody>
+</table>
+</div>
+</section>

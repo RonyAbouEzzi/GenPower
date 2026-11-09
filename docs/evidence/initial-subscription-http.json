@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "checks": [
+    "Both isolated apps connect to their own databases and RabbitMQ",
+    "Login admin@genpower.test",
+    "Login resident@genpower.test",
+    "Resident can choose fixed plans with their monthly prices",
+    "Resident can choose metered plans with their kWh prices",
+    "Initial choice saves without requiring a subscription or message",
+    "Initial request drafts can be edited",
+    "Initial request drafts can be deleted",
+    "Billing option and selected plan must match",
+    "Initial request reaches Admin through RabbitMQ",
+    "Duplicate submission does not create a second request",
+    "Only one submitted initial request is allowed per resident",
+    "Fixed approval activates exactly the chosen plan without a meter",
+    "Repeated approval does not allocate capacity twice",
+    "Metered approval requires a unique meter before activation",
+    "Metered approval synchronizes the chosen plan and assigned meter",
+    "A meter number cannot be reused for another resident",
+    "Rejection is returned to the resident without creating a subscription",
+    "A resident can choose another billing option after rejection",
+    "Approval enforces available generator capacity",
+    "Existing subscription plan changes still complete the approval round trip",
+    "Admin can still assign a subscription directly when needed",
+    "All request, assignment, and decision messages were delivered"
+  ],
+  "databases": "isolated",
+  "rabbitmq_vhost": "genpower-initial-15f94061"
+}

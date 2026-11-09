@@ -1,0 +1,22 @@
+[
+  "Login admin@genpower.test",
+  "Login collector@genpower.test",
+  "Both manual entry and separate photo entry routes are available",
+  "Photo upload does not require selecting a resident",
+  "Missing OCR configuration is reported without fabricating a meter",
+  "Uploading alone creates no reading",
+  "Collector can view their own temporary photo",
+  "A different staff account cannot use the private photo ticket",
+  "Anonymous temporary photo access requires login",
+  "Unknown meter number does not choose any resident",
+  "Exact meter number loads its assigned resident and old kWh",
+  "Resolved ticket replaces unmatched ticket in the MVC form",
+  "No OCR reading is fabricated during fallback",
+  "Photo draft saves against the protected matched subscription",
+  "Draft has photo evidence and remains unconfirmed",
+  "Confirmed photo reading reaches resident with old 1000 and new 1100 kWh",
+  "Manual option loads current previous reading without requiring an image",
+  "Manual draft saves without a photo",
+  "Confirmed manual reading reaches resident with old 1100 and new 1150 kWh",
+  "Resident meter history displays the meter and both values"
+]

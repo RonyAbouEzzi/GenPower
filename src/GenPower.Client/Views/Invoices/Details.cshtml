@@ -1,0 +1,60 @@
+@model InvoiceCopy
+@{ViewData["Title"]="Invoice";ViewData["Live"]=true;}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Invoice · @Model.Period</h1>
+<p>A clear breakdown of your subscription charge.</p>
+</div>
+<span class="badge @Model.Status">@Model.Status</span>
+</div>
+<section class="panel form-panel">
+<div class="panel-head">
+<h2>@Model.PlanName</h2>
+<span>@Model.Amps A · @Model.BillingType</span>
+</div>
+<dl class="definition">
+<div>
+<dt>Issued</dt>
+<dd>@Model.IssuedAt.ToString("dd MMM yyyy")</dd>
+</div>
+<div>
+<dt>Due</dt>
+<dd>@Model.DueDate.ToString("dd MMM yyyy")</dd>
+</div>
+@if(Model.BillingType=="Metered"){<div>
+<dt>Meter number</dt>
+<dd>@Model.MeterNumber</dd>
+</div>
+<div>
+<dt>Consumption</dt>
+<dd>@Model.Consumption?.ToString("N3") kWh</dd>
+</div>
+<div>
+<dt>Previous reading</dt>
+<dd>@Model.PreviousReading?.ToString("N3") kWh</dd>
+</div>
+<div>
+<dt>Current reading</dt>
+<dd>@Model.CurrentReading?.ToString("N3") kWh</dd>
+</div>
+<div>
+<dt>Price per kWh</dt>
+<dd>@Model.UnitPrice?.ToString("N4") @Model.Currency</dd>
+</div>}else{<div>
+<dt>Fixed monthly amount</dt>
+<dd>@Model.FixedAmount?.ToString("N2") @Model.Currency</dd>
+</div>}
+<div>
+<dt>Paid</dt>
+<dd>@Model.PaidAmount.ToString("N2") @Model.Currency</dd>
+</div>
+</dl>
+<div class="total">
+<span>Total</span>
+<span>@Model.Total.ToString("N2") @Model.Currency</span>
+</div>
+<p class="mono muted">Invoice @Model.Id</p>
+@if (ViewBag.SuccessfulPayment is PaymentAttempt payment) { <a class="button secondary" asp-action="Receipt" asp-route-id="@payment.Id">View payment receipt</a>@if (Model.Status != "Paid") { <p class="muted">Payment saved; billing confirmation is pending. You do not need to pay again.</p> } }
+else if (Model.Status != "Paid") { <a class="button" asp-action="Pay" asp-route-id="@Model.Id">Pay online &#8594;</a> }</section>
+<a asp-action="Index">← All invoices</a>

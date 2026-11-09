@@ -1,0 +1,68 @@
+using GenPower.Admin.Models.Entities;
+using GenPower.Admin.Security;
+using Microsoft.EntityFrameworkCore;
+namespace GenPower.Admin.Data;
+
+public partial class AdminDbContext
+{
+    private readonly ManagerScope? _managerScope;
+    public bool IsSystemContext => _managerScope?.IsSystem ?? true;
+    public void AllowSubscriptionTransfer(string id) => _managerScope?.AllowSubscriptionTransfer(id);
+    public bool HasGlobalAccess => _managerScope?.IsGlobal ?? true;
+    public string? CurrentManagerId => _managerScope?.ManagerId;
+    private void Owned<T>(ModelBuilder model) where T : class, IManagerOwned
+    {
+        model.Entity<T>().Property(x => x.ManagerId).HasMaxLength(255);
+        model.Entity<T>().HasQueryFilter(x => HasGlobalAccess || (CurrentManagerId != null && x.ManagerId == CurrentManagerId));
+    }
+    private void ConfigureScope(ModelBuilder model)
+    {
+        model.Entity<Area>().Property(x => x.Latitude).HasColumnType("double");
+        model.Entity<Area>().Property(x => x.Longitude).HasColumnType("double");
+        model.Entity<Customer>().Property(x => x.Latitude).HasColumnType("double");
+        model.Entity<Customer>().Property(x => x.Longitude).HasColumnType("double");
+        Owned<Area>(model);
+        Owned<Generator>(model);
+        Owned<Plan>(model);
+        Owned<Subscription>(model);
+        Owned<PlanChangeRequest>(model);
+        Owned<MeterReading>(model);
+        Owned<Invoice>(model);
+        Owned<PlanMonthlyPrice>(model);
+        model.Entity<Customer>().Property(x => x.AreaId).HasMaxLength(36);
+        model.Entity<Customer>().HasQueryFilter(x => HasGlobalAccess || (CurrentManagerId != null &&
+            (Subscriptions.Any(s => s.CustomerId == x.Id && s.ManagerId == CurrentManagerId) || PlanChangeRequests.Any(r => r.CustomerId == x.Id && r.ManagerId == CurrentManagerId && r.Status == "Pending"))));
+        model.Entity<PlanChangeRequest>().Property(x => x.GeneratorId).HasMaxLength(36);
+        model.Entity<PlanChangeRequest>().Property(x => x.CustomerName).HasMaxLength(120);
+        model.Entity<Invoice>().Property(x => x.CustomerName).HasMaxLength(120);
+        model.Entity<MeterReading>().Property(x => x.CustomerName).HasMaxLength(120);
+        model.Entity<MeterReading>().Property(x => x.MeterNumber).HasMaxLength(80);
+        model.Entity<Area>(e => { e.ToTable("areas"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(36); e.Property(x => x.Name).HasMaxLength(100); e.HasIndex(x => new { x.ManagerId, x.Name }).IsUnique().HasDatabaseName("UX_Areas_ManagerName"); });
+        model.Entity<GeneratorCoverage>(e => { e.ToTable("generator_coverage"); e.HasKey(x => new { x.GeneratorId, x.AreaId }); e.Property(x => x.GeneratorId).HasMaxLength(36); e.Property(x => x.AreaId).HasMaxLength(36); e.HasOne<Generator>().WithMany().HasForeignKey(x => x.GeneratorId).OnDelete(DeleteBehavior.Cascade); e.HasOne<Area>().WithMany().HasForeignKey(x => x.AreaId).OnDelete(DeleteBehavior.Restrict); });
+    }
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        EnforceScope();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+    public override int SaveChanges()
+    {
+        EnforceScope();
+        return base.SaveChanges();
+    }
+    private void EnforceScope()
+    {
+        if (HasGlobalAccess)
+            return;
+        if (CurrentManagerId is null && ChangeTracker.Entries<IManagerOwned>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            throw new GenPower.Admin.Services.BusinessRuleException("Your account is not assigned to a manager.");
+        foreach (var entry in ChangeTracker.Entries<IManagerOwned>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            if (entry.State == EntityState.Added && entry.Entity.ManagerId is null)
+                entry.Entity.ManagerId = CurrentManagerId;
+            var original = entry.State == EntityState.Added ? CurrentManagerId : entry.Property(nameof(IManagerOwned.ManagerId)).OriginalValue as string;
+            if (entry.Entity.ManagerId != CurrentManagerId || (original != CurrentManagerId && _managerScope?.IsAllowedTransfer(entry.Entity) != true))
+                throw new GenPower.Admin.Services.BusinessRuleException("This record belongs to another manager.");
+        }
+    }
+}

@@ -1,0 +1,63 @@
+@model PlanViewModel
+@{ViewData["Title"]="Plan details";}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Plan details</h1>
+<p>Choose one billing option and set the agreed price.</p>
+</div>
+</div>
+<section class="panel form-panel">
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<input asp-for="Id" type="hidden"/>
+@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Generator owner</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+
+<div class="field">
+<label asp-for="Name">Name</label>
+<input asp-for="Name" />
+<span asp-validation-for="Name">
+</span>
+</div>
+<div class="field">
+<label asp-for="BillingType">Billing option</label>
+<select asp-for="BillingType" data-billing-selector>
+<option>Metered</option>
+<option>Fixed</option>
+</select>
+<span asp-validation-for="BillingType">
+</span>
+</div>
+<div class="field">
+<label asp-for="Amps">Capacity (A)</label>
+<input asp-for="Amps" />
+<span asp-validation-for="Amps">
+</span>
+</div>
+<div data-billing="Metered">
+<div class="field">
+<label asp-for="PricePerKwh">Price per kWh (USD)</label>
+<input asp-for="PricePerKwh" step="0.0001"/>
+<span asp-validation-for="PricePerKwh">
+</span>
+</div>
+</div>
+<div data-billing="Fixed">
+<div class="field">
+<label asp-for="FixedMonthlyAmount">Monthly amount (USD)</label>
+<input asp-for="FixedMonthlyAmount" step="0.01"/>
+<span asp-validation-for="FixedMonthlyAmount">
+</span>
+</div>
+</div>
+<label class="check">
+<input asp-for="IsActive"/>Available for requests</label>
+<p class="muted">Changes to prices apply to future invoices. Issued invoices keep their original prices.</p>
+<div class="actions">
+<button class="button">Save changes</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

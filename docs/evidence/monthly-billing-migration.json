@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "checks": [
+    "Upgrade rehearsed against prior SQL schemas",
+    "Existing invoice snapshots preserved",
+    "Matching uniform historical rates recovered",
+    "Conflicting historical rates not guessed",
+    "Resident/month unique keys verified in both schemas"
+  ],
+  "local_upgrade": "applied after backup",
+  "test_schemas": "removed"
+}

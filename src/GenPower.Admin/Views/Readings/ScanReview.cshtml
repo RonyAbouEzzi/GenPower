@@ -1,0 +1,33 @@
+@model MeterScanReviewViewModel
+@{ ViewData["Title"] = "Review photo reading"; }
+<div class="page-heading"><div><div class="eyebrow">Meter readings · photo entry</div><h1>Review photo reading</h1><p>Check the matched resident, meter number, and cumulative kWh value.</p></div><div class="actions"><a class="button secondary" asp-action="Scan">Use another photo</a><a class="button secondary" asp-action="Edit">Enter manually</a></div></div>
+<section class="panel">
+    <div asp-validation-summary="All"></div>
+    <div class="reading-review">
+        <div><div class="photo-stage"><img class="meter-photo" src="@Url.Action("ScanPhoto", new { token = Model.Token })" alt="Uploaded meter photo for identification and reading review" /></div><div class="alert info" style="margin-top:15px">@Model.OcrStatus</div><div class="review-meta"><div><span>OCR reading suggestion</span><strong>@(Model.SuggestedValue?.ToString("N3") ?? "Unavailable")</strong></div><div><span>Reading confidence</span><strong>@(Model.Confidence?.ToString("P0") ?? "—")</strong></div></div></div>
+        <div>
+        @if (Model.Subscription is {} subscription)
+        {
+            <div class="connection-heading"><span class="stat-icon"><gp-icon name="users" /></span><div><h2>@subscription.Customer.FullName</h2><small>@subscription.Customer.Email</small></div></div>
+            <div class="review-meta"><div><span>Assigned meter</span><strong>@subscription.Meter!.MeterNumber</strong></div><div><span>Generator</span><strong>@subscription.Generator.Name</strong></div><div><span>Identification</span><strong>@(Model.MatchMethod == "Photo" ? "Matched from photo" : "Exact meter number entered")</strong></div></div>
+            <div class="reading-figure"><small>Previous confirmed reading · @(subscription.Meter.LastReadingPeriod ?? "starting value")</small><strong>@subscription.Meter.LastReading.ToString("N3") <span>kWh</span></strong></div>
+            <form asp-action="SaveScan" method="post">
+                <input asp-for="Token" type="hidden" />
+                <div class="field"><label asp-for="Value">New cumulative reading (kWh)</label><input asp-for="Value" type="number" step="0.001" data-new-reading data-previous="@subscription.Meter.LastReading.ToString(System.Globalization.CultureInfo.InvariantCulture)" /><span asp-validation-for="Value"></span><small>Correct the suggestion if the display shows a different value.</small></div>
+                <div class="field"><label asp-for="Period">Billing month</label><input asp-for="Period" type="month" /><span asp-validation-for="Period"></span></div>
+                <div class="usage-total"><span>Consumption (new − previous)</span><strong><output data-reading-usage>—</output> kWh</strong></div>
+                <p class="muted small" style="margin-top:15px">Saving creates a draft. The resident receives the previous and new readings only after you explicitly confirm it.</p>
+                <button class="button" type="submit"><gp-icon name="check" /> Save reading draft</button>
+            </form>
+        }
+        else
+        {
+            <div class="connection-heading"><span class="stat-icon amber"><gp-icon name="meter" /></span><div><h2>Meter not identified</h2><small>No resident has been selected.</small></div></div>
+            <p class="muted">Enter the exact meter number printed on this photo. GenPower will find its assigned resident without a name search.</p>
+            <form asp-action="IdentifyScan" method="post"><input name="Token" value="@Model.Token" type="hidden" /><input name="Period" value="@Model.Period" type="hidden" /><div class="field"><label for="MeterNumber">Meter number</label><input id="MeterNumber" name="MeterNumber" value="@ViewData["EnteredMeterNumber"]" maxlength="80" required autocomplete="off" placeholder="For example, HAMRA-0001" /></div><button class="button" type="submit"><gp-icon name="search" /> Find assigned resident</button></form>
+            <p class="muted small" style="margin-top:15px">An unknown number cannot create a reading. Check the meter assignment or upload a clearer image.</p>
+        }
+        </div>
+    </div>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

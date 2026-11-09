@@ -1,0 +1,12 @@
+@model LocationPickerViewModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+<section class="location-picker" data-location-picker data-map-mode="@(Model.Coverage?"coverage":"resident")" data-map-locked="@(Model.Locked?"true":"false")" data-tile-url="@(Configuration["Maps:TileUrlTemplate"]??"https://tile.openstreetmap.org/{z}/{x}/{y}.png")">
+    <input name="Latitude" id="Latitude" type="hidden" value="@Model.Latitude?.ToString("R",System.Globalization.CultureInfo.InvariantCulture)" data-map-lat />
+    <input name="Longitude" id="Longitude" type="hidden" value="@Model.Longitude?.ToString("R",System.Globalization.CultureInfo.InvariantCulture)" data-map-lng />
+    <div class="map-heading"><div><h2>@(Model.Coverage?"Location and coverage":"Service location")</h2><p class="muted">@(Model.Locked?"Your service location is locked while a plan is active or a request is under review.":Model.Coverage?"Place the pin at the generator location and set how far it covers.":"Place the pin on the building where you need electricity.")</p></div>@if(Model.Locked){<span class="badge">Locked</span>}</div>
+    <div class="map-editor" data-map-canvas tabindex="0" role="application" aria-label="@(Model.Coverage?"Generator coverage map":"Choose service location on map")"></div>
+    @if(!Model.Locked){<div class="map-actions"><button type="button" class="button secondary small" data-map-center>Set pin at map center</button><button type="button" class="button secondary small" data-map-locate>Use my location</button><span class="muted small">Click the map or drag the pin. Use +/− to zoom.</span></div>}
+    @if(Model.Coverage){<div class="field map-radius"><label for="RadiusMeters">Coverage radius (meters)</label><input id="RadiusMeters" name="RadiusMeters" type="number" min="1" max="100000" step="1" value="@Model.RadiusMeters" required data-map-radius /><span asp-validation-for="RadiusMeters"></span></div>}
+    <p class="map-status muted small" data-map-status role="status" aria-live="polite"></p>
+    <span asp-validation-for="Latitude"></span><span asp-validation-for="Longitude"></span>
+</section>

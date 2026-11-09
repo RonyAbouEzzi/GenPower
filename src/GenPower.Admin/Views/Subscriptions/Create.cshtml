@@ -1,0 +1,54 @@
+@model AssignmentViewModel
+@{ViewData["Title"]="Assign a subscription";}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Assign a subscription</h1>
+<p>Connect one customer to a plan, generator, and exclusive meter when needed.</p>
+</div>
+</div>
+<section class="panel form-panel">
+<form method="post" >
+<div asp-validation-summary="All">
+</div>
+<div class="field">
+<label asp-for="CustomerId">Customer</label>
+<select asp-for="CustomerId">
+<option value="">Select customer</option>@foreach(var c in Model.Customers){<option value="@c.Id">@c.FullName · @c.Email</option>}</select>
+<span asp-validation-for="CustomerId">
+</span>
+</div>
+<div class="field">
+<label asp-for="GeneratorId">Generator</label>
+<select asp-for="GeneratorId">
+<option value="">Select generator</option>@foreach(var g in Model.Generators.Where(x=>x.IsActive)){<option value="@g.Id">@g.Name · @(g.CapacityAmps-g.AllocatedAmps) A available</option>}</select>
+<span asp-validation-for="GeneratorId">
+</span>
+</div>
+<div class="field">
+<label asp-for="PlanId">Plan</label>
+<select asp-for="PlanId">
+<option value="">Select plan</option>@foreach(var p in Model.Plans.Where(x=>x.IsActive)){<option value="@p.Id">@p.Name · @p.BillingType · @p.Amps A</option>}</select>
+<span asp-validation-for="PlanId">
+</span>
+</div>
+<div class="field">
+<label asp-for="MeterNumber">Meter number</label>
+<input asp-for="MeterNumber" />
+<span asp-validation-for="MeterNumber">
+</span>
+</div>
+<div class="field">
+<label asp-for="InitialReading">Starting meter reading (kWh)</label>
+<input asp-for="InitialReading" step="0.001"/>
+<span asp-validation-for="InitialReading">
+</span>
+</div>
+<p class="muted">Fixed plans do not require a meter. The starting reading becomes the baseline for the first metered invoice.</p>
+<div class="actions">
+<button class="button">Assign subscription</button>
+<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+</div>
+</form>
+</section>
+@section Scripts{<partial name="_ValidationScriptsPartial"/>}

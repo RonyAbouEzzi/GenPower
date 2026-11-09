@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "checks": [
+    "Migration rehearsed on prior-version schemas",
+    "Old initial requests classified as Subscribe in both databases",
+    "Invoice amounts and inputs preserved",
+    "Existing invoice generator references backfilled",
+    "No business records removed"
+  ],
+  "local_upgrade": "applied after backup"
+}

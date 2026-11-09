@@ -1,0 +1,10 @@
+[
+  "Login admin@genpower.test",
+  "Disguised non-image upload rejected",
+  "Valid PNG stores a reviewable draft with explicit OCR fallback",
+  "Meter photo is not publicly accessible",
+  "Reading draft deletion succeeds",
+  "Downloaded Excel matches filtered report values",
+  "client database account cannot access the other database",
+  "admin database account cannot access the other database"
+]

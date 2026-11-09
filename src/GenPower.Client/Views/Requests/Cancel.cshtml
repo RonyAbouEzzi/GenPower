@@ -1,0 +1,8 @@
+@model CancelPlanViewModel
+@{ ViewData["Title"] = "Cancel my plan"; }
+<div class="page-heading"><div><h1>Cancel my plan</h1><p>Ask Admin to end your active subscription.</p></div></div>
+<section class="panel form-panel"><h2>@Model.Subscription?.PlanName</h2><p>Your plan remains active until Admin approves cancellation. Existing invoices and payments stay in your billing history, and outstanding bills remain payable.</p>
+<form method="post" asp-action="Cancel"><div asp-validation-summary="All"></div><input asp-for="SubscriptionId" type="hidden" /><input asp-for="Version" type="hidden" />
+<div class="field"><label asp-for="Reason">Message to Admin (optional)</label><textarea asp-for="Reason" maxlength="500"></textarea></div>
+<label class="check"><input asp-for="Confirmed" required />I want to cancel this plan after Admin approval.</label>
+<div class="actions"><button class="button danger">Submit cancellation</button><a class="button secondary" asp-action="Index">Keep my plan</a></div></form></section>
