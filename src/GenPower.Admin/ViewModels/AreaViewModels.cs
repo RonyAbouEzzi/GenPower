@@ -22,7 +22,7 @@ public sealed class AreaForm
     {
         get; set;
     }
-    [StringLength(100)] public string Name { get; set; } = "";
+    [StringLength(100)] public string? Name { get; set; }
     public bool IsActive { get; set; } = true;
     public long Version
     {

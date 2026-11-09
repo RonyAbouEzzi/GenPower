@@ -26,6 +26,6 @@ Leaflet is vendored locally. OpenStreetMap background tiles load on demand with 
 
 ## Verification
 
-58 .NET tests passed against isolated MySQL and RabbitMQ with no skipped tests. Separate two-app HTTP checks cover migration preservation, valid pins, mandatory Admin ownership, profile replication, geographic filtering, forged generator selection, independent Admin approval validation, pending/active locks, contact updates, safe coverage edits, and cancellation/unlocking. See `evidence/map-coverage-checks.json` and `evidence/map-tests.trx`.
+59 .NET tests passed against isolated MySQL and RabbitMQ with no skipped tests. Separate two-app HTTP checks cover migration preservation, valid pins, mandatory Admin ownership, profile replication, geographic filtering, forged generator selection, independent Admin approval validation, pending/active locks, contact updates, safe coverage edits, and cancellation/unlocking. See `evidence/map-coverage-checks.json` and `evidence/map-tests.trx`.
 
 Automated browser preview was unavailable because the computer-use tool could not verify the current browser address. The map screen requires a final visual check in a normal browser; server behavior and rendered HTML were tested.

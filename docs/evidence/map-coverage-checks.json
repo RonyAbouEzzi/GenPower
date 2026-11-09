@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "dotnet_tests": 58,
+  "dotnet_tests": 59,
   "failed": 0,
   "skipped": 0,
   "checks": [
@@ -9,6 +9,7 @@
     "Login manager@genpower.test",
     "Coverage requires a real valid map pin and radius",
     "Admin must assign map coverage to a Manager",
+    "A coverage label is optional in the actual MVC form",
     "Manager owns their saved circle",
     "Coordinates and radii synchronize through the existing catalogue message",
     "Registration requires an explicit map pin",
@@ -23,7 +24,7 @@
     "Contact details remain editable while the location is locked",
     "Coverage edits cannot strand active subscribers",
     "Generator coverage replacement cannot strand active subscribers",
-    "Login map.resident.bf17b43f@genpower.test",
+    "Login map.resident.23ad1b83@genpower.test",
     "Login admin@genpower.test",
     "Approved cancellation unlocks the resident service location",
     "After cancellation the resident can move and apply to coverage at the new pin"

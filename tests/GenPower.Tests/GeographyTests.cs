@@ -4,6 +4,17 @@ namespace GenPower.Tests;
 public sealed class GeographyTests
 {
     [Fact]
+    public void CoverageLabelIsOptionalInMvcValidation()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        Microsoft.Extensions.DependencyInjection.LoggingServiceCollectionExtensions.AddLogging(services);
+        Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions.AddControllersWithViews(services);
+        using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
+        var metadata = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Microsoft.AspNetCore.Mvc.ModelBinding.IModelMetadataProvider>(provider);
+        Assert.False(metadata.GetMetadataForProperties(typeof(GenPower.Admin.ViewModels.AreaForm)).Single(p=>p.PropertyName=="Name").IsRequired);
+    }
+
+    [Fact]
     public void Coverage_uses_distance_and_includes_its_boundary()
     {
         Assert.Equal(0, Geography.DistanceMeters(33.8938, 35.5018, 33.8938, 35.5018));

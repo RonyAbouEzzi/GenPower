@@ -148,7 +148,7 @@ The local Visual Studio installation was backed up, rebuilt with zero warnings/e
 
 ## Map coverage update — 9 November 2026
 
-The current map version built with zero warnings/errors. All 58 .NET tests passed, with none skipped, using isolated MySQL and RabbitMQ. The additional HTTP checks passed through both MVC applications, including a deliberately incorrect Client coverage projection that Admin independently rejected at approval. The data-preserving migration was rehearsed on previous-version schemas. See `MAP-COVERAGE.md` and the map evidence files. Automated visual browser verification was unavailable; no visual verification is claimed for this update.
+The current map version built with zero warnings/errors. All 59 .NET tests passed, with none skipped, using isolated MySQL and RabbitMQ. The additional HTTP checks passed through both MVC applications, including a deliberately incorrect Client coverage projection that Admin independently rejected at approval. The data-preserving migration was rehearsed on previous-version schemas. See `MAP-COVERAGE.md` and the map evidence files. Automated visual browser verification was unavailable; no visual verification is claimed for this update.
 
 
 The local project update was installed with a backup of both databases. Both apps were rebuilt with zero warnings/errors, started successfully against the configured local MySQL and RabbitMQ, and passed readiness/login-page checks. Migration checks preserved account/password/security-stamp data, business record counts, old area fields and local configuration files. `evidence/map-local.json` records these checks. The local map migration is already applied; no manual database reset is needed.
