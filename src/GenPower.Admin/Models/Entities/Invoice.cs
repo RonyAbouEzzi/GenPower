@@ -5,6 +5,11 @@ namespace GenPower.Admin.Models.Entities;
 
 public partial class Invoice
 {
+    public decimal Maintenance
+    {
+        get; set;
+    }
+
     public string? CustomerName
     {
         get; set;

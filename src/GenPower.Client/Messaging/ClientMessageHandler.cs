@@ -39,6 +39,7 @@ public sealed class ClientMessageHandler(ClientDbContext db) : IMessageHandler
                         row.PricePerKwh = p.PricePerKwh;
                         row.FixedMonthlyAmount = p.FixedMonthlyAmount;
                         row.IsActive = p.IsActive;
+                        row.Maintenance = p.Maintenance;
                     }
 
                     var areas = await db.AreaCopies.ToListAsync(ct);
@@ -112,6 +113,7 @@ public sealed class ClientMessageHandler(ClientDbContext db) : IMessageHandler
                     row.MeterId = m.MeterId;
                     row.MeterNumber = m.MeterNumber;
                     row.Status = m.Status;
+                    row.Maintenance = m.Maintenance;
                     row.Version = m.Version;
                     break;
                 }
@@ -183,6 +185,7 @@ public sealed class ClientMessageHandler(ClientDbContext db) : IMessageHandler
                     row.PaidAmount = m.PaidAmount;
                     row.Currency = m.Currency;
                     row.Status = m.Status;
+                    row.Maintenance = m.Maintenance;
                     row.IssuedAt = m.IssuedAt;
                     row.DueDate = m.DueDate;
                     row.Version = m.Version;

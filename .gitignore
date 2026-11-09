@@ -27,3 +27,5 @@ LOCAL-TESTING.md
 # This workstation's private portable-service launchers
 /Start-Services.cmd
 /scripts/Start-Services.ps1
+
+**/appsettings.Stripe.local.json

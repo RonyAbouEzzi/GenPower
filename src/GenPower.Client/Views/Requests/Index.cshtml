@@ -6,7 +6,7 @@
 <section class="panel"><div class="panel-head"><div><h2>@s.PlanName</h2><p class="muted">Your active plan</p></div><span class="badge Active">Active</span></div>
 <dl class="definition"><div><dt>Generator</dt><dd>@s.GeneratorName</dd></div><div><dt>Billing option</dt><dd>@s.BillingType</dd></div><div><dt>Capacity</dt><dd>@s.Amps A</dd></div>
 @if (s.BillingType == "Metered") { <div><dt>Meter number</dt><dd>@s.MeterNumber</dd></div><div><dt>Plan rate</dt><dd>@s.PricePerKwh?.ToString("N4") USD / kWh</dd></div> }
-else { <div><dt>Plan amount</dt><dd>@s.FixedMonthlyAmount?.ToString("N2") USD / month</dd></div> }</dl>
+else { <div><dt>Plan amount</dt><dd>@s.FixedMonthlyAmount?.ToString("N2") USD / month</dd></div> }<div><dt>Maintenance</dt><dd>@s.Maintenance.ToString("N2") USD / invoice</dd></div></dl>
 <p class="muted small">Issued invoices keep the price recorded for their billing month.</p>
 @if (!awaiting) { <div class="actions"><a class="button secondary" asp-action="Edit">Request a replacement</a><a class="button danger" asp-action="Cancel">Cancel my plan</a></div> }
 <p class="muted">Your plan stays active until Admin approves a replacement or cancellation.</p></section>

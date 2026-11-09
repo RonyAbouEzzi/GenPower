@@ -87,7 +87,11 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, I
             throw new BusinessRuleException("Select one billing method with its applicable price.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockCatalogueAsync(ct);
-        var p = m.Id is null ? new Plan { Id = Guid.NewGuid().ToString() } : await db.Plans.FindAsync([m.Id], ct) ?? throw new BusinessRuleException("Plan not found.");
+        var p = m.Id is null ? new Plan { Id = Guid.NewGuid().ToString() } : (await db.Plans.FromSqlInterpolated($"SELECT * FROM plans WHERE Id={m.Id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault() ?? throw new BusinessRuleException("Plan not found.");
+        if (m.Id is not null && p.Version != m.Version)
+            throw new BusinessRuleException("This plan changed. Reload before saving its prices.");
+        if (m.Maintenance < 0 || m.Maintenance > 1000000 || decimal.Round(m.Maintenance, 2) != m.Maintenance)
+            throw new BusinessRuleException("Maintenance must be between 0 and 1,000,000 USD, with at most two decimal places.");
         if (m.Id is not null && (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.PlanId == p.Id, ct) || await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.RequestedPlanId == p.Id, ct) || await db.PlanMonthlyPrices.IgnoreQueryFilters().AnyAsync(x => x.PlanId == p.Id, ct)) && (p.ManagerId != manager || p.Amps != m.Amps || p.BillingType != m.BillingType))
             throw new BusinessRuleException("Create a new plan to change the owner, amperage or billing type of a referenced plan.");
         p.ManagerId = manager;
@@ -97,6 +101,9 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, I
         p.PricePerKwh = m.PricePerKwh;
         p.FixedMonthlyAmount = m.FixedMonthlyAmount;
         p.IsActive = m.IsActive;
+        p.Maintenance = m.Maintenance;
+        if (m.Id is not null)
+            p.Version++;
         if (m.Id is null)
             db.Plans.Add(p);
         Audit(actor, "PlanSaved", p.Id, p.Name);

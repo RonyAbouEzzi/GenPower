@@ -49,9 +49,25 @@ public sealed class PlanViewModel : IValidatableObject
     {
         get; set;
     }
+    [Range(typeof(decimal), "0", "1000000")]
+    public decimal Maintenance
+    {
+        get; set;
+    }
+    [Range(0, long.MaxValue)]
+    public long Version
+    {
+        get; set;
+    }
     public bool IsActive { get; set; } = true;
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
+        if (decimal.Round(Maintenance, 2) != Maintenance)
+            yield return new("Maintenance must have at most two decimal places.", [nameof(Maintenance)]);
+        if (PricePerKwh is { } rate && decimal.Round(rate, 4) != rate)
+            yield return new("Use at most four decimals for a kWh price.", [nameof(PricePerKwh)]);
+        if (FixedMonthlyAmount is { } amount && decimal.Round(amount, 2) != amount)
+            yield return new("Use at most two decimals for a fixed amount.", [nameof(FixedMonthlyAmount)]);
         if (BillingType == "Metered" && (PricePerKwh is null || FixedMonthlyAmount is not null))
             yield return new("Metered plans need a kWh price and no fixed charge.", [nameof(PricePerKwh)]);
         if (BillingType == "Fixed" && (FixedMonthlyAmount is null || PricePerKwh is not null))

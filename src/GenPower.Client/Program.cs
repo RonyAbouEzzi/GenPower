@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 // Optional local overrides are never included in source control or the delivery archive.
-builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true).AddEnvironmentVariables();
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true).AddJsonFile("appsettings.Stripe.local.json", optional: true, reloadOnChange: true).AddEnvironmentVariables();
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddDbContext<ClientDbContext>(o => o.UseMySQL(builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Database connection is missing.")));
@@ -34,20 +34,25 @@ builder.Services.AddScoped<IOutbox, OutboxWriter>();
 builder.Services.AddScoped<IMessageStore, EfMessageStore>();
 builder.Services.AddScoped<IClientRepository, ClientRepository>();
 builder.Services.AddScoped<ResidentService>();
-builder.Services.AddScoped<IPaymentGateway, DummyPaymentGateway>();
+builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+builder.Services.AddScoped<CardCheckoutService>();
+builder.Services.AddHostedService<CardCheckoutReconciler>();
 builder.Services.AddScoped<IMessageHandler, ClientMessageHandler>();
 builder.Services.AddHostedService<OutboxDispatcher>();
 builder.Services.AddHostedService<InboxConsumer>();
 builder.Services.AddHealthChecks().AddCheck<DependencyHealthCheck>("dependencies", tags: ["ready"]);
+builder.Services.AddAuthorization(options => options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 var app = builder.Build();
-if (!app.Environment.IsDevelopment()) { app.UseExceptionHandler("/Home/Error"); app.UseHsts(); }
+app.UseExceptionHandler("/Home/Error");
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 if (app.Configuration.GetValue<bool>("Security:RequireHttps")) app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = x => x.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = x => x.Tags.Contains("ready") }).AllowAnonymous();
 app.MapHub<UpdatesHub>("/hubs/updates");
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 await ClientBootstrap.InitializeAsync(app.Services, app.Configuration, app.Environment);

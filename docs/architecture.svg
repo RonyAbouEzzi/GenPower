@@ -3,7 +3,7 @@
 <desc>Two ASP.NET Core MVC applications with separate SQL databases exchange all information through RabbitMQ. Each app runs its own consumer and Outbox dispatcher. Contracts and Messaging are build-time libraries. Admin alone calls an external OCR API. SignalR connects each application to its own users.</desc>
 <rect width="2600" height="1910" fill="#f5f7fb"/>
 <text x="80" y="42" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">GENPOWER</text>
-<text x="80" y="115" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Neighborhood Generator Subscription System  |  Implemented architecture</text>
+<text x="80" y="115" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Generator Subscription and Map Coverage System  |  Implemented architecture</text>
 <rect x="80" y="177" width="370" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
 <text x="265.0" y="186" fill="#15263e" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="middle" dominant-baseline="text-before-edge">2 MVC WEB APPLICATIONS</text>
 <rect x="475" y="177" width="375" height="48" rx="15" fill="#e7edf5" stroke="#e7edf5" stroke-width="2"/>
@@ -43,7 +43,7 @@
 <text x="132" y="666" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Own login, validation and SignalR hub</text>
 <rect x="110" y="752" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
 <text x="132" y="767" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Application services</text>
-<text x="132" y="809" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Profiles, requests, online dummy payment</text>
+<text x="132" y="809" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">Profiles, requests, Stripe test-card checkout</text>
 <rect x="110" y="895" width="660" height="105" rx="15" fill="#ffffff" stroke="#dce5ef" stroke-width="2"/>
 <text x="132" y="910" fill="#2563a6" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Repositories + EF Core</text>
 <text x="132" y="952" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" dominant-baseline="text-before-edge">ClientDbContext | own database only</text>
@@ -137,7 +137,7 @@
 <polygon points="1895,1305 1903.1502341562714,1319.9189035521363 1886.8497658437286,1319.9189035521363" fill="#8053ac"/>
 <text x="1550" y="1341" fill="#6c4598" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">OCR request / response</text>
 <rect x="950" y="1608" width="700" height="72" rx="16" fill="#edf2f8" stroke="#d5dfeb" stroke-width="2"/>
-<text x="1300" y="1625" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Dummy payment gateway is inside the Client app.</text>
+<text x="1300" y="1625" fill="#526379" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle" dominant-baseline="text-before-edge">Client calls Stripe test Checkout; signed callbacks confirm payments.</text>
 <rect x="80" y="1734" width="2440" height="127" rx="22" fill="#15263e" stroke="#15263e" stroke-width="2"/>
 <text x="120" y="1751" fill="#a8c8ee" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">RELIABLE HANDOFF</text>
 <text x="120" y="1792" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="700" text-anchor="start" dominant-baseline="text-before-edge">Business change + Outbox commit  -&gt;  RabbitMQ  -&gt;  business change + processed ID commit  -&gt;  ACK</text>

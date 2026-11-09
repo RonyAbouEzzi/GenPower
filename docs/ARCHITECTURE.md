@@ -20,7 +20,7 @@ GenPower.Client                            GenPower.Admin
               InboxConsumer    <----          ----> InboxConsumer
                                            
                             Admin -> Azure AI Vision (meter-photo OCR)
-                            Client -> in-process dummy payment gateway
+                            Client -> Stripe-hosted test Checkout + signed webhooks
 
 Both applications reference GenPower.Contracts and GenPower.Messaging.
 Neither application connects to the other's database or calls its HTTP endpoints.
@@ -52,7 +52,7 @@ The two class libraries and test project are not extra deployed applications.
 | Data/Generated | Scaffolded context |
 | Data | Identity/concurrency partial configuration and development bootstrap |
 | Messaging | App-specific handlers, transactional inbox store, outbox writer, snapshots |
-| Integrations | External OCR or dummy payment behind interfaces |
+| Integrations | External OCR and Stripe test Checkout behind interfaces |
 | Hubs | Authenticated SignalR connections to this app only |
 | Infrastructure | Dependency health checks |
 | Reporting (Admin) | Report data and Excel document generation |
@@ -114,3 +114,8 @@ For a public deployment, configure HTTPS, production secrets, encrypted/backed-u
 Areas and generator coverage are authoritative in Admin and replicated as public catalogue copies in Client through PlanCatalogueUpdated. Each owner has their own plan catalogue; residents select a covered generator and its owner's plan. Subscription, invoice, request and reading ownership is stored explicitly. Historical invoice/reading owner/name snapshots survive a later transfer of the live subscription. Meter numbers are a global registry; meter operations require an authorized subscription or reading before accessing that registry. This intentionally avoids filtering away old reading history when a subscription moves owners.
 
 The background message handlers use a trusted system context; every authenticated HTTP request has a fail-closed scope unless it is Admin. Admin SignalR notifications use the admins group; teams use manager:{ManagerId}. The Client hub remains resident-specific. No public catalogue snapshot contains resident profiles, invoices or payments.
+
+
+## Card checkout and Maintenance update
+
+Stripe's official .NET SDK creates test-only hosted sessions. Client persists one active checkout per invoice, uses its server-generated ID as Stripe's idempotency key, verifies provider metadata/amount/status and saves one PaymentAttempt plus one outbox result in a transaction. Authenticated return handling, signed webhook processing and background reconciliation share that idempotent path. Card details never enter either app. The original eight routed messages remain unchanged in count; the existing catalogue, subscription and invoice DTOs gained an optional Maintenance value. Current issue-date pricing replaces the previous monthly-default freeze behavior. Both fixed and metered invoice snapshots store Maintenance separately.

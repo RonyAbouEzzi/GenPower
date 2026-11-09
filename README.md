@@ -71,14 +71,14 @@ The resident's location and service address are locked while a request is under 
 
 ## Billing rules
 
-- Metered: `(current confirmed cumulative kWh − previous confirmed cumulative kWh) × price per kWh`, rounded once to two decimal places. No fixed fee is added.
-- Fixed: the agreed monthly amount only. No reading or meter is required.
+- Metered: `(current confirmed cumulative kWh − previous confirmed cumulative kWh) × price per kWh`, rounded once to two decimal places, plus the recorded Maintenance charge.
+- Fixed: the agreed monthly amount plus Maintenance. No reading or meter is required.
 - Amperage controls allocated generator capacity. A meter number is unique and belongs to one subscription, whose customer is unique. It cannot be shared.
 - Applications and replacements can choose either billing option. The current plan stays active until Admin approves replacement or cancellation. Cancellation releases capacity once; reapplication preserves the connection identity, meter ownership and history. Approval activates the exact selected plan under generator locks.
 - **Monthly billing:** choose the month, All/Fixed/Metered, and optionally one resident, then Generate invoices. All active fixed subscriptions and confirmed metered readings are eligible. Existing invoices and unconfirmed meters are skipped; rerun after confirming more readings to issue only missing invoices.
-- **Monthly prices:** Billing → Monthly prices stores a separate rate or fixed amount per plan and month. Catalogue prices supply defaults when a month is first prepared. Late readings use the saved month's rate. Editing any price never rewrites an issued invoice, payment, report, or resident invoice snapshot.
+- **Current pricing:** edit energy prices and **Maintenance** whenever needed, including weekly. New invoices use the rates effective on their issue date, without prorating, including when billing an earlier month. Issued invoices retain their original charges. See `docs/MONTHLY-BILLING.md`.
 - One reading per meter/month and one invoice per resident/month, enforced in both databases. Readings default to the current month in Beirut. The latest confirmed reading can be corrected with a reason and verification before invoicing; invoiced readings and older confirmed history remain protected.
-- The online checkout is explicitly a **dummy gateway**, as permitted by the assignment. Successful, failed, and cancelled results produce receipts and travel to Admin. Pending confirmation prevents paying twice; repeated and concurrent submissions are idempotent. No card data or real funds are collected. See `docs/DEMO-PAYMENTS.md`.
+- **Card payment:** Stripe-hosted test checkout accepts the published `4242 4242 4242 4242` test card. Configure the test secret in the ignored `appsettings.Stripe.local.json`; card details stay on Stripe. Verified callbacks, signed webhooks and background reconciliation record payments once and synchronize through RabbitMQ. See `docs/DEMO-PAYMENTS.md`.
 
 ## Tests and evidence
 
@@ -113,3 +113,5 @@ The Compose setup is for local demonstration. SQL initialization runs only on a 
 - `docs/MONTHLY-BILLING.md`: batch generation, monthly pricing, and safe reading corrections.
 
 - `docs/MAP-COVERAGE.md`: map pins, coverage radii, geographic eligibility and location locking.
+
+- `docs/AUTHORIZATION-AND-VALIDATION.md`: role boundaries, ownership checks, validation and friendly errors.

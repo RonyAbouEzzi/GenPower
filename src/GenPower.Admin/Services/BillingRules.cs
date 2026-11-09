@@ -17,6 +17,15 @@ public static class BillingRules
             throw new BusinessRuleException("The fixed monthly amount must be positive.");
         return decimal.Round(monthlyAmount, 2, MidpointRounding.AwayFromZero);
     }
+    public static decimal WithMaintenance(decimal baseAmount, decimal maintenance)
+    {
+        if (baseAmount < 0 || maintenance < 0 || maintenance > 1000000 || decimal.Round(maintenance, 2) != maintenance)
+            throw new BusinessRuleException("Maintenance must be a non-negative amount with at most two decimal places.");
+        var total = decimal.Round(baseAmount + maintenance, 2, MidpointRounding.AwayFromZero);
+        if (total > 999999999999.99m)
+            throw new BusinessRuleException("This invoice exceeds the supported amount. Check the reading and prices.");
+        return total;
+    }
     public static void CheckCapacity(int capacity, int allocated, int delta)
     {
         if (capacity <= 0 || allocated + delta < 0 || allocated + delta > capacity)

@@ -1,7 +1,7 @@
 @model InvoiceFilterViewModel
 @{ ViewData["Title"] = "Invoices"; ViewData["Live"] = true; }
 <div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>Monthly billing</h1><p>Generate missing invoices for fixed plans and confirmed meter readings.</p></div>
-@if (User.IsInRole("Admin") || User.IsInRole("Manager")) { <a class="button secondary" asp-action="Prices" asp-route-period="@Model.Period">Monthly prices</a> }</div>
+@if (User.IsInRole("Admin") || User.IsInRole("Manager")) { <a class="button secondary" asp-action="Prices" asp-route-period="@Model.Period">Invoice pricing</a> }</div>
 <section class="panel billing-controls">
 <form method="get" asp-action="Index" class="billing-filter" data-invoice-filter>
 <div asp-validation-summary="All"></div>

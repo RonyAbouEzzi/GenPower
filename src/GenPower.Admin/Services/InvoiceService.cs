@@ -130,6 +130,8 @@ public sealed class InvoiceService(AdminDbContext db, IAdminRepository repo, IOu
             invoice.FixedAmount = price.FixedMonthlyAmount;
             invoice.Total = BillingRules.Fixed(price.FixedMonthlyAmount!.Value);
         }
+        invoice.Maintenance = price.Maintenance;
+        invoice.Total = BillingRules.WithMaintenance(invoice.Total, invoice.Maintenance);
         if (invoice.Total == 0)
             invoice.Status = "Paid";
         db.Invoices.Add(invoice);

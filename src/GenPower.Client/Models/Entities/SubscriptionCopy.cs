@@ -5,6 +5,11 @@ namespace GenPower.Client.Models.Entities;
 
 public partial class SubscriptionCopy
 {
+    public decimal Maintenance
+    {
+        get; set;
+    }
+
     public string Id { get; set; } = null!;
 
     public string CustomerId { get; set; } = null!;

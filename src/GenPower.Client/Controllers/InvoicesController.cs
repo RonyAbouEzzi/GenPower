@@ -6,13 +6,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Client.Controllers;
 
 [Authorize(Roles = "Customer")]
-public sealed class InvoicesController(IClientRepository repo, ResidentService service) : OperationController
+public sealed class InvoicesController(IClientRepository repo, CardCheckoutService service) : OperationController
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await repo.InvoicesAsync(ActorId, ct));
     public async Task<IActionResult> Details(string id, CancellationToken ct)
     {
         var invoice = await repo.InvoiceAsync(id, ActorId, ct);
-        if (invoice is null) return NotFound();
+        if (invoice is null)
+            return NotFound();
         ViewBag.SuccessfulPayment = (await repo.PaymentsAsync(ActorId, ct)).SingleOrDefault(p => p.InvoiceId == id && p.Outcome == "Succeeded");
         return View(invoice);
     }
@@ -20,26 +21,74 @@ public sealed class InvoicesController(IClientRepository repo, ResidentService s
     public async Task<IActionResult> Pay(string id, CancellationToken ct)
     {
         var invoice = await repo.InvoiceAsync(id, ActorId, ct);
-        if (invoice is null) return NotFound();
-        if (invoice.Status == "Paid" || invoice.Total <= invoice.PaidAmount) return RedirectToAction(nameof(Details), new { id });
+        if (invoice is null)
+            return NotFound();
+        if (invoice.Status == "Paid" || invoice.Total <= invoice.PaidAmount)
+            return RedirectToAction(nameof(Details), new
+            {
+                id
+            });
         var successful = (await repo.PaymentsAsync(ActorId, ct)).SingleOrDefault(p => p.InvoiceId == id && p.Outcome == "Succeeded");
-        if (successful is not null) return RedirectToAction(nameof(Receipt), new { id = successful.Id });
-        return View(new CheckoutViewModel { InvoiceId = invoice.Id, Invoice = invoice });
+        if (successful is not null)
+            return RedirectToAction(nameof(Receipt), new
+            {
+                id = successful.Id
+            });
+        return View(new CheckoutViewModel { InvoiceId = invoice.Id, Invoice = invoice, Configured = service.Configured });
     }
     [HttpPost]
     public async Task<IActionResult> Pay(CheckoutViewModel model, CancellationToken ct)
     {
         model.Invoice = await repo.InvoiceAsync(model.InvoiceId, ActorId, ct);
-        if (model.Invoice is null) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        GenPower.Client.Models.Entities.PaymentAttempt? payment = null;
-        if (!await ExecuteAsync(async () => payment = await service.PayAsync(ActorId, model, ct))) return View(model);
-        return RedirectToAction(nameof(Receipt), new { id = payment!.Id });
+        if (model.Invoice is null)
+            return NotFound();
+        if (!ModelState.IsValid)
+            return View(model);
+        model.Configured = service.Configured;
+        GenPower.Client.Models.Entities.CardCheckout? checkout = null;
+        if (!await ExecuteAsync(async () => checkout = await service.StartAsync(ActorId, model.InvoiceId, ct)))
+            return View(model);
+        return checkout!.Status == "Paid" ? RedirectToAction(nameof(Receipt), new
+        {
+            id = checkout.Id
+        }) : Redirect(checkout.CheckoutUrl!);
+    }
+    [HttpGet]
+    public async Task<IActionResult> Complete(string id, string sessionId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(sessionId) || id.Length > 36 || sessionId.Length > 255)
+        {
+            TempData["Error"] = "The checkout reference is missing or invalid.";
+            return RedirectToAction(nameof(Index));
+        }
+        GenPower.Client.Models.Entities.CardCheckout? checkout = null;
+        if (!await ExecuteAsync(async () => checkout = await service.RefreshAsync(id, sessionId, ActorId, ct)))
+        {
+            FlashErrors();
+            return RedirectToAction(nameof(Index));
+        }
+        if (checkout!.Status == "Paid")
+            return RedirectToAction(nameof(Receipt), new
+            {
+                id = checkout.Id
+            });
+        TempData["Error"] = "Stripe has not confirmed this payment yet. Your invoice has not been marked paid. You can reopen checkout or check again later.";
+        return RedirectToAction(nameof(Details), new
+        {
+            id = checkout.InvoiceId
+        });
+    }
+    [HttpGet]
+    public IActionResult CancelCheckout(string id)
+    {
+        TempData["Error"] = "Checkout was closed. Closing this page does not confirm a payment. Check your invoice before trying again.";
+        return RedirectToAction(nameof(Index));
     }
     public async Task<IActionResult> Receipt(string id, CancellationToken ct)
     {
         var payment = (await repo.PaymentsAsync(ActorId, ct)).SingleOrDefault(p => p.Id == id);
-        if (payment is null) return NotFound();
+        if (payment is null)
+            return NotFound();
         var invoice = await repo.InvoiceAsync(payment.InvoiceId, ActorId, ct);
         return invoice is null ? NotFound() : View(new PaymentReceiptViewModel(payment, invoice));
     }

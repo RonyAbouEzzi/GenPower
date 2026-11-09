@@ -13,7 +13,8 @@
     "invoice_copies",
     "area_copies",
     "generator_copies",
-    "generator_area_copies"
+    "generator_area_copies",
+    "card_checkouts"
   ],
   "Admin": [
     "outbox_messages",

@@ -8,6 +8,25 @@ public partial class ClientDbContext
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<GenPower.Client.Models.Entities.CardCheckout>(e =>
+        {
+            e.ToTable("card_checkouts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(36);
+            e.Property(x => x.InvoiceId).HasMaxLength(36);
+            e.Property(x => x.CustomerId).HasMaxLength(255);
+            e.Property(x => x.Amount).HasPrecision(14, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Status).HasMaxLength(20);
+            e.Property(x => x.ActiveInvoiceId).HasMaxLength(36);
+            e.HasIndex(x => x.ActiveInvoiceId).IsUnique();
+            e.Property(x => x.ProviderSessionId).HasMaxLength(255);
+            e.HasIndex(x => x.ProviderSessionId).IsUnique();
+            e.Property(x => x.CheckoutUrl).HasMaxLength(2000);
+        });
+        modelBuilder.Entity<GenPower.Client.Models.Entities.PlanCopy>().Property(x => x.Maintenance).HasPrecision(12, 2);
+        modelBuilder.Entity<GenPower.Client.Models.Entities.SubscriptionCopy>().Property(x => x.Maintenance).HasPrecision(12, 2);
+        modelBuilder.Entity<GenPower.Client.Models.Entities.InvoiceCopy>().Property(x => x.Maintenance).HasPrecision(12, 2);
         modelBuilder.Entity<GenPower.Client.Models.Entities.CustomerProfile>().Property(x => x.Latitude).HasColumnType("double");
         modelBuilder.Entity<GenPower.Client.Models.Entities.CustomerProfile>().Property(x => x.Longitude).HasColumnType("double");
         modelBuilder.Entity<GenPower.Client.Models.Entities.AreaCopy>().Property(x => x.Latitude).HasColumnType("double");

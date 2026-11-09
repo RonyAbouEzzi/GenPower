@@ -24,8 +24,14 @@ public sealed class InvoicesController(IAdminRepository repo, InvoiceService ser
         InvoiceBatchResult? result = null;
         if (ModelState.IsValid && await ExecuteAsync(async () => result = await service.GenerateAsync(model, ActorId, ct)))
             TempData["Success"] = result!.Summary;
-        else FlashErrors();
-        return RedirectToAction(nameof(Index), new { model.Period, model.BillingType, model.CustomerId });
+        else
+            FlashErrors();
+        return RedirectToAction(nameof(Index), new
+        {
+            model.Period,
+            model.BillingType,
+            model.CustomerId
+        });
     }
     [HttpGet, Authorize(Roles = "Admin,Manager")]
     public async Task<IActionResult> Prices(string? period, CancellationToken ct)
@@ -33,15 +39,20 @@ public sealed class InvoicesController(IAdminRepository repo, InvoiceService ser
         MonthlyPricesViewModel? model = null;
         if (await ExecuteAsync(async () => model = await pricing.ReadAsync(period ?? BillingRules.CurrentPeriod, ct)))
             return View(model);
-        FlashErrors(); return RedirectToAction(nameof(Index));
+        FlashErrors();
+        return RedirectToAction(nameof(Index));
     }
     [HttpPost, Authorize(Roles = "Admin,Manager")]
     public async Task<IActionResult> Price(MonthlyPriceEditViewModel model, CancellationToken ct)
     {
         if (ModelState.IsValid && await ExecuteAsync(() => pricing.SaveAsync(model, ActorId, ct)))
-            TempData["Success"] = "Monthly price saved. Already issued invoices and reports keep their recorded amounts.";
-        else FlashErrors();
-        return RedirectToAction(nameof(Prices), new { model.Period });
+            TempData["Success"] = "Current prices and Maintenance saved. Issued invoices and reports keep their recorded amounts.";
+        else
+            FlashErrors();
+        return RedirectToAction(nameof(Prices), new
+        {
+            model.Period
+        });
     }
     public async Task<IActionResult> Details(string id, CancellationToken ct)
     {
@@ -54,8 +65,14 @@ public sealed class InvoicesController(IAdminRepository repo, InvoiceService ser
     {
         string? id = null;
         if (!ModelState.IsValid || !await ExecuteAsync(async () => id = await service.IssueAsync(model, ActorId, ct)))
-        { model.Subscriptions = await repo.SubscriptionsAsync(ct); return View(model); }
+        {
+            model.Subscriptions = await repo.SubscriptionsAsync(ct);
+            return View(model);
+        }
         TempData["Success"] = "Invoice issued and queued for the resident.";
-        return RedirectToAction(nameof(Details), new { id });
+        return RedirectToAction(nameof(Details), new
+        {
+            id
+        });
     }
 }

@@ -5,6 +5,11 @@ namespace GenPower.Client.Models.Entities;
 
 public partial class PlanCopy
 {
+    public decimal Maintenance
+    {
+        get; set;
+    }
+
     public string? ManagerId
     {
         get; set;

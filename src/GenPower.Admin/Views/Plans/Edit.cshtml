@@ -11,7 +11,7 @@
 <form method="post" >
 <div asp-validation-summary="All">
 </div>
-<input asp-for="Id" type="hidden"/>
+<input asp-for="Id" type="hidden"/><input asp-for="Version" type="hidden"/>
 @if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Generator owner</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
 
 <div class="field">
@@ -51,9 +51,10 @@
 </span>
 </div>
 </div>
+<div class="field"><label asp-for="Maintenance">Maintenance (USD per invoice)</label><input asp-for="Maintenance" type="number" min="0" max="1000000" step="0.01" required /><span asp-validation-for="Maintenance"></span></div>
 <label class="check">
 <input asp-for="IsActive"/>Available for requests</label>
-<p class="muted">Changes to prices apply to future invoices. Issued invoices keep their original prices.</p>
+<p class="muted">Prices and Maintenance can be updated whenever needed, including weekly. New invoices use the rates effective on their issue date, without prorating. Issued invoices keep their original prices.</p>
 <div class="actions">
 <button class="button">Save changes</button>
 <a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>

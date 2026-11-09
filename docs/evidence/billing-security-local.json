@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "deployed_to_visual_studio_project": true,
+  "checks": [
+    "Admin starts and connects to its database and RabbitMQ",
+    "Client starts and connects to its database and RabbitMQ"
+  ],
+  "accounts_and_passwords_preserved": true,
+  "business_record_counts_preserved_by_migration": true,
+  "local_settings_preserved": true,
+  "database_reset": false,
+  "queue_purge": false,
+  "build_warnings": 0,
+  "build_errors": 0
+}

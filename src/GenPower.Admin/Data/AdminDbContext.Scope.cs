@@ -22,6 +22,9 @@ public partial class AdminDbContext
         model.Entity<Customer>().Property(x => x.Latitude).HasColumnType("double");
         model.Entity<Customer>().Property(x => x.Longitude).HasColumnType("double");
         Owned<Area>(model);
+        model.Entity<GenPower.Admin.Models.Entities.Plan>().Property(x => x.Maintenance).HasPrecision(12, 2);
+        model.Entity<GenPower.Admin.Models.Entities.PlanMonthlyPrice>().Property(x => x.Maintenance).HasPrecision(12, 2);
+        model.Entity<GenPower.Admin.Models.Entities.Invoice>().Property(x => x.Maintenance).HasPrecision(12, 2);
         Owned<Generator>(model);
         Owned<Plan>(model);
         Owned<Subscription>(model);

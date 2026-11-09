@@ -13,6 +13,7 @@
 <p>@(initial ? "Choose your billing option and plan, then submit your request for approval." : "Choose a replacement plan. Your current plan stays active until Admin approves.")</p></div></div>
 
 
+<div asp-validation-summary="All" role="alert"></div>
 <section class="panel form-panel"><h2>@(initial?"Choose a generator":"Your connection")</h2><p class="muted">Your service location: <strong>@(Model.AreaName??"Choose a map location in My profile")</strong></p>
 @if(initial){<form method="get" asp-action="Edit" class="generator-picker"><input name="id" value="@Model.Id" type="hidden" /><input name="billingType" value="@Model.BillingType" type="hidden" /><div class="field"><label asp-for="GeneratorId">Generators covering your location</label><select asp-for="GeneratorId">@foreach(var g in Model.AvailableGenerators){<option value="@g.Id">@g.Name · @g.ManagerName · @g.AvailableAmps A available</option>}</select></div><button class="button secondary">Show plans</button></form>
 if(Model.AvailableGenerators.Count==0){<p class="muted">No active generator covers this map location yet. Check your profile or contact Admin.</p><a asp-controller="Profile" asp-action="Edit">Update my location</a>}}
@@ -64,7 +65,7 @@ else
 
         <select asp-for="RequestedPlanId"><option value="">Select a plan</option>
 
-        @foreach (var p in Model.AvailablePlans) { <option value="@p.Id">@p.Name &#183; @p.Amps A &#183; @(p.BillingType == "Fixed" ? p.FixedMonthlyAmount?.ToString("N2") + " USD / month" : p.PricePerKwh?.ToString("N4") + " USD / kWh")</option> }
+        @foreach (var p in Model.AvailablePlans) { <option value="@p.Id">@p.Name &#183; @p.Amps A &#183; @(p.BillingType == "Fixed" ? p.FixedMonthlyAmount?.ToString("N2") + " USD / month" : p.PricePerKwh?.ToString("N4") + " USD / kWh") &#183; Maintenance @p.Maintenance.ToString("N2") USD / invoice</option> }
 
         </select><span asp-validation-for="RequestedPlanId"></span></div>
 

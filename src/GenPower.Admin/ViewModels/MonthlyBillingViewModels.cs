@@ -10,7 +10,11 @@ public sealed class InvoiceFilterViewModel
     public string Period { get; set; } = BillingRules.CurrentPeriod;
     [Required, RegularExpression("^(All|Fixed|Metered)$")]
     public string BillingType { get; set; } = "All";
-    [StringLength(255)] public string? CustomerId { get; set; }
+    [StringLength(255)]
+    public string? CustomerId
+    {
+        get; set;
+    }
     [BindNever] public List<Customer> Customers { get; set; } = [];
     [BindNever] public List<Invoice> Invoices { get; set; } = [];
 }
@@ -19,10 +23,28 @@ public sealed class MonthlyPriceEditViewModel
     [Required, StringLength(36)] public string PlanId { get; set; } = "";
     [Required, RegularExpression(@"^\d{4}-(0[1-9]|1[0-2])$")]
     public string Period { get; set; } = BillingRules.CurrentPeriod;
-    [Range(typeof(decimal), "0.0001", "1000000")] public decimal Price { get; set; }
-    [Range(0, long.MaxValue)] public long Version { get; set; }
+    [Range(typeof(decimal), "0.0001", "1000000")]
+    public decimal Price
+    {
+        get; set;
+    }
+    [Range(typeof(decimal), "0", "1000000")]
+    public decimal Maintenance
+    {
+        get; set;
+    }
+    [Required, Range(1, long.MaxValue)]
+    public long? PlanVersion
+    {
+        get; set;
+    }
+    [Range(0, long.MaxValue)]
+    public long Version
+    {
+        get; set;
+    }
 }
-public sealed record MonthlyPriceRow(string PlanId, string Name, string BillingType, int Amps, decimal Price, long Version);
+public sealed record MonthlyPriceRow(string PlanId, string Name, string BillingType, int Amps, decimal Price, long Version, decimal Maintenance = 0, long PlanVersion = 0);
 public sealed record MonthlyPricesViewModel(string Period, List<MonthlyPriceRow> Rows);
 public sealed record InvoiceBatchResult(int Generated, int AlreadyIssued, int AwaitingReading, int Inactive)
 {

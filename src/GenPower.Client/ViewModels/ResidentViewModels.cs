@@ -64,9 +64,13 @@ public sealed class RequestViewModel
 }
 public sealed class CheckoutViewModel
 {
-    [Required] public string InvoiceId { get; set; } = "";
+    [Required, StringLength(36)] public string InvoiceId { get; set; } = "";
     [Required] public string AttemptId { get; set; } = Guid.NewGuid().ToString();
-    [Required, RegularExpression("^(Succeeded|Failed|Cancelled)$")] public string Outcome { get; set; } = "Succeeded";
+    [BindNever]
+    public bool Configured
+    {
+        get; set;
+    }
     [BindNever]
     public InvoiceCopy? Invoice
     {

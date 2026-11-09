@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 namespace GenPower.Client.Services;
 
-public sealed class ResidentService(ClientDbContext db, IClientRepository repo, IOutbox outbox, UserManager<ApplicationUser> users, IPaymentGateway gateway)
+public sealed class ResidentService(ClientDbContext db, IClientRepository repo, IOutbox outbox, UserManager<ApplicationUser> users)
 {
     public async Task<ApplicationUser> RegisterAsync(RegisterViewModel model, CancellationToken ct = default)
     {
@@ -165,44 +165,5 @@ public sealed class ResidentService(ClientDbContext db, IClientRepository repo, 
         if (generator.ManagerId is null || plan.ManagerId != generator.ManagerId)
             throw new BusinessRuleException("Choose a plan offered by this generator's owner.");
         return generator;
-    }
-    public async Task<PaymentAttempt> PayAsync(string customerId, CheckoutViewModel model, CancellationToken ct)
-    {
-        if (!Guid.TryParse(model.AttemptId, out _))
-            throw new BusinessRuleException("Invalid payment attempt.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var invoice = (await db.InvoiceCopies.FromSqlInterpolated($"SELECT * FROM invoice_copies WHERE Id={model.InvoiceId} AND CustomerId={customerId} FOR UPDATE")
-            .AsNoTracking().ToListAsync(ct)).SingleOrDefault() ?? throw new BusinessRuleException("Invoice not found.");
-        var existing = await db.PaymentAttempts.FindAsync([model.AttemptId], ct);
-        if (existing is not null)
-        {
-            if (existing.CustomerId != customerId || existing.InvoiceId != model.InvoiceId)
-                throw new BusinessRuleException("Payment attempt does not belong to this invoice.");
-            return existing;
-        }
-        var paid = await db.PaymentAttempts.SingleOrDefaultAsync(x => x.SuccessfulInvoiceId == invoice.Id, ct);
-        if (paid is not null)
-            return paid;
-        if (invoice.Status == "Paid" || invoice.Total - invoice.PaidAmount <= 0)
-            throw new BusinessRuleException("This invoice is already paid.");
-        var amount = invoice.Total - invoice.PaidAmount;
-        var result = await gateway.PayAsync(model.AttemptId, amount, invoice.Currency, model.Outcome, ct);
-        var payment = new PaymentAttempt
-        {
-            Id = model.AttemptId,
-            InvoiceId = invoice.Id,
-            CustomerId = customerId,
-            TransactionId = result.TransactionId,
-            Amount = amount,
-            Currency = invoice.Currency,
-            Outcome = result.Outcome,
-            SuccessfulInvoiceId = result.Outcome == "Succeeded" ? invoice.Id : null,
-            CreatedAt = DateTime.UtcNow
-        };
-        repo.AddPayment(payment);
-        outbox.Add(new PaymentResultRecorded(payment.Id, payment.TransactionId, payment.InvoiceId, customerId, payment.Amount, payment.Currency, payment.Outcome, payment.CreatedAt));
-        await repo.SaveAsync(ct);
-        await tx.CommitAsync(ct);
-        return payment;
     }
 }

@@ -17,7 +17,7 @@
 <th>Option</th>
 <th>Capacity</th>
 <th>Price</th>
-<th>Status</th>
+<th>Maintenance</th><th>Status</th>
 <th>Actions</th>
 </tr>
 </thead>
@@ -28,7 +28,7 @@
 <td>@item.BillingType</td>
 <td>@item.Amps A</td>
 <td>@if(item.BillingType=="Metered"){@item.PricePerKwh?.ToString("N4")<text> USD / kWh</text>}else{@item.FixedMonthlyAmount?.ToString("N2")<text> USD / month</text>}</td>
-<td>@(item.IsActive?"Active":"Inactive")</td>
+<td>@item.Maintenance.ToString("N2") USD</td><td>@(item.IsActive?"Active":"Inactive")</td>
 <td>
 <div class="actions">
 <a asp-action="Edit" asp-route-id="@item.Id">Edit</a>

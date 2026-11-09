@@ -13,9 +13,11 @@
   </ItemGroup>
   <ItemGroup>
     <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.Stripe.local.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup>
     <Content Remove="App_Data\**" />
     <None Remove="App_Data\**" />
   </ItemGroup>
+  <ItemGroup><PackageReference Include="Stripe.net" Version="53.1.0" /></ItemGroup>
 </Project>

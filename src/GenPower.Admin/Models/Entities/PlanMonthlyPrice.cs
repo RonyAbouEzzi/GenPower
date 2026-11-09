@@ -3,6 +3,11 @@ namespace GenPower.Admin.Models.Entities;
 // Maps the SQL-defined plan_monthly_prices table; prices belong to one plan and month.
 public partial class PlanMonthlyPrice
 {
+    public decimal Maintenance
+    {
+        get; set;
+    }
+
     public string? ManagerId
     {
         get; set;

@@ -17,3 +17,6 @@ The demo payment gateway is project code and performs no real payment processing
 
 
 Leaflet 1.9.4 (BSD 2-Clause) is vendored under both apps' wwwroot/lib/leaflet. License files are included. Interactive map backgrounds use OpenStreetMap tiles with visible contributor attribution. Browser caching/referrer behavior is retained; no tile prefetch or offline downloading is implemented. Tile provider URL is configurable under Maps:TileUrlTemplate.
+
+
+Stripe.net 53.1.0 is restored from NuGet under its MIT license. Its SDK license and dependencies are available in the NuGet package. Stripe-hosted checkout and API access require the user's own test credentials; no account secrets are distributed.

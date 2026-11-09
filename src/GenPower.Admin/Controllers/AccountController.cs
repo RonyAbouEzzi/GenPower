@@ -38,7 +38,7 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
                              join r in db.Roles on ur.RoleId equals r.Id
                              where r.Name == "Admin" || r.Name == "Manager" || r.Name == "Staff" || r.Name == "Collector"
                              select new TeamMember(u.Id, u.DisplayName ?? u.Email ?? "", u.Email ?? "", r.Name!, u.ManagerId)).ToListAsync(ct);
-        ViewBag.Managers = await OwnerOptions.ManagersAsync(db, ct);
+        ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
         return View(members.Where(u => scope.IsAdmin || u.Id == scope.ManagerId || u.ManagerId == scope.ManagerId).ToList());
     }
     [Authorize(Roles = "Admin,Manager"), HttpGet]
@@ -53,6 +53,8 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
         if (!scope.IsAdmin && model.Role is not ("Staff" or "Collector"))
             return Forbid();
+        if (!scope.IsAdmin && !string.IsNullOrWhiteSpace(model.ManagerId) && model.ManagerId != scope.ManagerId)
+            ModelState.AddModelError(nameof(model.ManagerId), "You can create team accounts only for your own Manager workspace.");
         var manager = scope.IsAdmin ? model.ManagerId : scope.ManagerId;
         if (model.Role is "Staff" or "Collector")
         {

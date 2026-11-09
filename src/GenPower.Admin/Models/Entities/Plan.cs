@@ -5,6 +5,13 @@ namespace GenPower.Admin.Models.Entities;
 
 public partial class Plan
 {
+    public long Version { get; set; } = 1;
+
+    public decimal Maintenance
+    {
+        get; set;
+    }
+
     public string? ManagerId
     {
         get; set;

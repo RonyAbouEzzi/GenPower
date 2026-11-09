@@ -152,3 +152,11 @@ The current map version built with zero warnings/errors. All 59 .NET tests passe
 
 
 The local project update was installed with a backup of both databases. Both apps were rebuilt with zero warnings/errors, started successfully against the configured local MySQL and RabbitMQ, and passed readiness/login-page checks. Migration checks preserved account/password/security-stamp data, business record counts, old area fields and local configuration files. `evidence/map-local.json` records these checks. The local map migration is already applied; no manual database reset is needed.
+
+
+## Stripe, Maintenance and authorization update — 9 November 2026
+
+All 68 .NET tests passed with no skips. An additional 77 isolated two-app HTTP checks covered map regression, fixed/metered Maintenance, issue-date rates and immutable history, reports, role and record ownership, collector draft restrictions, role escalation, CSRF, friendly errors, and real Stripe test API session creation/retrieval. Fake success claims and amounts were not accepted as payment confirmation. Both SQL migrations were rehearsed without changing prior invoice amounts. A human has not yet typed a test card into the hosted browser form. See `evidence/billing-security-checks.json` and `evidence/billing-security-tests.trx`.
+
+
+The actual local project was backed up, restored, rebuilt with zero warnings/errors and migrated successfully. Both apps passed readiness and login-page startup checks against their real configured MySQL and RabbitMQ services. Account/password/security-stamp data, existing record counts and historical invoice totals were verified unchanged. Root connections and the user's private Stripe settings were preserved. See `evidence/billing-security-local.json`. No database reset or manual SQL is needed for this local installation.

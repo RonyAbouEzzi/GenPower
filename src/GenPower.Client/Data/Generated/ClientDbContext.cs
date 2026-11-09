@@ -13,6 +13,8 @@ public partial class ClientDbContext : Microsoft.AspNetCore.Identity.EntityFrame
     {
     }
 
+    public virtual DbSet<CardCheckout> CardCheckouts { get; set; }
+
     public virtual DbSet<AreaCopy> AreaCopies
     {
         get; set;

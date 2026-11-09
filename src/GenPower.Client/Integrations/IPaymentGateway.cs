@@ -1,17 +1,15 @@
 namespace GenPower.Client.Integrations;
 
-public sealed record GatewayResult(string TransactionId, string Outcome);
+public sealed record CheckoutRequest(string Id, string InvoiceId, string CustomerId, decimal Amount, string Currency);
+public sealed record CardSession(string Id, string Reference, string InvoiceId, string CustomerId, long Amount, string Currency, string Status, string PaymentStatus, string? PaymentIntent, string? Url, bool LiveMode);
+public sealed record CardEvent(string Type, string Reference, string SessionId);
 public interface IPaymentGateway
 {
-    Task<GatewayResult> PayAsync(string attemptId, decimal amount, string currency, string testOutcome, CancellationToken ct);
-}
-/// <summary>Explicit simulation permitted by the assignment. No real card or money is accepted.</summary>
-public sealed class DummyPaymentGateway : IPaymentGateway
-{
-    public Task<GatewayResult> PayAsync(string attemptId, decimal amount, string currency, string testOutcome, CancellationToken ct)
+    bool Configured
     {
-        if (!Guid.TryParse(attemptId, out _) || amount <= 0 || currency.Length != 3 || testOutcome is not ("Succeeded" or "Failed" or "Cancelled"))
-            throw new ArgumentException("Invalid simulated payment parameters.");
-        return Task.FromResult(new GatewayResult("dummy-" + attemptId, testOutcome));
+        get;
     }
+    Task<CardSession> CreateAsync(CheckoutRequest request, CancellationToken ct);
+    Task<CardSession> ReadAsync(string sessionId, CancellationToken ct);
+    CardEvent? VerifyWebhook(string body, string signature);
 }
