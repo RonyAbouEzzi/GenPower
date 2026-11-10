@@ -28,7 +28,7 @@
 <div class="cards">
     <div class="card stat-card"><span class="stat-icon"><gp-icon name="generator" /></span><div><div class="label">Active generators</div><div class="value">@Model.Generators.Count(x => x.IsActive)</div><div class="foot">@Model.Generators.Count total generators</div></div></div>
     <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="users" /></span><div><div class="label">Total subscribers</div><div class="value">@Model.Subscriptions.Count</div><div class="foot">Metered & fixed connections</div></div></div>
-    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed usage</div><div class="value">@confirmed.Sum(x => x.Value - (x.PreviousValue ?? x.Value)).ToString("N0") <small>kWh</small></div><div class="foot">Across recorded billing months</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed usage</div><div class="value">@confirmed.Sum(x => x.Value - (x.PreviousValue ?? x.Value)).ToString("#,##0.###") <small>kWh</small></div><div class="foot">Across recorded billing months</div></div></div>
     <div class="card stat-card"><span class="stat-icon"><gp-icon name="wallet" /></span><div><div class="label">Collected revenue</div><div class="value">@Model.Invoices.Sum(x => x.PaidAmount).ToString("N2")</div><div class="foot">@currency · all issued invoices</div></div></div>
 </div>
 <div class="chart-grid">
@@ -36,7 +36,7 @@
         <div class="panel-head"><div class="panel-title"><gp-icon name="bolt" /><div><h2>Energy consumption</h2><p class="panel-subtitle">Confirmed monthly readings</p></div></div></div>
         @if (usage.Count > 0) {
             <div class="chart-box"><canvas data-chart="line" data-labels="@JsonSerializer.Serialize(usage.Select(x => x.Period))" data-series="@JsonSerializer.Serialize(new[] { new { label = "Consumption", values = usage.Select(x => x.Amount) } })" data-unit="kWh" role="img" aria-label="Confirmed energy consumption by billing month"></canvas></div>
-            <div class="chart-meta"><span>Last @usage.Count recorded months</span><strong>@usage.Sum(x => x.Amount).ToString("N1") kWh</strong></div>
+            <div class="chart-meta"><span>Last @usage.Count recorded months</span><strong>@usage.Sum(x => x.Amount).ToString("#,##0.###") kWh</strong></div>
         } else { <div class="chart-empty"><div><gp-icon name="meter" />Confirm a reading to see consumption here.</div></div> }
     </section>
     <section class="panel">
@@ -62,7 +62,7 @@
             <div class="table-wrap"><table><thead><tr><th>Subscriber / meter</th><th>Previous</th><th>Current</th><th>Usage</th><th>Status</th><th>Month</th></tr></thead><tbody>
             @foreach (var reading in Model.Readings.Take(5)) {
                 var name = reading.CustomerName ?? Model.Subscriptions.FirstOrDefault(s => s.Id == reading.SubscriptionId)?.Customer.FullName ?? "Subscriber";
-                <tr><td><div class="table-person"><span class="meter-icon"><gp-icon name="meter" /></span><span><strong>@name</strong><span class="sub">@reading.Meter.MeterNumber</span></span></div></td><td>@(reading.PreviousValue?.ToString("N1") ?? "—")</td><td>@reading.Value.ToString("N1")</td><td><strong>@(reading.PreviousValue is decimal previous ? (reading.Value - previous).ToString("N1") : "—")</strong></td><td><span class="badge @reading.Status"><gp-icon name="@(reading.Status == "Confirmed" ? "check" : "clock")" />@reading.Status</span></td><td><a asp-controller="Readings" asp-action="Details" asp-route-id="@reading.Id">@reading.Period</a></td></tr>
+                <tr><td><div class="table-person"><span class="meter-icon"><gp-icon name="meter" /></span><span><strong>@name</strong><span class="sub">@reading.Meter.MeterNumber</span></span></div></td><td>@(reading.PreviousValue?.ToString("#,##0.###") ?? "—")</td><td>@reading.Value.ToString("#,##0.###")</td><td><strong>@(reading.PreviousValue is decimal previous ? (reading.Value - previous).ToString("#,##0.###") : "—")</strong></td><td><span class="badge @reading.Status"><gp-icon name="@(reading.Status == "Confirmed" ? "check" : "clock")" />@reading.Status</span></td><td><a asp-controller="Readings" asp-action="Details" asp-route-id="@reading.Id">@reading.Period</a></td></tr>
             }
             </tbody></table></div><p class="table-summary">Showing the latest @Math.Min(5, Model.Readings.Count) of @Model.Readings.Count readings · values in kWh</p>
         }

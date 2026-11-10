@@ -4,16 +4,16 @@
 <section class="panel">
     <div asp-validation-summary="All"></div>
     <div class="reading-review">
-        <div><div class="photo-stage"><img class="meter-photo" src="@Url.Action("ScanPhoto", new { token = Model.Token })" alt="Uploaded meter photo for identification and reading review" /></div><div class="alert info" style="margin-top:15px">@Model.OcrStatus</div><div class="review-meta"><div><span>OCR reading suggestion</span><strong>@(Model.SuggestedValue?.ToString("0.###") ?? "Unavailable")</strong></div><div><span>Reading confidence</span><strong>@(Model.Confidence?.ToString("P0") ?? "—")</strong></div></div></div>
+        <div><div class="photo-stage"><img class="meter-photo" src="@Url.Action("ScanPhoto", new { token = Model.Token })" alt="Uploaded meter photo for identification and reading review" /></div><div class="alert info" style="margin-top:15px">@Model.OcrStatus</div><div class="review-meta"><div><span>OCR reading suggestion</span><strong>@(Model.SuggestedValue?.ToString("#,##0.###") ?? "Unavailable")</strong></div><div><span>Reading confidence</span><strong>@(Model.Confidence?.ToString("P0") ?? "—")</strong></div></div></div>
         <div>
         @if (Model.Subscription is {} subscription)
         {
             <div class="connection-heading"><span class="stat-icon"><gp-icon name="users" /></span><div><h2>@subscription.Customer.FullName</h2><small>@subscription.Customer.Email</small></div></div>
             <div class="review-meta"><div><span>Assigned meter</span><strong>@subscription.Meter!.MeterNumber</strong></div><div><span>Generator</span><strong>@subscription.Generator.Name</strong></div><div><span>Identification</span><strong>@(Model.MatchMethod == "Photo" ? "Matched from photo" : "Exact meter number entered")</strong></div></div>
-            <div class="reading-figure"><small>Previous confirmed reading · @(subscription.Meter.LastReadingPeriod ?? "starting value")</small><strong>@subscription.Meter.LastReading.ToString("N3") <span>kWh</span></strong></div>
+            <div class="reading-figure"><small>Previous confirmed reading · @(subscription.Meter.LastReadingPeriod ?? "starting value")</small><strong>@subscription.Meter.LastReading.ToString("#,##0.###") <span>kWh</span></strong></div>
             <form asp-action="SaveScan" method="post">
                 <input asp-for="Token" type="hidden" />
-                <div class="field"><label asp-for="Value">New cumulative reading (kWh)</label><input asp-for="Value" type="number" step="0.001" data-new-reading data-previous="@subscription.Meter.LastReading.ToString(System.Globalization.CultureInfo.InvariantCulture)" /><span asp-validation-for="Value"></span><small>For mechanical counters, enter all black and red digits as one whole number (012366 becomes 12366). Correct any unclear digit before saving.</small></div>
+                <div class="field"><label asp-for="Value">New cumulative reading (kWh)</label><input asp-for="Value" asp-format="{0:0.###}" type="number" step="0.001" data-new-reading data-previous="@subscription.Meter.LastReading.ToString(System.Globalization.CultureInfo.InvariantCulture)" /><span asp-validation-for="Value"></span><small>For mechanical counters, enter all black and red digits as one whole number (012366 becomes 12366). Correct any unclear digit before saving.</small></div>
                 <div class="field"><label asp-for="Period">Billing month</label><input asp-for="Period" type="month" /><span asp-validation-for="Period"></span></div>
                 <div class="usage-total"><span>Consumption (new − previous)</span><strong><output data-reading-usage>—</output> kWh</strong></div>
                 <p class="muted small" style="margin-top:15px">Saving creates a draft. The resident receives the previous and new readings only after you explicitly confirm it.</p>

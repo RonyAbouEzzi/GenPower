@@ -138,9 +138,9 @@
             const previous = raw === undefined || raw === '' ? NaN : Number(raw);
             const next = input.value === '' ? NaN : Number(input.value);
             if (previousPanel) previousPanel.hidden = !Number.isFinite(previous);
-            if (oldOutput) oldOutput.textContent = Number.isFinite(previous) ? previous.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
+            if (oldOutput) oldOutput.textContent = Number.isFinite(previous) ? previous.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—';
             if (usageOutput) usageOutput.textContent = Number.isFinite(previous) && Number.isFinite(next) && next >= previous
-                ? (next - previous).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
+                ? (next - previous).toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—';
         };
         selector?.addEventListener('change', update);
         input.addEventListener('input', update);

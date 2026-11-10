@@ -40,7 +40,7 @@
 </div>
 <div class="field">
 <label asp-for="InitialReading">Starting meter reading (kWh)</label>
-<input asp-for="InitialReading" step="0.001"/>
+<input asp-for="InitialReading" type="number" asp-format="{0:0.###}" step="0.001"/>
 <span asp-validation-for="InitialReading">
 </span>
 </div>

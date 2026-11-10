@@ -22,9 +22,9 @@
 <tbody>@foreach(var item in Model){<tr>
 <td>@item.Period</td>
 <td>@item.MeterNumber</td>
-<td>@item.PreviousValue.ToString("N3")</td>
-<td>@item.Value.ToString("N3")</td>
-<td>@((item.Value-item.PreviousValue).ToString("N3")) kWh</td>
+<td>@item.PreviousValue.ToString("#,##0.###")</td>
+<td>@item.Value.ToString("#,##0.###")</td>
+<td>@((item.Value-item.PreviousValue).ToString("#,##0.###")) kWh</td>
 </tr>}</tbody>
 </table>}</div>
 </section>

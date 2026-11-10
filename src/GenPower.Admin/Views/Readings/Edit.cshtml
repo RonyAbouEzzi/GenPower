@@ -30,7 +30,7 @@
 </div>
 <div class="field">
 <label asp-for="Value">New cumulative reading (kWh)</label>
-<input asp-for="Value" step="0.001" data-new-reading/>
+<input asp-for="Value" type="number" asp-format="{0:0.###}" step="0.001" data-new-reading/>
 <span asp-validation-for="Value">
 </span>
 </div>

@@ -17,7 +17,7 @@
     <a class="button secondary" asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /> View all bills</a>
 </div>
 <div class="cards">
-    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">@(fixedBilling ? "Monthly plan" : "Latest usage")</div><div class="value">@(fixedBilling ? Model.Subscription?.FixedMonthlyAmount?.ToString("N2") ?? "—" : currentUsage?.ToString("N1") ?? "—") <small>@(fixedBilling ? currency : "kWh")</small></div><div class="foot">@(fixedBilling ? "Agreed fixed monthly amount" : latestReading?.Period ?? "Awaiting a confirmed reading")</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">@(fixedBilling ? "Monthly plan" : "Latest usage")</div><div class="value">@(fixedBilling ? Model.Subscription?.FixedMonthlyAmount?.ToString("N2") ?? "—" : currentUsage?.ToString("#,##0.###") ?? "—") <small>@(fixedBilling ? currency : "kWh")</small></div><div class="foot">@(fixedBilling ? "Agreed fixed monthly amount" : latestReading?.Period ?? "Awaiting a confirmed reading")</div></div></div>
     <div class="card stat-card"><span class="stat-icon"><gp-icon name="invoice" /></span><div><div class="label">Latest bill</div><div class="value">@(latestBill?.Total.ToString("N2") ?? "—") <small>@currency</small></div><div class="foot">@if (latestBill is not null) { <span class="badge @latestBill.Status">@latestBill.Status</span> } else { <span>No invoice issued yet</span> }</div></div></div>
     <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="wallet" /></span><div><div class="label">Outstanding balance</div><div class="value">@outstanding.ToString("N2") <small>@currency</small></div><div class="foot">Across all issued invoices</div></div></div>
     <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="leaf" /></span><div><div class="label">Connection capacity</div><div class="value">@(Model.Subscription?.Status == "Active" ? Model.Subscription.Amps.ToString() : "—") <small>A</small></div><div class="foot">@(Model.Subscription?.Status == "Active" ? Model.Subscription.PlanName : "No active plan")</div></div></div>
@@ -27,7 +27,7 @@
         <div class="panel-head"><div class="panel-title"><gp-icon name="bolt" /><div><h2>@(fixedBilling ? "Your billing option" : "Energy usage trend")</h2><p class="panel-subtitle">@(fixedBilling ? "A predictable fixed monthly subscription" : "Consumption from confirmed meter readings")</p></div></div><a asp-controller="Readings" asp-action="Index">My meter <gp-icon name="arrow" /></a></div>
         @if (history.Count > 0) {
             <div class="chart-box"><canvas data-chart="line" data-labels="@JsonSerializer.Serialize(history.Select(x => x.Period))" data-series="@JsonSerializer.Serialize(new[] { new { label = "Consumption", values = history.Select(x => x.Value - x.PreviousValue) } })" data-unit="kWh" role="img" aria-label="Your confirmed monthly energy consumption"></canvas></div>
-            <div class="chart-meta"><span>Last @history.Count confirmed readings</span><strong>@history.Sum(x => x.Value - x.PreviousValue).ToString("N1") kWh</strong></div>
+            <div class="chart-meta"><span>Last @history.Count confirmed readings</span><strong>@history.Sum(x => x.Value - x.PreviousValue).ToString("#,##0.###") kWh</strong></div>
         } else if (fixedBilling) {
             <div class="reading-figure"><small>Fixed monthly amount</small><strong>@Model.Subscription?.FixedMonthlyAmount?.ToString("N2") <span>@currency / month</span></strong></div><p class="muted small">Your bill uses the agreed monthly amount. Meter readings are not needed for your fixed plan.</p><a asp-controller="Requests" asp-action="Edit">Manage your plan <gp-icon name="arrow" /></a>
         } else { <div class="chart-empty"><div><gp-icon name="meter" />Your confirmed meter readings will appear here.<br />Usage is the difference between consecutive readings.</div></div> }
@@ -44,7 +44,7 @@
         <div class="panel-head" style="margin-top:24px;margin-bottom:8px"><div class="panel-title"><gp-icon name="invoice" /><div><h2>Billing summary</h2><p class="panel-subtitle">@(latestBill?.Period ?? "Awaiting your first invoice")</p></div></div></div>
         @if (latestBill is not null) {
             <div class="usage-total"><span>@latestBill.BillingType plan</span><strong>@latestBill.PlanName</strong></div>
-            @if (latestBill.Consumption is decimal consumption) { <div class="usage-total"><span>Confirmed consumption</span><strong>@consumption.ToString("N1") kWh</strong></div> }
+            @if (latestBill.Consumption is decimal consumption) { <div class="usage-total"><span>Confirmed consumption</span><strong>@consumption.ToString("#,##0.###") kWh</strong></div> }
             <div class="usage-total total-line"><span>Total amount</span><strong>@latestBill.Total.ToString("N2") @currency</strong></div>
             @if (latestBill.Status == "Paid") { <div class="billing-paid"><gp-icon name="check" /> This invoice is paid</div> }
             else { <a class="button secondary small" asp-controller="Invoices" asp-action="Details" asp-route-id="@latestBill.Id">View invoice <gp-icon name="arrow" /></a> }
