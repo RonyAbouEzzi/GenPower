@@ -1,0 +1,33 @@
+{
+  "status": "passed",
+  "checks": [
+    "Login admin@genpower.test",
+    "Login resident@genpower.test",
+    "Login fixed@genpower.test",
+    "Separate Plans page renders cards and links from resident navigation",
+    "Catalogue does not use a plan dropdown",
+    "Only generators covering the authenticated residents map location are listed",
+    "Fixed and Metered filters return their corresponding cards",
+    "Cards show price, capacity, Maintenance and fixed monthly total",
+    "Old new-request entry now leads to the catalogue",
+    "Anonymous visitors cannot access the resident catalogue",
+    "Invalid billing filter produces a clear validation message",
+    "No-location state asks the resident to choose a map location",
+    "Changing the review URL cannot select a generator outside coverage",
+    "Forged plan-owner and generator combination is rejected server-side",
+    "Choosing a card opens a preselected review instead of a dropdown",
+    "The selected card saves an owned draft without changing the subscription",
+    "Other residents cannot edit this draft through catalogue or review URLs",
+    "Changing a draft selection preserves its request identity",
+    "A draft can switch from Fixed to a Metered card",
+    "Pending requests keep the catalogue browseable but disable new choices",
+    "My plan continues to show the active plan and links to Plans",
+    "Active plan has a Current plan badge and cannot be chosen again",
+    "Replacement review makes clear the existing connection remains active",
+    "Saving replacement leaves the current plan active",
+    "Approved card replacement reaches the resident through RabbitMQ"
+  ],
+  "scope": "isolated MySQL, RabbitMQ and actual authenticated MVC pages",
+  "database_migration_required": false,
+  "browser_visual_preview": "Unavailable: browser access host unavailable; native window remained minimized. Rendered HTML and CSS reviewed."
+}

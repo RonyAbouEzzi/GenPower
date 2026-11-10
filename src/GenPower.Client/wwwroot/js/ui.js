@@ -77,7 +77,7 @@
     function filterRecords() {
         const query = (document.querySelector('#page-search')?.value || '').trim().toLocaleLowerCase();
         let visible = 0, total = 0;
-        document.querySelectorAll('#live-region tbody tr, #live-region .request-card').forEach(row => {
+        document.querySelectorAll('#live-region tbody tr, #live-region .request-card, #live-region .plan-offer').forEach(row => {
             total++;
             const matchesText = !query || row.textContent.toLocaleLowerCase().includes(query);
             const matchesStatus = statusFilter === 'all' || !row.dataset.status || row.dataset.status === statusFilter;

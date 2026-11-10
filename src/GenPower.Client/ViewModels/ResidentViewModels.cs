@@ -61,6 +61,16 @@ public sealed class RequestViewModel
         get; set;
     }
     [BindNever] public List<PlanCopy> AvailablePlans { get; set; } = [];
+    [BindNever]
+    public PlanOfferViewModel? SelectedOffer
+    {
+        get; set;
+    }
+    [BindNever]
+    public bool AwaitingApproval
+    {
+        get; set;
+    }
 }
 public sealed class CheckoutViewModel
 {

@@ -29,7 +29,7 @@
             <div class="chart-box"><canvas data-chart="line" data-labels="@JsonSerializer.Serialize(history.Select(x => x.Period))" data-series="@JsonSerializer.Serialize(new[] { new { label = "Consumption", values = history.Select(x => x.Value - x.PreviousValue) } })" data-unit="kWh" role="img" aria-label="Your confirmed monthly energy consumption"></canvas></div>
             <div class="chart-meta"><span>Last @history.Count confirmed readings</span><strong>@history.Sum(x => x.Value - x.PreviousValue).ToString("#,##0.###") kWh</strong></div>
         } else if (fixedBilling) {
-            <div class="reading-figure"><small>Fixed monthly amount</small><strong>@Model.Subscription?.FixedMonthlyAmount?.ToString("N2") <span>@currency / month</span></strong></div><p class="muted small">Your bill uses the agreed monthly amount. Meter readings are not needed for your fixed plan.</p><a asp-controller="Requests" asp-action="Edit">Manage your plan <gp-icon name="arrow" /></a>
+            <div class="reading-figure"><small>Fixed monthly amount</small><strong>@Model.Subscription?.FixedMonthlyAmount?.ToString("N2") <span>@currency / month</span></strong></div><p class="muted small">Your bill uses the agreed monthly amount. Meter readings are not needed for your fixed plan.</p><a asp-controller="Plans" asp-action="Index">Manage your plan <gp-icon name="arrow" /></a>
         } else { <div class="chart-empty"><div><gp-icon name="meter" />Your confirmed meter readings will appear here.<br />Usage is the difference between consecutive readings.</div></div> }
     </section>
     <section class="panel">
@@ -38,7 +38,7 @@
             @if (unpaidBill is not null) { <a class="button" asp-controller="Invoices" asp-action="Pay" asp-route-id="@unpaidBill.Id"><gp-icon name="card" /> Pay an outstanding bill</a> }
             else { <a class="button" asp-controller="Invoices" asp-action="Index"><gp-icon name="check" /> View billing & payments</a> }
             <a class="button secondary" asp-controller="Readings" asp-action="Index"><gp-icon name="chart" /> View usage details</a>
-            <a class="button secondary" asp-controller="Requests" asp-action="Edit"><gp-icon name="plan" /> @(Model.Subscription?.Status == "Active" ? "Request a new plan" : "Apply for a plan")</a>
+            <a class="button secondary" asp-controller="Plans" asp-action="Index"><gp-icon name="plan" /> @(Model.Subscription?.Status == "Active" ? "Request a new plan" : "Apply for a plan")</a>
             <a class="button secondary" asp-controller="Profile" asp-action="Edit"><gp-icon name="users" /> Update my details</a>
         </div>
         <div class="panel-head" style="margin-top:24px;margin-bottom:8px"><div class="panel-title"><gp-icon name="invoice" /><div><h2>Billing summary</h2><p class="panel-subtitle">@(latestBill?.Period ?? "Awaiting your first invoice")</p></div></div></div>

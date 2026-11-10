@@ -406,3 +406,52 @@ summary:focus-visible { outline:3px solid var(--secondary); outline-offset:-3px;
 .register-wrap .field:has(#Address) { grid-column:1 / -1; }
 
 .request-info > .sub { display:block; color:var(--muted); }
+
+
+/* Resident plan catalogue and choice review. */
+.plan-location { display:flex; gap:16px; align-items:center; }
+.plan-location > div { min-width:0; flex:1; }
+.plan-location strong { display:block; margin-top:5px; overflow-wrap:anywhere; }
+.plan-location p { margin:6px 0 0; }
+.plan-location .eyebrow { margin:0; }
+.plan-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 26px; }
+.plan-filters > .muted { margin-left:auto; }
+.plan-filters .filter-chip { display:inline-flex; align-items:center; gap:8px; text-decoration:none; }
+.plan-filters .filter-chip[aria-current="page"] { background:var(--teal-soft); color:var(--primary); border-color:var(--primary); }
+.plan-filters .icon { width:18px; height:18px; }
+.plan-generator { margin-bottom:30px; }
+.plan-coverage { display:inline-flex; align-items:center; gap:7px; color:var(--primary); font-size:12px; white-space:nowrap; }
+.plan-coverage .icon { width:16px; height:16px; }
+.plan-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.plan-offer { display:flex; flex-direction:column; min-width:0; padding:24px; border:1px solid var(--line); border-radius:18px; background:var(--surface); box-shadow:var(--shadow); }
+.plan-offer[hidden] { display:none; }
+.plan-offer.is-current { border-color:var(--primary); }
+.plan-offer-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.plan-type { display:inline-flex; align-items:center; gap:7px; color:var(--primary); font-size:12px; font-weight:600; }
+.plan-type .icon { width:18px; height:18px; }
+.plan-offer h3 { margin:22px 0 16px; font-size:19px; overflow-wrap:anywhere; }
+.plan-capacity { display:flex; align-items:baseline; gap:8px; }
+.plan-capacity strong { font-size:38px; line-height:1; letter-spacing:-1px; }
+.plan-capacity span, .plan-description { color:var(--muted); font-size:13px; }
+.plan-description { margin:10px 0 24px; }
+.plan-price { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin:4px 0 16px; }
+.plan-price strong { font-size:30px; letter-spacing:-.7px; }
+.plan-price > span { font-size:12px; color:var(--muted); }
+.plan-costs { padding:0; margin:0 0 22px; font-size:12px; }
+.plan-costs > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
+.plan-costs dt { color:var(--muted); }
+.plan-costs dd { margin:0; font-weight:600; }
+.plan-cost-total dd { color:var(--primary); }
+.plan-offer-footer { margin-top:auto; }
+.plan-offer-footer p { display:flex; gap:7px; align-items:center; margin:0 0 12px; }
+.plan-offer-footer .icon { width:16px; height:16px; }
+.plan-offer-footer > .button { width:100%; justify-content:center; }
+.plan-available { color:var(--primary); }
+.plan-review-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:22px; align-items:start; }
+.plan-review-grid > .panel { margin:0; }
+.plan-review-summary .definition { margin-bottom:28px; }
+.plan-review-total { padding:14px 0; border-top:1px solid var(--line); font-size:13px; }
+.plan-review-total strong { display:block; font-size:19px; margin-top:8px; }
+@media(max-width:1200px){.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.plan-offer{padding:20px;}}
+@media(max-width:900px){.plan-review-grid{grid-template-columns:1fr;}.plan-location{flex-wrap:wrap;}.plan-location > .button{margin-left:60px;}}
+@media(max-width:600px){.plan-grid{grid-template-columns:1fr;}.plan-filters > .muted{margin:4px 0 0;width:100%;}.plan-generator > .panel-head{align-items:flex-start;flex-direction:column;gap:12px;}.plan-location > .button{margin-left:0;}.plan-price strong{font-size:28px;}.plan-coverage{white-space:normal;}}

@@ -1,14 +1,14 @@
 @model RequestListViewModel
 @{ ViewData["Title"] = "My plan"; ViewData["Live"] = true; var awaiting = Model.Requests.Any(r => r.Status == "Submitted"); var s = Model.Subscription; }
 <div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>My plan</h1><p>Your subscription, plan choices, and request history.</p></div>
-@if (!awaiting) { <a class="button" asp-action="Edit">@(Model.HasSubscription ? "Request a new plan" : "Apply for a plan")</a> }</div>
+@if (!awaiting) { <a class="button" asp-controller="Plans" asp-action="Index">@(Model.HasSubscription ? "Request a new plan" : "Apply for a plan")</a> }</div>
 @if (s?.Status == "Active") {
 <section class="panel"><div class="panel-head"><div><h2>@s.PlanName</h2><p class="muted">Your active plan</p></div><span class="badge Active">Active</span></div>
 <dl class="definition"><div><dt>Generator</dt><dd>@s.GeneratorName</dd></div><div><dt>Billing option</dt><dd>@s.BillingType</dd></div><div><dt>Capacity</dt><dd>@s.Amps A</dd></div>
 @if (s.BillingType == "Metered") { <div><dt>Meter number</dt><dd>@s.MeterNumber</dd></div><div><dt>Plan rate</dt><dd>@s.PricePerKwh?.ToString("N4") USD / kWh</dd></div> }
 else { <div><dt>Plan amount</dt><dd>@s.FixedMonthlyAmount?.ToString("N2") USD / month</dd></div> }<div><dt>Maintenance</dt><dd>@s.Maintenance.ToString("N2") USD / invoice</dd></div></dl>
 <p class="muted small">Issued invoices keep the price recorded for their billing month.</p>
-@if (!awaiting) { <div class="actions"><a class="button secondary" asp-action="Edit">Request a replacement</a><a class="button danger" asp-action="Cancel">Cancel my plan</a></div> }
+@if (!awaiting) { <div class="actions"><a class="button secondary" asp-controller="Plans" asp-action="Index">Request a replacement</a><a class="button danger" asp-action="Cancel">Cancel my plan</a></div> }
 <p class="muted">Your plan stays active until Admin approves a replacement or cancellation.</p></section>
 } else { <section class="panel"><h2>@(s is null ? "No active plan yet" : "Your previous plan is cancelled")</h2><p class="muted">Apply for an available fixed or metered plan. Previous invoices and payments remain in your billing history.</p></section> }
 @if (awaiting) { <div class="alert info">A request is awaiting Admin approval. Your current subscription is shown above; the decision will appear here.</div> }

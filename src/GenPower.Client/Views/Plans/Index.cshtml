@@ -1,0 +1,39 @@
+@model PlanCatalogueViewModel
+@{ ViewData["Title"] = "Plans"; ViewData["Live"] = true; ViewData["DraftId"] = Model.DraftId; }
+<div class="page-heading">
+    <div><div class="eyebrow">Power for your home</div><h1>Plans for your home</h1><p>Compare metered and fixed plans from generators covering your service location.</p></div>
+    <a class="button secondary" asp-controller="Requests" asp-action="Index"><gp-icon name="plan" /> My plan</a>
+</div>
+<div asp-validation-summary="All" role="alert"></div>
+<section class="panel plan-location">
+    <span class="stat-icon"><gp-icon name="home" /></span>
+    <div><span class="eyebrow">Your service location</span><strong>@(Model.HasLocation ? Model.LocationLabel : "Choose your location to see plans")</strong><p class="muted small">@(Model.HasLocation ? "Only generators whose coverage includes this location are listed." : "Add your service location on the map in My profile.")</p></div>
+    <a class="button secondary small" asp-controller="Profile" asp-action="Edit">@(Model.Subscription?.Status == "Active" ? "View my profile" : "Update location")</a>
+</section>
+<nav class="plan-filters" aria-label="Filter plans by billing option">
+    <a class="filter-chip @(Model.BillingType == "All" ? "active" : "")" asp-action="Index" asp-route-billingType="All" asp-route-requestId="@Model.DraftId" aria-current="@(Model.BillingType == "All" ? "page" : null)"><gp-icon name="plan" /> All plans</a>
+    <a class="filter-chip @(Model.BillingType == "Metered" ? "active" : "")" asp-action="Index" asp-route-billingType="Metered" asp-route-requestId="@Model.DraftId" aria-current="@(Model.BillingType == "Metered" ? "page" : null)"><gp-icon name="meter" /> Metered</a>
+    <a class="filter-chip @(Model.BillingType == "Fixed" ? "active" : "")" asp-action="Index" asp-route-billingType="Fixed" asp-route-requestId="@Model.DraftId" aria-current="@(Model.BillingType == "Fixed" ? "page" : null)"><gp-icon name="invoice" /> Fixed monthly</a>
+    <span class="muted small">@Model.OfferCount @(Model.OfferCount == 1 ? "plan" : "plans") available to view</span>
+</nav>
+@if (Model.AwaitingApproval)
+{
+    <div class="alert info">A request is awaiting a decision. You can compare plans while you wait. <a asp-controller="Requests" asp-action="Index">View my request</a></div>
+}
+@if (!Model.HasLocation || Model.Groups.Count == 0)
+{
+    <section class="panel empty"><span class="stat-icon"><gp-icon name="plan" /></span><h2>@(!Model.HasLocation ? "Your location comes first" : "No matching plans here yet")</h2><p>@(!Model.HasLocation ? "Choose your home on the map to find generators that can serve you." : "Try another billing option, check your service location, or contact your generator owner.")</p><div class="actions"><a class="button secondary" asp-controller="Profile" asp-action="Edit">My profile</a>@if (Model.BillingType != "All") { <a class="button" asp-action="Index" asp-route-requestId="@Model.DraftId">View all plans</a> }</div></section>
+}
+else
+{
+    @foreach (var group in Model.Groups)
+    {
+        <section class="plan-generator" aria-labelledby="generator-@group.Generator.Id">
+            <div class="panel-head"><div class="panel-title"><gp-icon name="generator" /><div><h2 id="generator-@group.Generator.Id">@group.Generator.Name</h2><p class="panel-subtitle">@group.Generator.ManagerName · @group.Generator.Location</p></div></div><span class="plan-coverage"><gp-icon name="check" /> Covers your location</span></div>
+            <div class="plan-grid">@foreach (var offer in group.Offers) { <partial name="_PlanOffer" model="offer" /> }</div>
+            @if (Model.Subscription?.Status == "Active" && Model.Subscription.GeneratorId != group.Generator.Id)
+            { <p class="muted small">Your active connection is with @Model.Subscription.GeneratorName. <a asp-controller="Requests" asp-action="Index">Manage My plan</a> before applying to another generator.</p> }
+        </section>
+    }
+    <p class="muted small">Your choice is sent for approval. Capacity and current prices are checked again before your connection is changed.</p>
+}

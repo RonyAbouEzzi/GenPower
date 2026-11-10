@@ -34,6 +34,7 @@ builder.Services.AddScoped<IOutbox, OutboxWriter>();
 builder.Services.AddScoped<IMessageStore, EfMessageStore>();
 builder.Services.AddScoped<IClientRepository, ClientRepository>();
 builder.Services.AddScoped<ResidentService>();
+builder.Services.AddScoped<PlanCatalogueService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<CardCheckoutService>();
 builder.Services.AddHostedService<CardCheckoutReconciler>();

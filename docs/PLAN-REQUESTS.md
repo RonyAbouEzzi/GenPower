@@ -1,14 +1,14 @@
 # My plan: applications, replacements and cancellation
 
-The resident navigation item and page are named **My plan**. It shows the active plan, generator, billing option, amperage, meter number when applicable, and request history.
+**My plan** shows the active subscription, generator, billing option, amperage, meter number when applicable, and request history. The separate **Plans** navigation page is the catalogue for choosing a first plan or a replacement.
 
 ## Apply for a plan
 
-Choose **Apply for a plan**, select a generator covering your profile neighborhood, choose Fixed monthly or Metered, select one of that owner's active plans, and optionally add a message. Save a draft, then Submit for approval. Admin or its owner approves the selected generator and, for a first metered assignment, its meter number and starting reading. A decision reason is optional for both approval and rejection. The meter number is unique across all residents, including cancelled connections.
+Open **Plans** or choose **Apply for a plan** from My plan. Use **All plans**, **Metered**, or **Fixed monthly** to filter the cards. Only generators covering the resident's saved map pin are included, with each generator's owner's active plans grouped beneath it. Each card shows capacity, billing rate, Maintenance per invoice, and the fixed monthly total including Maintenance when applicable. Choose a card, review the selected generator and plan, and optionally add a message. Save a draft, then Submit for approval from My plan. The plan selector dropdown has been removed. Admin or its owner approves the selected generator and, for a first metered assignment, its meter number and starting reading. A decision reason is optional for both approval and rejection. The meter number is unique across all residents, including cancelled connections.
 
 ## Replace an active plan
 
-Choose **Request a new plan** or **Request a replacement**. The existing plan remains active while the new plan is reviewed. Residents can choose another capacity or switch between Fixed and Metered billing. Only one submitted request can await review at a time.
+Choose **Request a new plan** or **Request a replacement** to open the Plans catalogue. The current plan is marked on its card and cannot be requested again. The existing plan remains active while the new plan is reviewed. Residents can choose another capacity or switch between Fixed and Metered billing. Only one submitted request can await review at a time.
 
 Approval changes the current connection rather than creating a second subscription. Generator allocation changes only by the difference in amperage and cannot exceed capacity. A Fixed-to-Metered replacement requires a meter if the resident does not already have one. Switching to Fixed preserves the old meter and reading records but hides that meter from the current fixed subscription snapshot.
 
@@ -34,3 +34,16 @@ Apply `database/migrations/20261109_my_plan.sql` once to existing schemas before
 
 
 Ownership, neighborhood matching and fresh setup are described in `MANAGERS-AND-AREAS.md`. The latest existing-installation migration is `database/migrations/20261109_manager_areas.sql`.
+
+
+## Catalogue eligibility and review
+
+The Client `PlansController`, `PlanCatalogueService`, `PlanCatalogueViewModel`, and Razor `Views/Plans` keep browsing organized within MVC. They read the existing local projections through `IClientRepository`; there are no new databases, inter-app HTTP calls, schema changes, or message types.
+
+Coverage always uses the authenticated resident's stored latitude/longitude. The query string cannot override the resident or their map location. The review action and draft POST recheck location, generator ownership, the active connection, current plan, pending request, and projected capacity. Existing subscribed amperage is credited for replacements on the same generator; Admin still makes the authoritative capacity check on approval.
+
+A resident can browse other covering generators but must manage the existing connection before switching generators, consistent with the existing subscription rules. Cards clearly show a current plan, unavailable capacity, or an awaiting-decision state. Missing location and no matching offers have explicit recovery links.
+
+Drafts can change their card selection through **Change plan**, preserving the request identity. Catalogue and review URLs enforce draft ownership. Submitted requests cannot be edited, and existing duplicate-pending protections remain in force. Current subscriptions stay active until a replacement or cancellation is approved.
+
+Verified with 87 passing .NET tests and authenticated MVC workflow checks recorded in `evidence/plan-catalogue-http.json`. Browser visual preview was unavailable; HTML rendering, filters, form validation, card data, ownership, coverage, draft editing, and approval synchronization were exercised through the real applications.

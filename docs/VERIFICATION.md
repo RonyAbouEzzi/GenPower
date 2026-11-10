@@ -1,5 +1,10 @@
 # Verification record
 
+## Resident plan catalogue — 10 November 2026
+
+87 .NET tests passed with real MySQL/RabbitMQ, none skipped. The new Plans page, billing filters, location coverage, Maintenance, fixed totals, preselected review, owned draft editing, pending/current states, forged URL/form rejection, and approved replacement delivery were checked through the actual MVC apps. Existing active plans remain on My plan. See `evidence/plan-catalogue-http.json` and `evidence/plan-catalogue-tests.json`. The browser preview host was unavailable; no new visual screenshot is claimed.
+
+
 ## Mechanical meter OCR update — 9 November 2026
 
 **79 .NET tests passed, none skipped**, including real MySQL/RabbitMQ integration. Debug and Release builds completed with zero warnings and errors. All five supplied real photos were processed through Azure; all six complete counters matched their expected whole-number readings. The first counter is 012366 → 12366 kWh.

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Client.Controllers;
 
 [Authorize(Roles = "Customer")]
-public sealed class RequestsController(IClientRepository repo, ResidentService service) : OperationController
+public sealed class RequestsController(IClientRepository repo, ResidentService service, PlanCatalogueService catalogue) : OperationController
 {
     public async Task<IActionResult> Index(CancellationToken ct)
     {
@@ -14,7 +14,7 @@ public sealed class RequestsController(IClientRepository repo, ResidentService s
         return View(new RequestListViewModel(await repo.RequestsAsync(ActorId, ct), await repo.PlanNamesAsync(ct), subscription?.Status == "Active", subscription));
     }
     [HttpGet]
-    public async Task<IActionResult> Edit(string? id, CancellationToken ct, string? billingType = null, string? generatorId = null)
+    public async Task<IActionResult> Edit(string? id, CancellationToken ct, string? billingType = null, string? generatorId = null, string? planId = null)
     {
         var model = new RequestViewModel { BillingType = billingType ?? "", GeneratorId = generatorId ?? "" };
         if (id is not null)
@@ -29,15 +29,37 @@ public sealed class RequestsController(IClientRepository repo, ResidentService s
             model.Reason = r.Reason;
             model.GeneratorId = generatorId ?? r.GeneratorId ?? "";
         }
+        if (planId is not null)
+            model.RequestedPlanId = planId;
+        if (string.IsNullOrWhiteSpace(model.RequestedPlanId))
+            return RedirectToAction("Index", "Plans", new
+            {
+                billingType,
+                requestId = id
+            });
         await Populate(model, ct);
+        if (model.SelectedOffer is not { CanChoose: true })
+        {
+            TempData["Error"] = model.AwaitingApproval ? "Wait for the current request's decision before choosing another plan."
+                : "This plan is no longer available for your connection. Choose an available plan below.";
+            return RedirectToAction("Index", "Plans", new
+            {
+                billingType,
+                requestId = id
+            });
+        }
+        model.BillingType = model.SelectedOffer.Plan.BillingType;
         return View(model);
     }
     [HttpPost]
     public async Task<IActionResult> Edit(RequestViewModel model, CancellationToken ct)
     {
+        await Populate(model, ct);
+        if (model.SelectedOffer is not { CanChoose: true })
+            ModelState.AddModelError("", model.AwaitingApproval ? "Wait for the current request's decision before choosing another plan."
+                : "This plan is no longer available for your connection. Choose another available plan.");
         if (!ModelState.IsValid || !await ExecuteAsync(() => service.SaveDraftAsync(ActorId, model, ct)))
         {
-            await Populate(model, ct);
             return View(model);
         }
         TempData["Success"] = "Draft saved. Submit it when you are ready.";
@@ -80,20 +102,14 @@ public sealed class RequestsController(IClientRepository repo, ResidentService s
     }
     private async Task Populate(RequestViewModel model, CancellationToken ct)
     {
-        var s = await repo.SubscriptionAsync(ActorId, ct);
-        model.HasSubscription = s?.Status == "Active";
-        model.CurrentPlanName = model.HasSubscription ? s?.PlanName : null;
-        var profile = await repo.ProfileAsync(ActorId, ct);
-        model.AreaName = GenPower.Contracts.Geography.ValidPoint(profile?.Latitude, profile?.Longitude) ? FormattableString.Invariant($"{profile!.Latitude:F6}, {profile.Longitude:F6}") : null;
-        model.AvailableGenerators = await repo.GeneratorsAsync(profile?.Latitude, profile?.Longitude, ct);
-        if (model.HasSubscription)
-            model.GeneratorId = s!.GeneratorId;
-        else if (!model.AvailableGenerators.Any(g => g.Id == model.GeneratorId))
-            model.GeneratorId = model.AvailableGenerators.FirstOrDefault()?.Id ?? "";
-        var generator = model.AvailableGenerators.SingleOrDefault(g => g.Id == model.GeneratorId);
-        var plans = (await repo.PlansAsync(ct)).Where(p => generator?.ManagerId is not null && p.ManagerId == generator.ManagerId).ToList();
-        model.BillingType = model.BillingType is "Metered" or "Fixed" ? model.BillingType
-            : plans.FirstOrDefault(p => p.Id == model.RequestedPlanId)?.BillingType ?? s?.BillingType ?? "Metered";
-        model.AvailablePlans = plans.Where(p => p.BillingType == model.BillingType && (!model.HasSubscription || p.Id != s?.PlanId)).ToList();
+        var options = await catalogue.GetAsync(ActorId, "All", ct);
+        model.HasSubscription = options.Subscription?.Status == "Active";
+        model.CurrentPlanName = model.HasSubscription ? options.Subscription?.PlanName : null;
+        model.AreaName = options.HasLocation ? options.LocationLabel : null;
+        model.AwaitingApproval = options.AwaitingApproval;
+        model.AvailableGenerators = options.Groups.Select(g => g.Generator).ToList();
+        model.AvailablePlans = options.Groups.SelectMany(g => g.Offers).Select(o => o.Plan).DistinctBy(p => p.Id).ToList();
+        model.SelectedOffer = options.Groups.SelectMany(g => g.Offers).SingleOrDefault(o =>
+            o.Plan.Id == model.RequestedPlanId && o.Generator.Id == model.GeneratorId);
     }
 }

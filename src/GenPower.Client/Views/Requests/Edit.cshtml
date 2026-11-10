@@ -1,84 +1,32 @@
 @model RequestViewModel
-
-@{
-
-    ViewData["Title"] = Model.HasSubscription ? "Plan change request" : "Choose your first plan";
-
-    var initial = !Model.HasSubscription;
-
-}
-
-<div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>@ViewData["Title"]</h1>
-
-<p>@(initial ? "Choose your billing option and plan, then submit your request for approval." : "Choose a replacement plan. Your current plan stays active until Admin approves.")</p></div></div>
-
-
+@{ ViewData["Title"] = "Review your plan choice"; var offer = Model.SelectedOffer; }
+<div class="page-heading"><div><div class="eyebrow">Your next plan</div><h1>Review your choice</h1><p>Check the plan and charges before saving your request for approval.</p></div><a class="button secondary" asp-controller="Plans" asp-action="Index" asp-route-requestId="@Model.Id"><gp-icon name="arrow" /> Change plan</a></div>
 <div asp-validation-summary="All" role="alert"></div>
-<section class="panel form-panel"><h2>@(initial?"Choose a generator":"Your connection")</h2><p class="muted">Your service location: <strong>@(Model.AreaName??"Choose a map location in My profile")</strong></p>
-@if(initial){<form method="get" asp-action="Edit" class="generator-picker"><input name="id" value="@Model.Id" type="hidden" /><input name="billingType" value="@Model.BillingType" type="hidden" /><div class="field"><label asp-for="GeneratorId">Generators covering your location</label><select asp-for="GeneratorId">@foreach(var g in Model.AvailableGenerators){<option value="@g.Id">@g.Name · @g.ManagerName · @g.AvailableAmps A available</option>}</select></div><button class="button secondary">Show plans</button></form>
-if(Model.AvailableGenerators.Count==0){<p class="muted">No active generator covers this map location yet. Check your profile or contact Admin.</p><a asp-controller="Profile" asp-action="Edit">Update my location</a>}}
-else{<p><strong>@Model.AvailableGenerators.FirstOrDefault(g=>g.Id==Model.GeneratorId)?.Name</strong></p><p class="muted small">A replacement stays on this connection. To choose another generator, cancel your current plan first.</p>}
-</section>
-<section class="panel form-panel">
-
-        <h2>How would you like to be billed?</h2>
-
-        <div class="billing-choices" role="group" aria-label="Billing option">
-
-            <a class="action-tile billing-choice" asp-action="Edit" asp-route-id="@Model.Id" asp-route-billingType="Metered" asp-route-generatorId="@Model.GeneratorId" aria-current="@(Model.BillingType == "Metered" ? "true" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span><strong>Metered</strong><small>Pay for the electricity you consume, measured in kWh.</small></span></a>
-
-            <a class="action-tile billing-choice" asp-action="Edit" asp-route-id="@Model.Id" asp-route-billingType="Fixed" asp-route-generatorId="@Model.GeneratorId" aria-current="@(Model.BillingType == "Fixed" ? "true" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span><strong>Fixed monthly</strong><small>Pay an agreed monthly amount.</small></span></a>
-
-        </div>
-
-    </section>
-
-<section class="panel form-panel">
-
-@if (Model.AvailablePlans.Count == 0)
-
+@if (offer is null)
 {
-
-    <div class="empty"><h2>@(initial ? "No active plans available for this option" : "No alternative plans available")</h2>
-
-    <p>@(initial ? "Choose the other billing option or contact your generator administrator." : $"Your current plan is {Model.CurrentPlanName}. There are no other active plans for this billing option.")</p>
-
-    <a class="button secondary" asp-action="Index">Back to My plan</a></div>
-
+    <section class="panel empty"><h2>This plan is no longer available</h2><p>Choose another available plan for your service location.</p><a class="button" asp-controller="Plans" asp-action="Index" asp-route-requestId="@Model.Id">Browse plans</a></section>
 }
-
 else
-
 {
-
-    <form method="post" asp-action="Edit">
-
-        <div asp-validation-summary="All"></div>
-
-        <input asp-for="Id" type="hidden" /><input asp-for="GeneratorId" type="hidden" /><input asp-for="BillingType" type="hidden" />
-
-        @if (initial) { <p class="muted">Your selected plan will be sent to Admin for approval. Your connection becomes active after approval and generator assignment.</p> }
-
-        else { <p class="muted">Your current plan is <strong>@Model.CurrentPlanName</strong>. It stays active while your replacement is reviewed.</p> }
-
-        <div class="field"><label asp-for="RequestedPlanId">@(initial ? "Available plan" : "Requested plan")</label>
-
-        <select asp-for="RequestedPlanId"><option value="">Select a plan</option>
-
-        @foreach (var p in Model.AvailablePlans) { <option value="@p.Id">@p.Name &#183; @p.Amps A &#183; @(p.BillingType == "Fixed" ? p.FixedMonthlyAmount?.ToString("N2") + " USD / month" : p.PricePerKwh?.ToString("N4") + " USD / kWh") &#183; Maintenance @p.Maintenance.ToString("N2") USD / invoice</option> }
-
-        </select><span asp-validation-for="RequestedPlanId"></span></div>
-
-        <div class="field"><label asp-for="Reason">@(initial ? "Message to Admin (optional)" : "Message to Admin (optional)")</label><textarea asp-for="Reason" maxlength="500"></textarea><span asp-validation-for="Reason"></span></div>
-
-        <p class="muted small">Save a draft first. You can edit or delete it before submitting it from My plan.</p>
-
-        <div class="actions"><button class="button">Save draft</button><a class="button secondary" asp-action="Index">Cancel</a></div>
-
-    </form>
-
+    var plan = offer.Plan;
+    <div class="plan-review-grid">
+        <section class="panel plan-review-summary"><div class="panel-head"><h2>@plan.Name</h2><span class="plan-type"><gp-icon name="@(plan.BillingType == "Metered" ? "meter" : "invoice")" />@(plan.BillingType == "Metered" ? "Metered" : "Fixed monthly")</span></div>
+            <dl class="definition"><div><dt>Generator</dt><dd>@offer.Generator.Name</dd></div><div><dt>Generator owner</dt><dd>@offer.Generator.ManagerName</dd></div><div><dt>Capacity</dt><dd>@plan.Amps A</dd></div><div><dt>Maintenance</dt><dd>@plan.Maintenance.ToString("N2") USD / invoice</dd></div></dl>
+            <div class="plan-price"><strong>@(plan.BillingType == "Metered" ? plan.PricePerKwh?.ToString("0.####") : plan.FixedMonthlyAmount?.ToString("N2"))</strong><span>USD / @(plan.BillingType == "Metered" ? "kWh" : "month")</span></div>
+            @if (plan.BillingType == "Fixed") { <p class="plan-review-total">Monthly total including Maintenance <strong>@((plan.FixedMonthlyAmount.GetValueOrDefault() + plan.Maintenance).ToString("N2")) USD</strong></p> }
+            else { <p class="muted small">Your bill is confirmed usage × the price per kWh, plus Maintenance.</p> }
+            <p class="muted small"><gp-icon name="home" /> @Model.AreaName</p>
+            <p class="muted small">Prices shown are current. Each issued invoice keeps the rates applied on its issue date.</p>
+        </section>
+        <section class="panel"><h2>@(Model.HasSubscription ? "Request a replacement" : "Apply for this plan")</h2>
+            @if (Model.HasSubscription) { <div class="alert info">Your current plan, <strong>@Model.CurrentPlanName</strong>, stays active until this replacement is approved.</div> }
+            <form method="post" asp-action="Edit">
+                <input asp-for="Id" type="hidden" /><input asp-for="GeneratorId" type="hidden" /><input asp-for="BillingType" type="hidden" /><input asp-for="RequestedPlanId" type="hidden" />
+                <div class="field"><label asp-for="Reason">Message to your generator owner (optional)</label><textarea asp-for="Reason" maxlength="500" rows="4" placeholder="Anything the owner should know about your request"></textarea><span asp-validation-for="Reason"></span></div>
+                <p class="muted small">Save a draft, then submit it for approval from My plan. You can edit or delete it before submitting.</p>
+                <div class="actions"><button class="button" disabled="@(!offer.CanChoose)">Save draft</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+            </form>
+        </section>
+    </div>
 }
-
-</section>
-
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

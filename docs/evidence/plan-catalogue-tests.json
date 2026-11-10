@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "total": 87,
+  "passed": 87,
+  "failed": 0,
+  "skipped": 0,
+  "http_checks": 25,
+  "real_mysql_and_rabbitmq": true,
+  "database_migration_required": false
+}
