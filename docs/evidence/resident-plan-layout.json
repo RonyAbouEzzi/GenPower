@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-10",
+  "scope": "Resident My plan, Plans and Overview presentation",
+  "installed_solution_build": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "compiled_mvc_render_checks": {
+    "passed": 6,
+    "cases": [
+      "active subscription and draft actions",
+      "comparison rows, pricing and availability",
+      "Overview introduction removal",
+      "empty subscription",
+      "pending request",
+      "cancelled subscription"
+    ]
+  },
+  "browser_inspection": {
+    "my_plan": [
+      "light",
+      "dark"
+    ],
+    "plans": [
+      "light",
+      "dark",
+      "Metered filter"
+    ],
+    "overview": "Summary cards start the page; previous visible introduction removed"
+  },
+  "database_changes": false,
+  "business_rule_changes": false,
+  "custom_plan_image_urls": "Preserved; resident default and failed image displays use a compact icon",
+  "captures": "Not included; browser inspection used local account data"
+}

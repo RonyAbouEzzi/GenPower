@@ -1,21 +1,39 @@
 @model RequestListViewModel
 @{ ViewData["Title"] = "My plan"; ViewData["Live"] = true; var awaiting = Model.Requests.Any(r => r.Status == "Submitted"); var s = Model.Subscription; }
-<div class="page-heading"><div><div class="eyebrow">GenPower</div><h1>My plan</h1><p>Your subscription, plan choices, and request history.</p></div>
-@if (!awaiting) { <a class="button" asp-controller="Plans" asp-action="Index">@(Model.HasSubscription ? "Request a new plan" : "Apply for a plan")</a> }</div>
-@if (s?.Status == "Active") {
-<section class="panel"><div class="panel-head"><div><h2>@s.PlanName</h2><p class="muted">Your active plan</p></div><span class="badge Active">Active</span></div>
-<div class="plan-current-image"><partial name="_PlanImage" model="@(new PlanImageViewModel(Model.CurrentPlan?.ImageUrl, s.PlanName, s.BillingType))" /></div>
-<dl class="definition"><div><dt>Generator</dt><dd>@s.GeneratorName</dd></div><div><dt>Billing option</dt><dd>@s.BillingType</dd></div><div><dt>Capacity</dt><dd>@s.Amps A</dd></div>
-@if (s.BillingType == "Metered") { <div><dt>Meter number</dt><dd>@s.MeterNumber</dd></div><div><dt>Plan rate</dt><dd>@s.PricePerKwh?.ToString("N4") USD / kWh</dd></div> }
-else { <div><dt>Plan amount</dt><dd>@s.FixedMonthlyAmount?.ToString("N2") USD / month</dd></div> }<div><dt>Maintenance</dt><dd>@s.Maintenance.ToString("N2") USD / invoice</dd></div></dl>
-<p class="muted small">Issued invoices keep the price recorded for their billing month.</p>
-@if (!awaiting) { <div class="actions"><a class="button secondary" asp-controller="Plans" asp-action="Index">Request a replacement</a><a class="button danger" asp-action="Cancel">Cancel my plan</a></div> }
-<p class="muted">Your plan stays active until Admin approves a replacement or cancellation.</p></section>
-} else { <section class="panel"><h2>@(s is null ? "No active plan yet" : "Your previous plan is cancelled")</h2><p class="muted">Apply for an available fixed or metered plan. Previous invoices and payments remain in your billing history.</p></section> }
-@if (awaiting) { <div class="alert info">A request is awaiting Admin approval. Your current subscription is shown above; the decision will appear here.</div> }
-<section class="panel"><h2>Request history</h2>
-@if (Model.Requests.Count == 0) { <div class="empty"><strong>No requests yet</strong>Your drafts and Admin decisions will appear here.</div> }
-else { <div class="table-wrap"><table><thead><tr><th>Submitted</th><th>Request</th><th>Plan</th><th>Message</th><th>Status</th><th>Decision</th><th>Actions</th></tr></thead><tbody>
-@foreach (var item in Model.Requests) { <tr><td>@item.SubmittedAt?.ToString("dd MMM yyyy")</td><td>@(item.Action == "Cancel" ? "Cancellation" : item.Action == "Subscribe" ? "Plan application" : "Plan replacement")</td><td>@Model.PlanNames.GetValueOrDefault(item.RequestedPlanId,"Unavailable plan")</td><td>@item.Reason</td><td><span class="badge @item.Status">@item.Status</span></td><td>@item.DecisionReason</td><td>
-@if (item.Status == "Draft") { <div class="actions"><a asp-action="Edit" asp-route-id="@item.Id">Edit</a><form asp-action="Submit" method="post"><input name="id" value="@item.Id" type="hidden" /><button class="button">Submit for approval</button></form><form asp-action="Delete" method="post"><input name="id" value="@item.Id" type="hidden" /><button class="button danger">Delete draft</button></form></div> }
-</td></tr> }</tbody></table></div> }</section>
+<div class="resident-page-title"><h1>My plan</h1>@if (s?.Status == "Active" || awaiting) { <a class="text-action" asp-controller="Plans" asp-action="Index">Browse plans <gp-icon name="arrow" /></a> }</div>
+@if (s?.Status == "Active")
+{
+    var metered = s.BillingType == "Metered";
+    <section class="subscription-summary" aria-label="Your active plan">
+        <div class="subscription-main">
+            <div class="subscription-image"><partial name="_PlanImage" model="@(new PlanImageViewModel(Model.CurrentPlan?.ImageUrl, s.PlanName, s.BillingType))" /></div>
+            <div class="subscription-identity"><span class="subscription-status"><span aria-hidden="true"></span>Active subscription</span><h2>@s.PlanName</h2><p>@s.GeneratorName</p></div>
+            <div class="subscription-rate"><span>@(metered ? "Energy rate" : "Monthly total")</span><div><strong>@(metered ? s.PricePerKwh?.ToString("0.####") : (s.FixedMonthlyAmount.GetValueOrDefault() + s.Maintenance).ToString("N2"))</strong><span>USD / @(metered ? "kWh" : "month")</span></div><small>@(metered ? "+ " + s.Maintenance.ToString("N2") + " USD Maintenance / invoice" : s.FixedMonthlyAmount?.ToString("N2") + " plan + " + s.Maintenance.ToString("N2") + " Maintenance")</small></div>
+        </div>
+        <dl class="subscription-facts"><div><dt>Capacity</dt><dd>@s.Amps A</dd></div><div><dt>Billing</dt><dd>@(metered ? "Metered" : "Fixed monthly")</dd></div><div><dt>@(metered ? "Meter number" : "Maintenance")</dt><dd>@(metered ? s.MeterNumber : s.Maintenance.ToString("N2") + " USD / invoice")</dd></div></dl>
+        <div class="subscription-footer"><p>@(awaiting ? "A request is awaiting approval. Your current plan remains active." : "Plan changes take effect after approval.")</p>
+            @if (!awaiting) { <div class="actions"><a class="cancel-plan-link" asp-action="Cancel">Cancel plan</a><a class="button" asp-controller="Plans" asp-action="Index">Change plan</a></div> }
+        </div>
+    </section>
+}
+else
+{
+    <section class="subscription-empty"><gp-icon name="plan" /><h2>@(awaiting ? "Your application is being reviewed" : s is null ? "Choose your first plan" : "You have no active plan")</h2><p>@(awaiting ? "The decision will appear in your requests below." : "Browse fixed and metered plans available at your location.")</p>@if (!awaiting) { <a class="button" asp-controller="Plans" asp-action="Index">Browse plans</a> }</section>
+}
+<section class="plan-history" aria-labelledby="request-history-title"><div class="section-heading"><h2 id="request-history-title">Requests</h2><span>@Model.Requests.Count total</span></div>
+@if (Model.Requests.Count == 0)
+{ <div class="history-empty">No requests yet.</div> }
+else
+{
+    <div class="table-wrap"><table class="plan-history-table"><thead><tr><th>Plan / request</th><th>Date</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    @foreach (var item in Model.Requests)
+    {
+        <tr><td><strong>@Model.PlanNames.GetValueOrDefault(item.RequestedPlanId,"Unavailable plan")</strong><span class="sub">@(item.Action == "Cancel" ? "Cancellation" : item.Action == "Subscribe" ? "New subscription" : "Plan change")</span>
+            @if (!string.IsNullOrWhiteSpace(item.Reason) || !string.IsNullOrWhiteSpace(item.DecisionReason)) { <details class="request-note"><summary>Details</summary>@if (!string.IsNullOrWhiteSpace(item.Reason)) { <p><span>Your message</span>@item.Reason</p> }@if (!string.IsNullOrWhiteSpace(item.DecisionReason)) { <p><span>Decision</span>@item.DecisionReason</p> }</details> }
+        </td><td>@(item.SubmittedAt?.ToString("dd MMM yyyy") ?? "Not submitted")</td><td><span class="badge @item.Status">@(item.Status == "Submitted" ? "Awaiting approval" : item.Status)</span></td><td>
+            @if (item.Status == "Draft") { <div class="request-row-actions"><a asp-action="Edit" asp-route-id="@item.Id">Edit</a><form asp-action="Submit" method="post"><input name="id" value="@item.Id" type="hidden" /><button class="button small">Submit</button></form><form asp-action="Delete" method="post"><input name="id" value="@item.Id" type="hidden" /><button class="delete-draft" type="submit">Delete</button></form></div> }
+        </td></tr>
+    }
+    </tbody></table></div>
+}
+</section>

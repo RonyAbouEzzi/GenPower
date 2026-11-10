@@ -1,18 +1,14 @@
 @model PlanOfferViewModel
 @{ var plan = Model.Plan; var metered = plan.BillingType == "Metered"; }
 <article class="plan-offer @(Model.IsCurrent ? "is-current" : "")" aria-label="@plan.Name from @Model.Generator.Name">
-    <partial name="_PlanImage" model="@(new PlanImageViewModel(plan.ImageUrl, plan.Name, plan.BillingType))" />
-    <div class="plan-offer-heading"><span class="plan-type"><gp-icon name="@(metered ? "meter" : "invoice")" />@(metered ? "Metered" : "Fixed monthly")</span>@if (Model.IsCurrent) { <span class="badge Active">Current plan</span> }</div>
-    <h3>@plan.Name</h3>
-    <div class="plan-capacity"><strong>@plan.Amps</strong><span>A capacity</span></div>
-    <p class="plan-description">@(metered ? "Pay for the energy you use." : "An agreed amount every month.")</p>
-    <div class="plan-price"><strong>@(metered ? plan.PricePerKwh?.ToString("0.####") : plan.FixedMonthlyAmount?.ToString("N2"))</strong><span>USD / @(metered ? "kWh" : "month")</span></div>
-    <dl class="plan-costs"><div><dt>Maintenance</dt><dd>@plan.Maintenance.ToString("N2") USD / invoice</dd></div>
-        @if (!metered) { <div class="plan-cost-total"><dt>Monthly total</dt><dd>@((plan.FixedMonthlyAmount.GetValueOrDefault() + plan.Maintenance).ToString("N2")) USD</dd></div> }
-    </dl>
-    <div class="plan-offer-footer"><p class="small @(Model.CanChoose ? "plan-available" : "muted")"><gp-icon name="@(Model.CanChoose ? "check" : "clock")" />@Model.Availability</p>
-        @if (Model.CanChoose)
-        { <a class="button" asp-controller="Requests" asp-action="Edit" asp-route-id="@ViewData["DraftId"]" asp-route-planId="@plan.Id" asp-route-generatorId="@Model.Generator.Id">Choose this plan <gp-icon name="arrow" /></a> }
-        else { <button class="button secondary" type="button" disabled>@(Model.IsCurrent ? "Your current plan" : Model.AwaitingApproval ? "Request pending" : Model.DifferentConnection ? "Manage current connection" : "Currently unavailable")</button> }
+    <div class="offer-thumbnail"><partial name="_PlanImage" model="@(new PlanImageViewModel(plan.ImageUrl, plan.Name, plan.BillingType))" /></div>
+    <div class="offer-description"><span class="offer-billing">@(metered ? "Metered" : "Fixed monthly")</span><h3>@plan.Name</h3><span class="offer-capacity">@plan.Amps A capacity</span></div>
+    <div class="offer-pricing"><div><strong>@(metered ? plan.PricePerKwh?.ToString("0.####") : (plan.FixedMonthlyAmount.GetValueOrDefault() + plan.Maintenance).ToString("N2"))</strong><span>USD / @(metered ? "kWh" : "month")</span></div><small>@(metered ? "+ " + plan.Maintenance.ToString("N2") + " Maintenance / invoice" : plan.FixedMonthlyAmount?.ToString("N2") + " plan + " + plan.Maintenance.ToString("N2") + " Maintenance")</small></div>
+    <div class="offer-action">
+        @if (Model.CanChoose) { <a class="button secondary" asp-controller="Requests" asp-action="Edit" asp-route-id="@ViewData["DraftId"]" asp-route-planId="@plan.Id" asp-route-generatorId="@Model.Generator.Id">Select plan</a> }
+        else if (Model.IsCurrent) { <span class="offer-current"><gp-icon name="check" /> Current plan</span> }
+        else if (Model.AwaitingApproval) { <span class="offer-unavailable">Awaiting approval</span> }
+        else if (Model.DifferentConnection) { <a class="text-action" asp-controller="Requests" asp-action="Index">Manage connection</a> }
+        else { <span class="offer-unavailable">Not enough capacity</span><button class="button secondary" type="button" disabled>Unavailable</button> }
     </div>
 </article>

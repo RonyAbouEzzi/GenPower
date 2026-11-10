@@ -59,3 +59,14 @@ The navigation rail uses the available viewport height without a visible scrollb
 
 
 The manager/location revision adds centered account registration/sign-in, logical address grouping, compact native details/summary request reviews, request-card search, ownership selectors, neighborhood choices and generator coverage forms. The existing teal/cyan/lime themes are retained. See the latest screenshots and `MANAGERS-AND-AREAS.md`.
+
+
+## Resident plan layouts ? 10 November 2026
+
+My plan uses a compact subscription summary with a small image, plan identity, rate and Maintenance, connection facts, and one Change plan action. Cancellation remains a separate subdued action. Request history shows concise rows; messages and decision reasons expand through native Details controls. Empty, pending and cancelled states retain their existing workflows.
+
+Plans presents available offers as comparison rows grouped by generator. Location is a single compact line, and All plans, Metered and Fixed monthly are filter tabs. Each row shows capacity, price, Maintenance, and the existing eligibility result. Fixed plan prices include Maintenance with the base amount shown underneath. Optional custom image URLs remain supported; default or broken images use a quiet icon in resident views.
+
+The visible Home overview introduction, greeting and View all bills button were removed. Overview begins with the existing summary cards; its heading remains available to assistive technology.
+
+Validation for this presentation update: the installed solution built with zero warnings and errors, and six ad hoc checks rendered the compiled MVC views for active, empty, pending and cancelled subscriptions, catalogue availability/pricing, and the Overview section removal. Browser inspection covered My plan and Plans in both themes, the Metered filter, and the final Overview layout. No database, authorization, billing, or approval rules changed. Earlier full-page screenshots in this document show historical layouts.
