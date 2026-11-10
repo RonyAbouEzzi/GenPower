@@ -1,6 +1,7 @@
 @model PlanOfferViewModel
 @{ var plan = Model.Plan; var metered = plan.BillingType == "Metered"; }
 <article class="plan-offer @(Model.IsCurrent ? "is-current" : "")" aria-label="@plan.Name from @Model.Generator.Name">
+    <partial name="_PlanImage" model="@(new PlanImageViewModel(plan.ImageUrl, plan.Name, plan.BillingType))" />
     <div class="plan-offer-heading"><span class="plan-type"><gp-icon name="@(metered ? "meter" : "invoice")" />@(metered ? "Metered" : "Fixed monthly")</span>@if (Model.IsCurrent) { <span class="badge Active">Current plan</span> }</div>
     <h3>@plan.Name</h3>
     <div class="plan-capacity"><strong>@plan.Amps</strong><span>A capacity</span></div>

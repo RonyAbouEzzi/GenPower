@@ -19,3 +19,10 @@ Apply `migrations/20261108_monthly_billing.sql` once. It adds Admin's plan/month
 ## Existing installation: My plan and checkout
 
 Apply `migrations/20261109_my_plan.sql` once before restarting both updated apps. It adds Subscribe/Change/Cancel request actions in both schemas, classifies old initial applications, and saves each existing invoice's generator reference. Back up first and verify no invoice references a missing subscription before backfilling the generator. Existing amounts, payment records, readings, meters and subscriptions are preserved.
+
+
+## Existing installation: plan image URLs
+
+Back up both databases and stop both applications, then run `migrations/20261110_plan_images.sql` with a schema administrator. It adds nullable `ImageUrl varchar(2048)` fields to Admin's `plans` and Client's `plan_copies`. It checks for existing columns and is safe to rerun. No existing rows, Identity accounts, rates, invoice amounts, subscriptions, or readings are rewritten. Fresh `admin.sql` and `client.sql` already contain the fields.
+
+Deploy both updated applications together. Editing a plan's optional HTTPS image URL publishes it through the existing catalogue message; browser-loaded images use local fallbacks. SQL scripts remain the source of truth for later EF Core reverse engineering.

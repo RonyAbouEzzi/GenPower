@@ -33,6 +33,7 @@ public partial class ClientDbContext
         modelBuilder.Entity<GenPower.Client.Models.Entities.AreaCopy>().Property(x => x.Longitude).HasColumnType("double");
         modelBuilder.Entity<GenPower.Client.Models.Entities.CustomerProfile>().Property(x => x.AreaId).HasMaxLength(36);
         modelBuilder.Entity<GenPower.Client.Models.Entities.PlanCopy>().Property(x => x.ManagerId).HasMaxLength(255);
+        modelBuilder.Entity<GenPower.Client.Models.Entities.PlanCopy>().Property(x => x.ImageUrl).HasMaxLength(GenPower.Contracts.PlanImageUrls.MaxLength);
         modelBuilder.Entity<GenPower.Client.Models.Entities.PlanChangeRequest>().Property(x => x.GeneratorId).HasMaxLength(36);
         modelBuilder.Entity<GenPower.Client.Models.Entities.AreaCopy>(e => { e.ToTable("area_copies"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(36); e.Property(x => x.Name).HasMaxLength(100); });
         modelBuilder.Entity<GenPower.Client.Models.Entities.GeneratorCopy>(e => { e.ToTable("generator_copies"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(36); e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.Location).HasMaxLength(200); e.Property(x => x.ManagerId).HasMaxLength(255); e.Property(x => x.ManagerName).HasMaxLength(100); });

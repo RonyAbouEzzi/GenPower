@@ -11,7 +11,8 @@ public sealed class RequestsController(IClientRepository repo, ResidentService s
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         var subscription = await repo.SubscriptionAsync(ActorId, ct);
-        return View(new RequestListViewModel(await repo.RequestsAsync(ActorId, ct), await repo.PlanNamesAsync(ct), subscription?.Status == "Active", subscription));
+        var currentPlan = subscription is null ? null : await repo.PlanAsync(subscription.PlanId, ct);
+        return View(new RequestListViewModel(await repo.RequestsAsync(ActorId, ct), await repo.PlanNamesAsync(ct), subscription?.Status == "Active", subscription, currentPlan));
     }
     [HttpGet]
     public async Task<IActionResult> Edit(string? id, CancellationToken ct, string? billingType = null, string? generatorId = null, string? planId = null)

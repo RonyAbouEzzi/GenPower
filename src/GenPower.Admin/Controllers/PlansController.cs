@@ -19,7 +19,7 @@ public sealed class PlansController(IAdminRepository repo, CatalogueService serv
         if (id is null)
             return View(new PlanViewModel());
         var r = (await repo.PlansAsync(ct)).SingleOrDefault(x => x.Id == id);
-        return r is null ? NotFound() : View(new PlanViewModel { Id = r.Id, ManagerId = r.ManagerId, Name = r.Name, Version = r.Version, Maintenance = r.Maintenance, BillingType = r.BillingType, Amps = r.Amps, PricePerKwh = r.PricePerKwh, FixedMonthlyAmount = r.FixedMonthlyAmount, IsActive = r.IsActive });
+        return r is null ? NotFound() : View(new PlanViewModel { Id = r.Id, ManagerId = r.ManagerId, Name = r.Name, ImageUrl = r.ImageUrl, Version = r.Version, Maintenance = r.Maintenance, BillingType = r.BillingType, Amps = r.Amps, PricePerKwh = r.PricePerKwh, FixedMonthlyAmount = r.FixedMonthlyAmount, IsActive = r.IsActive });
     }
     [HttpPost]
     public async Task<IActionResult> Edit(PlanViewModel model, CancellationToken ct)

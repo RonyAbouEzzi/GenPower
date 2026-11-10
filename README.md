@@ -67,6 +67,8 @@ If no credentials are configured or the API is unavailable, the screen clearly r
 
 The resident **Plans** page displays cards from generators covering their saved map location, with All, Metered, and Fixed monthly filters. Cards show capacity, rate, Maintenance, and the fixed monthly total. Choosing a card opens a review page instead of a plan dropdown. **My plan** retains the active subscription, cancellation, and request history. Drafts are submitted for approval; the existing plan stays active until a replacement is approved. See `docs/PLAN-REQUESTS.md`.
 
+Plan owners can set **Plan image URL** when creating or editing a plan. The URL is stored in both apps through catalogue synchronization and displayed on cards, review, and My plan. Blank or broken links use local artwork. Existing installs apply `database/migrations/20261110_plan_images.sql` before starting the updated apps; this preserves existing data.
+
 ## Map locations and generator coverage
 
 Managers add a pin and coverage radius in **Service areas**, then attach those circles to their generators. Admin must assign the coverage to a Manager. Residents place their own pin during registration or in **My profile**. **My plan** offers generators whose coverage contains that pin, with a separate approval and capacity check on Admin.

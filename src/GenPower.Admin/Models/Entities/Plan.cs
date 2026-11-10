@@ -5,6 +5,11 @@ namespace GenPower.Admin.Models.Entities;
 
 public partial class Plan
 {
+    public string? ImageUrl
+    {
+        get; set;
+    }
+
     public long Version { get; set; } = 1;
 
     public decimal Maintenance

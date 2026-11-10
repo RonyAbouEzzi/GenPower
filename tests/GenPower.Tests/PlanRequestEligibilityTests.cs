@@ -96,6 +96,14 @@ public sealed class PlanRequestEligibilityTests
         Assert.IsType<NotFoundResult>(await controller.Index(null, "private-draft", default));
     }
     [Fact]
+    public async Task Existing_subscribers_keep_archived_plan_artwork_on_My_plan()
+    {
+        var url = "https://images.example.test/archived-plan.jpg";
+        var repo = new RequestRepository { Plans = [new() { Id = "old", Name = "Old plan", IsActive = false, ImageUrl = url }], Subscription = Current("Metered", "old") };
+        var model = Assert.IsType<RequestListViewModel>(Assert.IsType<ViewResult>(await Controller(repo).Index(default)).Model);
+        Assert.Equal(url, model.CurrentPlan!.ImageUrl);
+    }
+    [Fact]
     public async Task Invalid_filter_values_are_rejected()
     {
         await Assert.ThrowsAsync<BusinessRuleException>(() => new PlanCatalogueService(new RequestRepository()).GetAsync("resident-a", "unknown", default));
@@ -127,6 +135,7 @@ public sealed class PlanRequestEligibilityTests
             return Task.FromResult(Subscription);
         }
         public Task<List<PlanCopy>> PlansAsync(CancellationToken ct = default) => Task.FromResult(Plans);
+        public Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default) => Task.FromResult(Plans.SingleOrDefault(p => p.Id == id));
         public Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default) => Task.FromResult(Plans.ToDictionary(p => p.Id, p => p.Name));
         public List<PlanChangeRequest> Requests { get; init; } = [];
         public bool HasLocation { get; init; } = true;

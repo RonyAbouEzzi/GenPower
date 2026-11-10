@@ -1,5 +1,10 @@
 # Verification record
 
+## URL-backed plan images — 10 November 2026
+
+105 .NET tests passed with real MySQL/RabbitMQ, none skipped. The image URL editor, validation, storage, catalogue delivery, resident cards/review/current plan, archived-plan artwork, clearing images, and historical invoice preservation were exercised through the actual MVC applications. The nullable-column migration was rehearsed twice on previous schemas without changing existing plan values. JavaScript checks verified failed-image fallback, bounded retries, previewing valid URLs, clearing images, and default artwork changes. No browser screenshot or successful retrieval from an external image host is claimed. See `evidence/plan-images-http.json` and `evidence/plan-images-tests.json`.
+
+
 ## Resident plan catalogue — 10 November 2026
 
 87 .NET tests passed with real MySQL/RabbitMQ, none skipped. The new Plans page, billing filters, location coverage, Maintenance, fixed totals, preselected review, owned draft editing, pending/current states, forged URL/form rejection, and approved replacement delivery were checked through the actual MVC apps. Existing active plans remain on My plan. See `evidence/plan-catalogue-http.json` and `evidence/plan-catalogue-tests.json`. The browser preview host was unavailable; no new visual screenshot is claimed.

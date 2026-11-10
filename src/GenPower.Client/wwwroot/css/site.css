@@ -455,3 +455,16 @@ summary:focus-visible { outline:3px solid var(--secondary); outline-offset:-3px;
 @media(max-width:1200px){.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.plan-offer{padding:20px;}}
 @media(max-width:900px){.plan-review-grid{grid-template-columns:1fr;}.plan-location{flex-wrap:wrap;}.plan-location > .button{margin-left:60px;}}
 @media(max-width:600px){.plan-grid{grid-template-columns:1fr;}.plan-filters > .muted{margin:4px 0 0;width:100%;}.plan-generator > .panel-head{align-items:flex-start;flex-direction:column;gap:12px;}.plan-location > .button{margin-left:0;}.plan-price strong{font-size:28px;}.plan-coverage{white-space:normal;}}
+
+
+/* URL-backed plan imagery with local fallbacks. */
+.plan-image { position:relative; aspect-ratio:16 / 9; width:100%; margin:0 0 20px; overflow:hidden; border-radius:12px; background:var(--teal-soft); border:1px solid var(--line); }
+.plan-image img { display:block; width:100%; height:100%; object-fit:cover; }
+.plan-image.is-placeholder img { object-fit:contain; }
+.plan-image-preview { max-width:480px; margin-top:14px; }
+.plan-image-preview .plan-image { margin-bottom:8px; }
+.plan-table-title { display:flex; align-items:center; gap:12px; }
+.plan-table-image { width:72px; flex:0 0 72px; }
+.plan-table-image .plan-image { margin:0; border-radius:8px; }
+.plan-current-image { max-width:360px; margin:0 0 24px; }
+.plan-review-summary > .plan-image { aspect-ratio:2 / 1; }

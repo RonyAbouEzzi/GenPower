@@ -26,6 +26,12 @@ public sealed class GeneratorViewModel
 }
 public sealed class PlanViewModel : IValidatableObject
 {
+    [StringLength(GenPower.Contracts.PlanImageUrls.MaxLength, ErrorMessage = "The image URL cannot exceed 2,048 characters.")]
+    public string? ImageUrl
+    {
+        get; set;
+    }
+
     [StringLength(255)]
     public string? ManagerId
     {
@@ -62,6 +68,8 @@ public sealed class PlanViewModel : IValidatableObject
     public bool IsActive { get; set; } = true;
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
+        if (!GenPower.Contracts.PlanImageUrls.IsAllowed(ImageUrl))
+            yield return new("Enter a full HTTPS image URL without a username or password, or leave it blank.", [nameof(ImageUrl)]);
         if (decimal.Round(Maintenance, 2) != Maintenance)
             yield return new("Maintenance must have at most two decimal places.", [nameof(Maintenance)]);
         if (PricePerKwh is { } rate && decimal.Round(rate, 4) != rate)

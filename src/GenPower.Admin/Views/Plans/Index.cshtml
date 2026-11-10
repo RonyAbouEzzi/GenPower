@@ -23,7 +23,7 @@
 </thead>
 <tbody>@foreach(var item in Model){<tr>
 <td>
-<strong>@item.Name</strong>
+<div class="plan-table-title"><div class="plan-table-image"><partial name="_PlanImage" model="@(new PlanImageViewModel(item.ImageUrl, item.Name, item.BillingType))" /></div><strong>@item.Name</strong></div>
 </td>
 <td>@item.BillingType</td>
 <td>@item.Amps A</td>

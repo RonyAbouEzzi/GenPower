@@ -82,6 +82,8 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, I
     }
     public async Task SavePlanAsync(PlanViewModel m, string actor, CancellationToken ct)
     {
+        if (!PlanImageUrls.IsAllowed(m.ImageUrl))
+            throw new BusinessRuleException("Enter a full HTTPS image URL without a username or password, or leave it blank.");
         var manager = await new OwnershipRules(db).ResolveManagerAsync(m.ManagerId, ct);
         if (m.BillingType == "Metered" && (m.PricePerKwh is null || m.PricePerKwh <= 0 || m.FixedMonthlyAmount is not null) || m.BillingType == "Fixed" && (m.FixedMonthlyAmount is null || m.FixedMonthlyAmount <= 0 || m.PricePerKwh is not null))
             throw new BusinessRuleException("Select one billing method with its applicable price.");
@@ -96,6 +98,7 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, I
             throw new BusinessRuleException("Create a new plan to change the owner, amperage or billing type of a referenced plan.");
         p.ManagerId = manager;
         p.Name = m.Name.Trim();
+        p.ImageUrl = PlanImageUrls.Normalize(m.ImageUrl);
         p.Amps = m.Amps;
         p.BillingType = m.BillingType;
         p.PricePerKwh = m.PricePerKwh;

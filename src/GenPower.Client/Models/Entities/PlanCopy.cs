@@ -5,6 +5,11 @@ namespace GenPower.Client.Models.Entities;
 
 public partial class PlanCopy
 {
+    public string? ImageUrl
+    {
+        get; set;
+    }
+
     public decimal Maintenance
     {
         get; set;

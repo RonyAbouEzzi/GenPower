@@ -40,6 +40,7 @@ public sealed class ClientMessageHandler(ClientDbContext db) : IMessageHandler
                         row.FixedMonthlyAmount = p.FixedMonthlyAmount;
                         row.IsActive = p.IsActive;
                         row.Maintenance = p.Maintenance;
+                        row.ImageUrl = PlanImageUrls.IsAllowed(p.ImageUrl) ? PlanImageUrls.Normalize(p.ImageUrl) : null;
                     }
 
                     var areas = await db.AreaCopies.ToListAsync(ct);

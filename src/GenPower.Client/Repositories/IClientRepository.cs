@@ -9,6 +9,7 @@ public interface IClientRepository
     Task<List<GeneratorCopy>> GeneratorsAsync(double? latitude, double? longitude, CancellationToken ct = default);
     Task<bool> LocationLockedAsync(string customerId, CancellationToken ct = default);
     Task<List<PlanCopy>> PlansAsync(CancellationToken ct = default);
+    Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default);
     Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default);
     Task<List<PlanChangeRequest>> RequestsAsync(string customerId, CancellationToken ct = default);
     Task<PlanChangeRequest?> RequestAsync(string id, string customerId, CancellationToken ct = default);

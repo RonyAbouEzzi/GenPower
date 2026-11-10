@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "tests": 105,
+  "passed": 105,
+  "failed": 0,
+  "skipped": 0,
+  "http_checks": 40,
+  "real_mysql_and_rabbitmq": true,
+  "migration_idempotence_and_data_preservation": "passed",
+  "javascript_preview_and_fallback_checks": "passed",
+  "remote_image_fetch_in_http_checks": false
+}

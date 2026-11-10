@@ -27,6 +27,7 @@ public partial class AdminDbContext
         model.Entity<GenPower.Admin.Models.Entities.Invoice>().Property(x => x.Maintenance).HasPrecision(12, 2);
         Owned<Generator>(model);
         Owned<Plan>(model);
+        model.Entity<Plan>().Property(x => x.ImageUrl).HasMaxLength(GenPower.Contracts.PlanImageUrls.MaxLength);
         Owned<Subscription>(model);
         Owned<PlanChangeRequest>(model);
         Owned<MeterReading>(model);

@@ -47,3 +47,14 @@ A resident can browse other covering generators but must manage the existing con
 Drafts can change their card selection through **Change plan**, preserving the request identity. Catalogue and review URLs enforce draft ownership. Submitted requests cannot be edited, and existing duplicate-pending protections remain in force. Current subscriptions stay active until a replacement or cancellation is approved.
 
 Verified with 87 passing .NET tests and authenticated MVC workflow checks recorded in `evidence/plan-catalogue-http.json`. Browser visual preview was unavailable; HTML rendering, filters, form validation, card data, ownership, coverage, draft editing, and approval synchronization were exercised through the real applications.
+
+
+## Plan images from URLs
+
+Admin and the owning Manager can open **Plan catalogue → Add plan / Edit** and enter **Plan image URL (optional)**. Paste a direct HTTPS image URL, check the live preview, and save. Only the URL is stored: there is no image upload, server-side image fetch, or additional image service account.
+
+The optional URL is stored in Admin's `plans.ImageUrl` and delivered through the existing `PlanCatalogueUpdated` message to Client's `plan_copies.ImageUrl`. `PlanSnapshot.ImageUrl` is an optional trailing field, so older messages without images remain readable. The project still uses eight routed message types and two independent databases.
+
+The image appears on resident plan cards, the selected-plan review, and My plan, plus the owner's catalogue thumbnails. Active subscribers keep archived-plan artwork. Blank or broken URLs use local generator/home illustrations; clearing the URL restores the default. HTTPS, length, credentials-in-URL, and unsafe-scheme validation run on the server, and Razor safely encodes attributes. Images are lazy loaded without sending a referring-page URL.
+
+Existing invoice amounts and prices are independent of artwork. The additive, repeatable migration is `database/migrations/20261110_plan_images.sql`; it only adds two nullable URL columns. Fresh schema scripts include them. Verification is recorded in `evidence/plan-images-http.json` and `evidence/plan-images-tests.json`.

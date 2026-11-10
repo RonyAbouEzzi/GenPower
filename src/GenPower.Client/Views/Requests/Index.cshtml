@@ -4,6 +4,7 @@
 @if (!awaiting) { <a class="button" asp-controller="Plans" asp-action="Index">@(Model.HasSubscription ? "Request a new plan" : "Apply for a plan")</a> }</div>
 @if (s?.Status == "Active") {
 <section class="panel"><div class="panel-head"><div><h2>@s.PlanName</h2><p class="muted">Your active plan</p></div><span class="badge Active">Active</span></div>
+<div class="plan-current-image"><partial name="_PlanImage" model="@(new PlanImageViewModel(Model.CurrentPlan?.ImageUrl, s.PlanName, s.BillingType))" /></div>
 <dl class="definition"><div><dt>Generator</dt><dd>@s.GeneratorName</dd></div><div><dt>Billing option</dt><dd>@s.BillingType</dd></div><div><dt>Capacity</dt><dd>@s.Amps A</dd></div>
 @if (s.BillingType == "Metered") { <div><dt>Meter number</dt><dd>@s.MeterNumber</dd></div><div><dt>Plan rate</dt><dd>@s.PricePerKwh?.ToString("N4") USD / kWh</dd></div> }
 else { <div><dt>Plan amount</dt><dd>@s.FixedMonthlyAmount?.ToString("N2") USD / month</dd></div> }<div><dt>Maintenance</dt><dd>@s.Maintenance.ToString("N2") USD / invoice</dd></div></dl>

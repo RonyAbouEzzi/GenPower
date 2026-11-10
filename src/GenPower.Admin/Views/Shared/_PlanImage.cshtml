@@ -1,0 +1,5 @@
+@model PlanImageViewModel
+@{ var fallback = Url.Content(Model.Fallback); var source = Model.Source; }
+<figure class="plan-image @(source is null ? "is-placeholder" : "")">
+    <img src="@(source ?? fallback)" alt="Plan image for @Model.Name" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-plan-image data-fallback="@fallback" data-using-fallback="@(source is null ? "true" : "false")" />
+</figure>

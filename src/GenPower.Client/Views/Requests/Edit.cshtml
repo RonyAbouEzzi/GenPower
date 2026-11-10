@@ -10,7 +10,7 @@ else
 {
     var plan = offer.Plan;
     <div class="plan-review-grid">
-        <section class="panel plan-review-summary"><div class="panel-head"><h2>@plan.Name</h2><span class="plan-type"><gp-icon name="@(plan.BillingType == "Metered" ? "meter" : "invoice")" />@(plan.BillingType == "Metered" ? "Metered" : "Fixed monthly")</span></div>
+        <section class="panel plan-review-summary"><partial name="_PlanImage" model="@(new PlanImageViewModel(plan.ImageUrl, plan.Name, plan.BillingType))" /><div class="panel-head"><h2>@plan.Name</h2><span class="plan-type"><gp-icon name="@(plan.BillingType == "Metered" ? "meter" : "invoice")" />@(plan.BillingType == "Metered" ? "Metered" : "Fixed monthly")</span></div>
             <dl class="definition"><div><dt>Generator</dt><dd>@offer.Generator.Name</dd></div><div><dt>Generator owner</dt><dd>@offer.Generator.ManagerName</dd></div><div><dt>Capacity</dt><dd>@plan.Amps A</dd></div><div><dt>Maintenance</dt><dd>@plan.Maintenance.ToString("N2") USD / invoice</dd></div></dl>
             <div class="plan-price"><strong>@(plan.BillingType == "Metered" ? plan.PricePerKwh?.ToString("0.####") : plan.FixedMonthlyAmount?.ToString("N2"))</strong><span>USD / @(plan.BillingType == "Metered" ? "kWh" : "month")</span></div>
             @if (plan.BillingType == "Fixed") { <p class="plan-review-total">Monthly total including Maintenance <strong>@((plan.FixedMonthlyAmount.GetValueOrDefault() + plan.Maintenance).ToString("N2")) USD</strong></p> }

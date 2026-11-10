@@ -21,6 +21,13 @@
 </span>
 </div>
 <div class="field">
+<label asp-for="ImageUrl">Plan image URL (optional)</label>
+<input asp-for="ImageUrl" type="url" maxlength="2048" placeholder="https://example.com/plan-image.jpg" data-plan-image-url />
+<span asp-validation-for="ImageUrl"></span>
+<small>Paste a direct HTTPS image URL. Leave it blank to use the default image.</small>
+<div class="plan-image-preview" data-plan-image-preview><partial name="_PlanImage" model="@(new PlanImageViewModel(Model.ImageUrl, Model.Name, Model.BillingType))" /><p class="muted small" data-plan-image-status>Preview of the plan image.</p></div>
+</div>
+<div class="field">
 <label asp-for="BillingType">Billing option</label>
 <select asp-for="BillingType" data-billing-selector>
 <option>Metered</option>

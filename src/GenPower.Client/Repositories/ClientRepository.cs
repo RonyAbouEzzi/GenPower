@@ -28,6 +28,7 @@ public sealed class ClientRepository(ClientDbContext db) : IClientRepository
         return latest is not null && latest.Action != "Cancel";
     }
     public Task<List<PlanCopy>> PlansAsync(CancellationToken ct = default) => db.PlanCopies.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.BillingType).ThenBy(x => x.Amps).ToListAsync(ct);
+    public Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default) => db.PlanCopies.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
     public Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default) => db.PlanCopies.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, ct);
     public Task<List<PlanChangeRequest>> RequestsAsync(string id, CancellationToken ct = default) => db.PlanChangeRequests.AsNoTracking().Where(x => x.CustomerId == id).OrderByDescending(x => x.SubmittedAt).ToListAsync(ct);
     public Task<PlanChangeRequest?> RequestAsync(string id, string customerId, CancellationToken ct = default) => db.PlanChangeRequests.SingleOrDefaultAsync(x => x.Id == id && x.CustomerId == customerId, ct);
