@@ -36,6 +36,8 @@ builder.Services.AddSingleton<RabbitConnection>();
 builder.Services.AddScoped<IOutbox, OutboxWriter>();
 builder.Services.AddScoped<IMessageStore, EfMessageStore>();
 builder.Services.AddScoped<IAdminRepository, AdminRepository>();
+builder.Services.AddScoped<InvoiceDocumentService>();
+builder.Services.AddSingleton<GenPower.Documents.InvoicePdfRenderer>();
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<AreaService>();

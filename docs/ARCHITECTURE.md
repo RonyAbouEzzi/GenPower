@@ -22,7 +22,7 @@ GenPower.Client                            GenPower.Admin
                             Admin -> Azure AI Vision (meter-photo OCR)
                             Client -> Stripe-hosted test Checkout + signed webhooks
 
-Both applications reference GenPower.Contracts and GenPower.Messaging.
+Both applications reference GenPower.Contracts, GenPower.Messaging and GenPower.Documents.
 Neither application connects to the other's database or calls its HTTP endpoints.
 ```
 
@@ -34,9 +34,10 @@ Neither application connects to the other's database or calls its HTTP endpoints
 | GenPower.Admin | Staff MVC application, authoritative operations, OCR, reporting |
 | GenPower.Contracts | Immutable wire records, envelope, schema version, routing keys |
 | GenPower.Messaging | Broker connection, topology, hosted inbox/outbox workers, storage interfaces |
+| GenPower.Documents | Invoice presentation data, embedded fonts and server-side PDF rendering; no database or message transport |
 | GenPower.Tests | Business rules, contracts, OCR/export, optional real MySQL/RabbitMQ tests |
 
-The two class libraries and test project are not extra deployed applications.
+The shared class libraries and test project are not extra deployed applications.
 
 ## Inside each web project
 

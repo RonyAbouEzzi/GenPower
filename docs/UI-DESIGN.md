@@ -70,3 +70,8 @@ Plans presents available offers as comparison rows grouped by generator. Locatio
 The visible Home overview introduction, greeting and View all bills button were removed. Overview begins with the existing summary cards; its heading remains available to assistive technology.
 
 Validation for this presentation update: the installed solution built with zero warnings and errors, and six ad hoc checks rendered the compiled MVC views for active, empty, pending and cancelled subscriptions, catalogue availability/pricing, and the Overview section removal. Browser inspection covered My plan and Plans in both themes, the Metered filter, and the final Overview layout. No database, authorization, billing, or approval rules changed. Earlier full-page screenshots in this document show historical layouts.
+
+
+## Invoice and plan review ? 11 November 2026
+
+The resident plan review now offers Submit for approval directly, with Save draft as a secondary action. Both invoice detail screens use a white paper layout within the existing app theme, with itemized electricity and Maintenance, dates, subscriber details, payment status, total and balance due. Download PDF returns a server-generated A4 document using the same recorded invoice data. Fixed and metered PDFs, historical prices, payment balances, foreign-resident/manager access, repeated submissions, and Arabic name rendering were checked against isolated databases. See `INVOICE-EXPORT.md` and `evidence/invoice-workflow.json`.

@@ -53,17 +53,19 @@ public sealed class RequestsController(IClientRepository repo, ResidentService s
         return View(model);
     }
     [HttpPost]
-    public async Task<IActionResult> Edit(RequestViewModel model, CancellationToken ct)
+    public async Task<IActionResult> Edit(RequestViewModel model, CancellationToken ct, string intent = "draft")
     {
         await Populate(model, ct);
+        if (intent is not ("draft" or "submit"))
+            ModelState.AddModelError("", "Choose Save draft or Submit for approval.");
         if (model.SelectedOffer is not { CanChoose: true })
             ModelState.AddModelError("", model.AwaitingApproval ? "Wait for the current request's decision before choosing another plan."
                 : "This plan is no longer available for your connection. Choose another available plan.");
-        if (!ModelState.IsValid || !await ExecuteAsync(() => service.SaveDraftAsync(ActorId, model, ct)))
+        if (!ModelState.IsValid || !await ExecuteAsync(() => intent == "submit" ? service.SaveAndSubmitAsync(ActorId, model, ct) : service.SaveDraftAsync(ActorId, model, ct)))
         {
             return View(model);
         }
-        TempData["Success"] = "Draft saved. Submit it when you are ready.";
+        TempData["Success"] = intent == "submit" ? "Request submitted. Awaiting the manager's decision." : "Draft saved. Submit it when you are ready.";
         return RedirectToAction(nameof(Index));
     }
     [HttpPost]

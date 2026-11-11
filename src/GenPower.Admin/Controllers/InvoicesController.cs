@@ -6,8 +6,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Admin.Controllers;
 
 [Authorize(Roles = "Admin,Manager,Staff")]
-public sealed class InvoicesController(IAdminRepository repo, InvoiceService service, MonthlyPricingService pricing) : OperationController
+public sealed class InvoicesController(IAdminRepository repo, InvoiceService service, MonthlyPricingService pricing, InvoiceDocumentService documents, GenPower.Documents.InvoicePdfRenderer pdf) : OperationController
 {
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Download(string id, CancellationToken ct)
+    {
+        var invoice = (await repo.InvoicesAsync(ct)).SingleOrDefault(x => x.Id == id);
+        if (invoice is null) return NotFound();
+        var document = await documents.CreateAsync(invoice, ct);
+        return File(pdf.Render(document), "application/pdf", document.FileName);
+    }
     [HttpGet]
     public async Task<IActionResult> Index(InvoiceFilterViewModel model, CancellationToken ct)
     {
@@ -57,7 +65,7 @@ public sealed class InvoicesController(IAdminRepository repo, InvoiceService ser
     public async Task<IActionResult> Details(string id, CancellationToken ct)
     {
         var invoice = (await repo.InvoicesAsync(ct)).SingleOrDefault(x => x.Id == id);
-        return invoice is null ? NotFound() : View(invoice);
+        return invoice is null ? NotFound() : View(await documents.CreateAsync(invoice, ct));
     }
     [HttpGet] public async Task<IActionResult> Create(CancellationToken ct) => View(new IssueInvoiceViewModel { Subscriptions = await repo.SubscriptionsAsync(ct) });
     [HttpPost]

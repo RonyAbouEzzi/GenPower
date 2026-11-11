@@ -33,6 +33,8 @@ builder.Services.AddSingleton<RabbitConnection>();
 builder.Services.AddScoped<IOutbox, OutboxWriter>();
 builder.Services.AddScoped<IMessageStore, EfMessageStore>();
 builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<InvoiceDocumentService>();
+builder.Services.AddSingleton<GenPower.Documents.InvoicePdfRenderer>();
 builder.Services.AddScoped<ResidentService>();
 builder.Services.AddScoped<PlanCatalogueService>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();

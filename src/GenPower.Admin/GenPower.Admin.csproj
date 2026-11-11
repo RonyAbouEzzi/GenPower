@@ -9,6 +9,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
     <ProjectReference Include="..\GenPower.Contracts\GenPower.Contracts.csproj" />
+    <ProjectReference Include="..\GenPower.Documents\GenPower.Documents.csproj" />
     <ProjectReference Include="..\GenPower.Messaging\GenPower.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>

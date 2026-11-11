@@ -2,7 +2,7 @@
 
 A university distributed web project with **two ASP.NET Core MVC applications, two separate MySQL databases, and RabbitMQ as the only communication path between applications**.
 
-Residents use `GenPower.Client`. Staff use `GenPower.Admin`. Each app contains its own controllers, Razor views, view models, services, repositories, EF Core context, Identity accounts, message handlers, and SignalR hub. `GenPower.Contracts` contains eight immutable message contracts. `GenPower.Messaging` shares broker plumbing; it is a class library, not a third app.
+Residents use `GenPower.Client`. Staff use `GenPower.Admin`. Each app contains its own controllers, Razor views, view models, services, repositories, EF Core context, Identity accounts, message handlers, and SignalR hub. `GenPower.Contracts` contains eight immutable message contracts. `GenPower.Messaging` shares broker plumbing. `GenPower.Documents` provides the invoice presentation model and PDF renderer. These are class libraries; there are still exactly two deployed web apps.
 
 ## Open in Visual Studio
 

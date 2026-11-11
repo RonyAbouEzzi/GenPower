@@ -1,0 +1,59 @@
+{
+  "status": "passed",
+  "checks": [
+    "Login admin@genpower.test",
+    "Login manager@genpower.test",
+    "Login resident@genpower.test",
+    "Login fixed@genpower.test",
+    "Review offers direct Submit for approval and optional Save draft",
+    "One click submits the new request without a separate draft step",
+    "Direct submission reaches Admin through RabbitMQ",
+    "Repeat submission produces a clear error and no duplicate request",
+    "Direct submission still requires a CSRF token",
+    "A directly submitted request still requires approval to activate",
+    "Invoice uses a paper layout, line-item table and a PDF download link",
+    "fixed-invoice returns a PDF attachment",
+    "fixed-invoice renders on one A4 page",
+    "Fixed PDF contains the saved amount and Maintenance",
+    "admin-fixed-invoice returns a PDF attachment",
+    "admin-fixed-invoice renders on one A4 page",
+    "Admin and resident exports use identical saved charges",
+    "Another resident cannot download or view this invoice",
+    "Anonymous invoice download requires sign-in",
+    "fixed-after-price-change returns a PDF attachment",
+    "fixed-after-price-change renders on one A4 page",
+    "Changing current prices cannot alter the exported historical invoice",
+    "partially-paid-invoice returns a PDF attachment",
+    "partially-paid-invoice renders on one A4 page",
+    "PDF payment summary shows the remaining balance",
+    "metered-invoice returns a PDF attachment",
+    "metered-invoice renders on one A4 page",
+    "Metered PDF shows previous and new readings, usage, rate and total",
+    "Meter readings are not padded with zero decimals",
+    "Login pdf-other-owner@example.test",
+    "Another manager cannot download an invoice by changing its URL",
+    "Login collector@genpower.test",
+    "Collector cannot enter the invoice export endpoint",
+    "arabic-name-invoice returns a PDF attachment",
+    "arabic-name-invoice renders on one A4 page",
+    "Arabic subscriber names export using the bundled font"
+  ],
+  "scope": "Isolated MySQL and RabbitMQ; authenticated MVC actions and actual server PDF responses",
+  "database_changes_required": false,
+  "reference_design": "Paper invoice header, subscriber details, reading and Maintenance table, totals and remaining balance",
+  "date": "2026-11-11",
+  "dotnet_tests": {
+    "passed": 108,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "pdf_visual_inspection": [
+    "Fixed A4 invoice",
+    "Metered A4 invoice",
+    "Arabic resident name"
+  ]
+}

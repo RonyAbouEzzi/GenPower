@@ -1,6 +1,6 @@
 @model RequestViewModel
 @{ ViewData["Title"] = "Review your plan choice"; var offer = Model.SelectedOffer; }
-<div class="page-heading"><div><div class="eyebrow">Your next plan</div><h1>Review your choice</h1><p>Check the plan and charges before saving your request for approval.</p></div><a class="button secondary" asp-controller="Plans" asp-action="Index" asp-route-requestId="@Model.Id"><gp-icon name="arrow" /> Change plan</a></div>
+<div class="page-heading"><div><div class="eyebrow">Your next plan</div><h1>Review your choice</h1><p>Check the plan and charges, then submit your request for approval.</p></div><a class="button secondary" asp-controller="Plans" asp-action="Index" asp-route-requestId="@Model.Id"><gp-icon name="arrow" /> Change plan</a></div>
 <div asp-validation-summary="All" role="alert"></div>
 @if (offer is null)
 {
@@ -23,8 +23,8 @@ else
             <form method="post" asp-action="Edit">
                 <input asp-for="Id" type="hidden" /><input asp-for="GeneratorId" type="hidden" /><input asp-for="BillingType" type="hidden" /><input asp-for="RequestedPlanId" type="hidden" />
                 <div class="field"><label asp-for="Reason">Message to your generator owner (optional)</label><textarea asp-for="Reason" maxlength="500" rows="4" placeholder="Anything the owner should know about your request"></textarea><span asp-validation-for="Reason"></span></div>
-                <p class="muted small">Save a draft, then submit it for approval from My plan. You can edit or delete it before submitting.</p>
-                <div class="actions"><button class="button" disabled="@(!offer.CanChoose)">Save draft</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+                <p class="muted small">Submit now for approval, or save a draft to finish later.</p>
+                <div class="actions"><button class="button" type="submit" name="intent" value="submit" disabled="@(!offer.CanChoose)">Submit for approval</button><button class="button secondary" type="submit" name="intent" value="draft" disabled="@(!offer.CanChoose)">Save draft</button><a class="button secondary" asp-action="Index">Cancel</a></div>
             </form>
         </section>
     </div>

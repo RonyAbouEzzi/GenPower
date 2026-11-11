@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Client.Controllers;
 
 [Authorize(Roles = "Customer")]
-public sealed class InvoicesController(IClientRepository repo, CardCheckoutService service) : OperationController
+public sealed class InvoicesController(IClientRepository repo, CardCheckoutService service, InvoiceDocumentService documents, GenPower.Documents.InvoicePdfRenderer pdf) : OperationController
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await repo.InvoicesAsync(ActorId, ct));
     public async Task<IActionResult> Details(string id, CancellationToken ct)
@@ -15,7 +15,15 @@ public sealed class InvoicesController(IClientRepository repo, CardCheckoutServi
         if (invoice is null)
             return NotFound();
         ViewBag.SuccessfulPayment = (await repo.PaymentsAsync(ActorId, ct)).SingleOrDefault(p => p.InvoiceId == id && p.Outcome == "Succeeded");
-        return View(invoice);
+        return View(await documents.CreateAsync(invoice, ct));
+    }
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Download(string id, CancellationToken ct)
+    {
+        var invoice = await repo.InvoiceAsync(id, ActorId, ct);
+        if (invoice is null) return NotFound();
+        var document = await documents.CreateAsync(invoice, ct);
+        return File(pdf.Render(document), "application/pdf", document.FileName);
     }
     [HttpGet]
     public async Task<IActionResult> Pay(string id, CancellationToken ct)

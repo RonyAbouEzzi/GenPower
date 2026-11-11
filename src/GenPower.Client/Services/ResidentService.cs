@@ -56,6 +56,20 @@ public sealed class ResidentService(ClientDbContext db, IClientRepository repo, 
     }
     public async Task SaveDraftAsync(string customerId, RequestViewModel model, CancellationToken ct)
     {
+        await PrepareDraftAsync(customerId, model, ct);
+        await repo.SaveAsync(ct);
+    }
+    public async Task SaveAndSubmitAsync(string customerId, RequestViewModel model, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockCustomerAsync(customerId, ct);
+        var request = await PrepareDraftAsync(customerId, model, ct);
+        await SubmitDraftAsync(customerId, request, ct);
+        await repo.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+    private async Task<PlanChangeRequest> PrepareDraftAsync(string customerId, RequestViewModel model, CancellationToken ct)
+    {
         var s = await repo.SubscriptionAsync(customerId, ct);
         var plan = await db.PlanCopies.FindAsync([model.RequestedPlanId], ct);
         if (plan is null || !plan.IsActive)
@@ -83,13 +97,24 @@ public sealed class ResidentService(ClientDbContext db, IClientRepository repo, 
             repo.AddRequest(draft);
         else
             draft.Version++;
-        await repo.SaveAsync(ct);
+        return draft;
     }
     public async Task SubmitAsync(string customerId, string id, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.CustomerProfiles.FromSqlInterpolated($"SELECT * FROM customer_profiles WHERE Id={customerId} FOR UPDATE").ToListAsync(ct);
-        var r = await repo.RequestAsync(id, customerId, ct) ?? throw new BusinessRuleException("Request not found.");
+        await LockCustomerAsync(customerId, ct);
+        var request = await repo.RequestAsync(id, customerId, ct) ?? throw new BusinessRuleException("Request not found.");
+        await SubmitDraftAsync(customerId, request, ct);
+        await repo.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+    private async Task LockCustomerAsync(string customerId, CancellationToken ct)
+    {
+        if (!(await db.CustomerProfiles.FromSqlInterpolated($"SELECT * FROM customer_profiles WHERE Id={customerId} FOR UPDATE").ToListAsync(ct)).Any())
+            throw new BusinessRuleException("Profile not found.");
+    }
+    private async Task SubmitDraftAsync(string customerId, PlanChangeRequest r, CancellationToken ct)
+    {
         if (r.Status != "Draft")
             throw new BusinessRuleException("This request has already been submitted.");
         var subscription = await repo.SubscriptionAsync(customerId, ct);
@@ -106,8 +131,6 @@ public sealed class ResidentService(ClientDbContext db, IClientRepository repo, 
         r.ActiveSubmissionKey = customerId;
         r.Version++;
         outbox.Add(new PlanChangeRequested(r.Id, customerId, r.SubscriptionId, r.RequestedPlanId, r.Reason, r.SubmittedAt.Value, r.Action, r.GeneratorId));
-        await repo.SaveAsync(ct);
-        await tx.CommitAsync(ct);
     }
     public async Task DeleteDraftAsync(string customerId, string id, CancellationToken ct)
     {
