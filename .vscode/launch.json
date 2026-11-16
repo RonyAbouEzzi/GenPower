@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "GenPower",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build platform",
+      "program": "${workspaceFolder}/src/Genpower.clientapp/bin/Debug/net10.0/Genpower.clientapp.dll",
+      "cwd": "${workspaceFolder}/src/Genpower.clientapp",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5101"
+      }
+    },
+    {
+      "name": "DieselFlow",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build platform",
+      "program": "${workspaceFolder}/src/diesel.adminapp/bin/Debug/net10.0/diesel.adminapp.dll",
+      "cwd": "${workspaceFolder}/src/diesel.adminapp",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5102"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "GenPower + DieselFlow",
+      "configurations": [
+        "GenPower",
+        "DieselFlow"
+      ],
+      "stopAll": true
+    }
+  ]
+}

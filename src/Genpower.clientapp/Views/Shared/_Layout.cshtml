@@ -1,0 +1,92 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var accountName = User.Identity?.Name ?? "";
+    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "G";
+}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#F5F9F6" />
+    <title>@ViewData["Title"] · GenPower</title>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="icon" href="~/images/brand-mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+@if(ViewData["Map"] is true){<link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/location-map.css" asp-append-version="true" />}
+    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+</head>
+<body data-portal="resident" class="@(controller=="Account" && (action=="Login" || action=="Register") ? "auth-page" : "")">
+<partial name="_Icons" />
+<a class="skip-link" href="#live-region">Skip to content</a>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="shell" data-authenticated>
+        <aside class="sidebar" id="app-navigation" aria-label="Main navigation">
+            <a class="brand" asp-controller="Dashboard" asp-action="Index">
+                <img src="~/images/brand-mark.svg" alt="" width="34" height="46" />
+                <span><span class="brand-name">Gen<span>Power</span></span><span class="brand-tagline">Residential energy management</span></span>
+            </a>
+            <div class="portal-label">Residential</div>
+            <nav>
+<a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span></a>
+<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>My meter</span></a>
+<a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing & payments</span></a>
+<a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><gp-icon name="bolt" /><span>Plans</span></a>
+<a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>My plan</span></a>
+<a class="nav-link @((controller == "Invoices" && action == "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Payments" aria-current="@((controller == "Invoices" && action == "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-wallet" /></svg><span>Payment history</span></a>
+<a class="nav-link @((controller == "Profile") ? "active" : "")" asp-controller="Profile" asp-action="Edit" aria-current="@((controller == "Profile") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>My profile</span></a>
+            </nav>
+            <div class="sidebar-bottom">
+                <img class="sidebar-scene" src="~/images/residence-scene.svg" asp-append-version="true" alt="" />
+                <div class="sidebar-note"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><strong>Reliable power.<br />Smarter management.</strong><p>Your connection, readings, and bills. Clearly connected.</p><span>Made for Lebanon</span></div>
+            </div>
+        </aside>
+        <div class="workspace">
+            <header class="topbar">
+                <button class="icon-button menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="app-navigation" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
+                <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="Search this page…" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                <div class="topbar-tools">
+                    <div id="live-status" class="live" role="status">Connecting…</div>
+                    <div class="theme-switch" role="group" aria-label="Color theme">
+                        <button type="button" data-set-theme="light" aria-label="Use light mode" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sun" /></svg></button>
+                        <button type="button" data-set-theme="dark" aria-label="Use dark mode" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg></button>
+                    </div>
+                    <details class="account-menu">
+                        <summary><span class="avatar">@initial</span><span class="account-text"><strong>@accountName.Split('@')[0]</strong><small>Resident</small></span><span class="chevron">⌄</span></summary>
+                        <div class="account-popover"><span class="account-email">@accountName</span>
+                            <a asp-controller="Profile" asp-action="Edit"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg> My profile</a>
+
+                            <a asp-area="" asp-controller="Home" asp-action="Index"><gp-icon name="home" /> GenPower home</a>
+                            <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout" /></svg> Sign out</button></form>
+                        </div>
+                    </details>
+                </div>
+            </header>
+            <div class="content">
+                <div id="update-notice" class="alert info notice-update" role="status">An update is available. Finish your changes, then <a href="@Context.Request.Path@Context.Request.QueryString">refresh this page</a>.</div>
+                @if (TempData["Success"] is string success) { <div class="alert success" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>@success</div> }
+                @if (TempData["Error"] is string error) { <div class="alert error" role="alert">@error</div> }
+                <div id="search-status" class="search-status" role="status" hidden></div>
+                <main id="live-region" data-live="@(ViewData["Live"] is true ? "true" : "false")">@RenderBody()</main>
+                <footer class="workspace-footer"><span>GenPower · Lebanon</span><span>Energy, clearly connected.</span></footer>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <partial name="~/Views/Shared/_PublicHeader.cshtml" />
+    <main class="public-content" id="live-region">@RenderBody()</main>
+}
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/signalr/signalr.min.js"></script>
+<script src="~/lib/chartjs/chart.umd.js"></script>
+<script src="~/js/ui.js" asp-append-version="true"></script>
+<script src="~/js/plan-images.js" asp-append-version="true"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+@if(ViewData["Map"] is true){<script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script><script src="~/js/location-map.js" asp-append-version="true"></script>}
+</body>
+</html>

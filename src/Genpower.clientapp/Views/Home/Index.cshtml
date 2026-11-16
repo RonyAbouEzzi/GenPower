@@ -1,0 +1,43 @@
+@{
+    Layout = "~/Views/Shared/_PublicLayout.cshtml";
+    ViewData["Title"] = "Home";
+}
+<div class="gp-home">
+    <section class="gp-home-intro" aria-labelledby="home-heading">
+        <p class="gp-location"><span></span> Built for generator communities in Lebanon</p>
+        <h1 id="home-heading">Your electricity,<br /><span>easier to manage.</span></h1>
+        <p class="gp-home-description">A place for residents to manage their connection, and for generator teams to keep their service running.</p>
+    </section>
+    <section class="gp-portals" aria-label="Choose your GenPower workspace">
+        <article class="gp-portal">
+            <div class="gp-portal-heading"><span class="gp-portal-icon"><gp-icon name="home" /></span><div><p>For your home</p><h2>Resident</h2></div></div>
+            <p>Find a plan that covers your address and keep track of your electricity account.</p>
+            <ul class="gp-feature-list">
+                <li><gp-icon name="check" /> Compare fixed and metered plans</li>
+                <li><gp-icon name="check" /> View your meter readings and usage</li>
+                <li><gp-icon name="check" /> Check invoices and pay your bills</li>
+            </ul>
+            <a class="button gp-portal-action" asp-area="" asp-controller="Account" asp-action="Login">Resident sign in <gp-icon name="arrow" /></a>
+            <p class="gp-portal-note">New to GenPower? <a asp-area="" asp-controller="Account" asp-action="Register">Create a resident account</a></p>
+        </article>
+        <article class="gp-portal gp-portal-management">
+            <div class="gp-portal-heading"><span class="gp-portal-icon"><gp-icon name="generator" /></span><div><p>For your service</p><h2>Management</h2></div></div>
+            <p>Your workspace for generator operations, subscribers and the people on your team.</p>
+            <ul class="gp-feature-list">
+                <li><gp-icon name="check" /> Manage generators, coverage and plans</li>
+                <li><gp-icon name="check" /> Record readings and issue invoices</li>
+                <li><gp-icon name="check" /> Coordinate staff, collections and diesel supply</li>
+            </ul>
+            <a class="button secondary gp-portal-action" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+            <p class="gp-portal-note">For owners, managers, staff and collectors.</p>
+        </article>
+    </section>
+    <section class="gp-home-guide" aria-labelledby="getting-started-heading">
+        <div><p class="gp-section-label">Getting started</p><h2 id="getting-started-heading">From your address to your monthly bill.</h2></div>
+        <ol>
+            <li><span>01</span><div><h3>Set your location</h3><p>See generators covering your address.</p></div></li>
+            <li><span>02</span><div><h3>Choose a plan</h3><p>Request the plan that suits your home.</p></div></li>
+            <li><span>03</span><div><h3>Follow your account</h3><p>View readings, bills and payments.</p></div></li>
+        </ol>
+    </section>
+</div>

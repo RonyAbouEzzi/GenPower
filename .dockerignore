@@ -7,3 +7,18 @@
 .vs
 .env
 docs/screenshots
+
+# Private workstation configuration and credentials
+.local
+.idea
+LOCAL-TESTING.md
+Start-Services.cmd
+scripts/Start-Services.ps1
+**/appsettings.Stripe.local.json
+**/appsettings.*.local.json
+**/__pycache__
+**/*.pyc
+**/*.user
+**/*.pfx
+**/*.pem
+**/*.key

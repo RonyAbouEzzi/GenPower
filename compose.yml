@@ -1,16 +1,16 @@
-name: genpower
+name: genpower-dieselflow
 services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
-      CLIENT_DB_PASSWORD: ${CLIENT_DB_PASSWORD:?Set CLIENT_DB_PASSWORD in .env}
-      ADMIN_DB_PASSWORD: ${ADMIN_DB_PASSWORD:?Set ADMIN_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Choose MYSQL_ROOT_PASSWORD}
+      GENPOWER_DB_PASSWORD: ${GENPOWER_DB_PASSWORD:?Choose GENPOWER_DB_PASSWORD}
+      DIESEL_DB_PASSWORD: ${DIESEL_DB_PASSWORD:?Choose DIESEL_DB_PASSWORD}
     ports: ["127.0.0.1:3307:3306"]
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./database/client.sql:/docker-entrypoint-initdb.d/01-client.sql:ro
-      - ./database/admin.sql:/docker-entrypoint-initdb.d/02-admin.sql:ro
+      - ./database/genpower.sql:/docker-entrypoint-initdb.d/01-genpower.sql:ro
+      - ./database/diesel.sql:/docker-entrypoint-initdb.d/02-diesel.sql:ro
       - ./database/docker-users.sh:/docker-entrypoint-initdb.d/03-users.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
@@ -21,7 +21,7 @@ services:
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: genpower
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Choose RABBITMQ_PASSWORD}
     ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
     volumes: ["rabbit-data:/var/lib/rabbitmq"]
     healthcheck:
@@ -29,45 +29,47 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-  client:
+  genpower:
     build:
       context: .
-      args: { APP: Client }
+      args: { PROJECT: Genpower.clientapp }
     ports: ["127.0.0.1:5101:8080"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__DefaultConnection: "Server=mysql;Database=GenPowerClientDb;User=genpower_client;Password=${CLIENT_DB_PASSWORD};SslMode=Preferred"
+      ConnectionStrings__DefaultConnection: "Server=mysql;Database=GenPowerDb;User=genpower_app;Password=${GENPOWER_DB_PASSWORD};SslMode=Preferred"
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
-      Demo__Enabled: "true"
-      Demo__Password: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
-    volumes: ["client-data:/app/App_Data"]
+      Demo__Enabled: "false"
+      Bootstrap__ManagementAdminEmail: ${GENPOWER_ADMIN_EMAIL:?Choose GENPOWER_ADMIN_EMAIL}
+      Bootstrap__ManagementAdminPassword: ${GENPOWER_ADMIN_PASSWORD:?Choose GENPOWER_ADMIN_PASSWORD}
+      Ocr__Endpoint: ${OCR_ENDPOINT:-}
+      Ocr__ApiKey: ${OCR_API_KEY:-}
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+    volumes: ["genpower-data:/app/App_Data"]
     depends_on:
       mysql: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
-  admin:
+  dieselflow:
     build:
       context: .
-      args: { APP: Admin }
+      args: { PROJECT: diesel.adminapp }
     ports: ["127.0.0.1:5102:8080"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__DefaultConnection: "Server=mysql;Database=GenPowerAdminDb;User=genpower_admin;Password=${ADMIN_DB_PASSWORD};SslMode=Preferred"
+      ConnectionStrings__DefaultConnection: "Server=mysql;Database=DieselSupplyDb;User=diesel_app;Password=${DIESEL_DB_PASSWORD};SslMode=Preferred"
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
-      Demo__Enabled: "true"
-      Demo__Password: ${DEMO_PASSWORD}
-      Ocr__Endpoint: ${OCR_ENDPOINT:-}
-      Ocr__ApiKey: ${OCR_API_KEY:-}
-    volumes: ["admin-data:/app/App_Data"]
+      Bootstrap__AdminEmail: ${DIESEL_ADMIN_EMAIL:?Choose DIESEL_ADMIN_EMAIL}
+      Bootstrap__AdminPassword: ${DIESEL_ADMIN_PASSWORD:?Choose DIESEL_ADMIN_PASSWORD}
+      Forecast__ApiKey: ${TIMEGPT_API_KEY:-}
+    volumes: ["diesel-data:/app/App_Data"]
     depends_on:
       mysql: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
 volumes:
   mysql-data:
   rabbit-data:
-  client-data:
-  admin-data:
-
+  genpower-data:
+  diesel-data:

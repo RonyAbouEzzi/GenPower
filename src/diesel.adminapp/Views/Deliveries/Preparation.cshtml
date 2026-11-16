@@ -1,0 +1,4 @@
+@model IReadOnlyList<DieselOrder>
+@{ViewData["Title"]="Warehouse preparation";}
+<div class="page-head"><div><h1>Orders awaiting preparation</h1><p>Approved fuel requests for your warehouse. A Manager schedules a truck before loading.</p></div><a class="button secondary" asp-action="Index">Scheduled deliveries →</a></div>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Requested date</th><th class="numeric">Approved</th><th class="numeric">Delivered</th><th>Status</th></tr></thead><tbody>@foreach(var o in Model){<tr><td>@o.Number</td><td>@o.CustomerName</td><td>@o.RequestedDate.ToString("dd MMM yyyy")</td><td class="numeric">@Ui.Q(o.ApprovedLitres) L</td><td class="numeric">@Ui.Q(o.DeliveredLitres) L</td><td><span class="badge @Ui.Badge(o.Status)">@o.Status</span></td></tr>}</tbody></table></div>@if(Model.Count==0){<div class="empty">No approved orders are awaiting preparation in your warehouse.</div>}</section>

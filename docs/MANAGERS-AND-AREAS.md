@@ -1,3 +1,7 @@
+# Legacy deployment note
+
+This reference predates the single-host migration. Current management pages are at port 5101 under `/Management`; port 5102 now belongs to DieselFlow. Use [MIGRATION.md](MIGRATION.md) for the current database setup. Do not use the old reset procedure on the new deployment.
+
 # Manager workspaces and map coverage
 
 GenPower still has two MVC applications, two independent MySQL databases, and the original eight routed messages. Ownership and locations extend those existing workflows.

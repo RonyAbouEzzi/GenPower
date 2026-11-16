@@ -28,7 +28,7 @@ public sealed class AreaOwnershipIntegrationTests
         await using var system = new AdminDbContext(options);
         var role = await system.Roles.SingleOrDefaultAsync(r => r.Name == "Manager");
         var newRole = role is null;
-        role ??= new IdentityRole("Manager") { Id = Guid.NewGuid().ToString(), NormalizedName = "MANAGER" };
+        role ??= new GenPower.Admin.Models.ManagementRole("Manager") { Id = Guid.NewGuid().ToString(), NormalizedName = "MANAGER" };
         if (newRole)
             system.Roles.Add(role);
         ManagerScope Scope(string? owner, bool admin = false) => new(new HttpContextAccessor

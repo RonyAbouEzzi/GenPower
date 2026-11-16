@@ -51,7 +51,7 @@ public sealed class RabbitConnection(IOptions<RabbitOptions> options, ILogger<Ra
     {
         await channel.ExchangeDeclareAsync(MessageRoutes.Exchange, ExchangeType.Topic, true, false, cancellationToken: ct);
         await channel.ExchangeDeclareAsync(MessageRoutes.DeadLetterExchange, ExchangeType.Direct, true, false, cancellationToken: ct);
-        foreach (var name in new[] { "admin", "client" })
+        foreach (var name in new[] { "genpower", "diesel" })
         {
             var arguments = new Dictionary<string, object?>
             {
@@ -59,7 +59,7 @@ public sealed class RabbitConnection(IOptions<RabbitOptions> options, ILogger<Ra
                 ["x-dead-letter-routing-key"] = $"{name}.failed"
             };
             await channel.QueueDeclareAsync($"{name}.inbox", true, false, false, arguments, cancellationToken: ct);
-            await channel.QueueBindAsync($"{name}.inbox", MessageRoutes.Exchange, name == "admin" ? "client.#" : "admin.#", cancellationToken: ct);
+            await channel.QueueBindAsync($"{name}.inbox", MessageRoutes.Exchange, name == "genpower" ? "diesel.#" : "genpower.#", cancellationToken: ct);
             await channel.QueueDeclareAsync($"{name}.dlq", true, false, false, cancellationToken: ct);
             await channel.QueueBindAsync($"{name}.dlq", MessageRoutes.DeadLetterExchange, $"{name}.failed", cancellationToken: ct);
         }

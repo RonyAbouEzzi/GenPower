@@ -1,41 +1,27 @@
-# Message catalogue
+# RabbitMQ message catalogue
 
-All eight contracts are in `src/GenPower.Contracts/Messages.cs`. Each uses the topic exchange **genpower.events**, durable queues, persistent publication, and a common JSON envelope:
+Topic exchange: `genpower.events`. Durable inboxes: `genpower.inbox` (binds `diesel.#`) and `diesel.inbox` (binds `genpower.#`). Direct dead-letter exchange: `genpower.dlx`, routing to `genpower.dlq` and `diesel.dlq` using the corresponding `.failed` key. Only these two business queue families are declared by the running applications.
 
-```json
-{
-  "messageId": "GUID used for idempotency",
-  "messageType": "PaymentResultRecorded",
-  "schemaVersion": 1,
-  "occurredAtUtc": "UTC timestamp",
-  "correlationId": "GUID used to trace a workflow",
-  "payload": { "contract-specific fields": "..." }
-}
-```
+| Contract | Direction | Routing key | Effect |
+| --- | --- | --- | --- |
+| DieselOrderPlaced | GenPower → DieselFlow | genpower.order.placed | Create/link external customer and order; no supplier login. |
+| DieselOrderCancellationRequested | GenPower → DieselFlow | genpower.order.cancellation | Ask supplier to cancel the eligible remaining quantity. |
+| DieselPaymentRecorded | GenPower → DieselFlow | genpower.payment.recorded | Record a unique simulated attempt or resolve a pending attempt. |
+| DieselDeliveryAcknowledged | GenPower → DieselFlow | genpower.delivery.acknowledged | Confirm cumulative recorded litres received. |
+| DieselOrderApproved | DieselFlow → GenPower | diesel.order.approved | Approved quantity and agreed price/fee/rate snapshot. |
+| DieselOrderRejected | DieselFlow → GenPower | diesel.order.rejected | Rejection with reason. |
+| DieselDeliveryScheduled | DieselFlow → GenPower | diesel.delivery.scheduled | Trip ID, quantity and scheduled time. |
+| DieselDeliveryProgressed | DieselFlow → GenPower | diesel.delivery.progress | In Transit, Arrived or Failed, with notes. |
+| DieselDelivered | DieselFlow → GenPower | diesel.delivery.delivered | Trip actual quantity, cumulative delivered and remaining litres. |
+| DieselOrderCancelled | DieselFlow → GenPower | diesel.order.cancelled | Cancellation accepted/declined, reason and authoritative order state. |
+| DieselPriceCatalogueUpdated | DieselFlow → GenPower | diesel.prices.updated | Current supplier catalogue for estimating new orders. |
+| DieselInvoiceUpdated | DieselFlow → GenPower | diesel.invoice.updated | Versioned delivery invoice, payments and credits snapshot. |
+| DieselPaymentConfirmed | DieselFlow → GenPower | diesel.payment.confirmed | Authoritative pending/success/failed payment result. |
 
-| Message | Direction | Routing key | Destination queue | Payload and purpose |
-|---|---|---|---|---|
-| CustomerProfileUpdated | Client → Admin | client.customer.updated | admin.inbox | Customer ID, name, email, phone, address, AreaId, version; create/update the local customer record |
-| PlanChangeRequested | Client → Admin | client.plan.requested | admin.inbox | Request/customer/selected-plan/selected-generator IDs, nullable subscription ID, Action (Subscribe/Change/Cancel), optional message, submitted date; application, replacement or cancellation work item |
-| PaymentResultRecorded | Client → Admin | client.payment.result | admin.inbox | Attempt/transaction/invoice/customer IDs, amount, currency, outcome, date; reconciliation |
-| PlanCatalogueUpdated | Admin → Client | admin.plans.updated | client.inbox | Catalogue version, owner-specific plan snapshots, public areas, generators, service coverage and available amperage; resident generator/plan selection |
-| SubscriptionUpdated | Admin → Client | admin.subscription.updated | client.inbox | Customer/subscription/generator/plan IDs and names, amperage, billing type/prices, optional meter, status, version |
-| PlanChangeDecided | Admin → Client | admin.plan.decided | client.inbox | Request/customer IDs, Approved or Rejected, reason, date, version |
-| MeterReadingPosted | Admin → Client | admin.reading.posted | client.inbox | Reading/meter/subscription/customer IDs, unique meter number, month, current/previous kWh, date, version |
-| InvoiceUpdated | Admin → Client | admin.invoice.updated | client.inbox | Invoice/customer/subscription IDs, month, billing inputs, total/paid/currency/status, issued/due dates, version |
+Contracts live in GenPower.Contracts. Every public diesel event has a GUID MessageId, also used by its envelope, plus a schema version, correlation ID and occurrence time. Timestamps use UTC; money uses decimal USD values. Owner IDs identify management accounts, never resident accounts. Orders use litres. Order/invoice snapshots have independent increasing versions; stale events do not overwrite current state.
 
-Queue `admin.inbox` binds to `client.#`; queue `client.inbox` binds to `admin.#`. There are no direct inter-app HTTP calls.
+Business writes and outgoing envelopes commit together. The outbox publishes persistent messages on a confirm-enabled channel with mandatory routing. The consumer uses manual acknowledgements, prefetch 1, a unique inbox identifier and a transaction covering both inbox insertion and business writes. Duplicate delivery is logged and acknowledged without applying the change again.
 
-## Initial requests and existing subscriptions
+Transient failures retry after 1, 5 and 15 seconds, then the original envelope is published to the destination dead-letter queue before acknowledgment. Malformed/unsupported envelopes go directly to dead-letter handling. Failures are logged locally. When the other application is offline, durable queue messages wait for it; when the broker is offline, database outbox rows wait for reconnection.
 
-`PlanChangeRequested.SubscriptionId` is null when the resident has chosen a first plan but has no subscription yet. Admin approves that exact selected plan after assigning a generator and, for Metered, a unique meter and starting reading. One transaction creates the subscription, records the decision, and queues the existing `SubscriptionUpdated` and `PlanChangeDecided` messages. Rejection sends only the decision and reason. Replacements and cancellations include the existing subscription ID and their Action. Reapplication can reference a cancelled subscription; activation reuses its identity. A request received after an initial direct assignment is shown as a replacement of the active plan. No new message type or direct database link is introduced.
-
-Both apps must be updated together after applying the migrations for initial requests, monthly billing, and My plan. The latest is `database/migrations/20261109_manager_areas.sql`. Fresh SQL scripts already contain these fields. Existing PlanChangeRequested payloads without Action retain the default Change action; a null subscription ID identifies an initial application.
-
-## Failures and replay
-
-The direct exchange **genpower.dlx** routes `admin.failed` to **admin.dlq** and `client.failed` to **client.dlq**. Invalid or exhausted deliveries retain their original payload and receive an error header. Admin's Message activity page displays message IDs, statuses, details, and audit events. RabbitMQ Management displays the actual queue contents and depths.
-
-To demonstrate a bad message, publish an invalid JSON payload to an inbox route in RabbitMQ Management and inspect the corresponding DLQ and logs. To recover a legitimate failed message, first fix its cause, inspect/export the payload with requeue enabled, and republish the same envelope/message ID on its original route. Confirm local persistence before removing the reviewed DLQ entry. Do not purge unrelated messages. A repeated replay of an already processed envelope is ignored.
-
-The consumer processes one delivery at a time. Retry delays temporarily hold that inbox delivery; the maximum planned delay is 21 seconds plus processing time. Broker outages are recovered by reconnecting; unsent outbox rows remain in MySQL.
+Inspect the dead-letter payload and local Message activity before replaying it. Fix the underlying configuration/data issue first, then republish the original valid envelope to `genpower.events` with its original routing key and message identifier. A previously committed message is still a harmless duplicate. Do not blindly replay malformed input. The internal resident/management GenPower events are processed locally and are not cross-business RabbitMQ messages.

@@ -9,13 +9,7 @@ public sealed class InvoicePdfRenderer
     private const string Ink = "#172727";
     private const string Muted = "#596666";
     private const string Line = "#B8C4C0";
-    static InvoicePdfRenderer()
-    {
-        // This university learning project uses QuestPDF's Community license.
-        QuestPDF.Settings.License = LicenseType.Community;
-        using var font = typeof(InvoicePdfRenderer).Assembly.GetManifestResourceStream("GenPower.Documents.Fonts.NotoSansArabic.ttf");
-        if (font is not null) QuestPDF.Drawing.FontManager.RegisterFontFromStream(font);
-    }
+    static InvoicePdfRenderer()=>PdfFonts.EnsureRegistered();
     public byte[] Render(InvoiceDocument invoice)
     {
         var document = Document.Create(container => container.Page(page =>

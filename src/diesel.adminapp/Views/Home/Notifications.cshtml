@@ -1,0 +1,3 @@
+@model IReadOnlyList<Notification>
+@{ViewData["Title"]="Notifications";}
+<div class="page-head"><div><h1>Notifications</h1><p>Updates for your account, orders and assigned work.</p></div><div class="actions"></div></div><section class="panel panel-pad">@foreach(var n in Model){<article class="activity-item"><strong>@n.Title</strong><p>@n.Body</p><time>@n.CreatedAt.ToString("dd MMM yyyy HH:mm") UTC</time>@if(n.OrderId is not null&&(User.IsInRole(Roles.Customer)||User.IsInRole(Roles.Admin)||User.IsInRole(Roles.Manager))){<a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@n.OrderId"> · Open order →</a>}</article>}@if(Model.Count==0){<div class="empty">No notifications yet.</div>}</section>

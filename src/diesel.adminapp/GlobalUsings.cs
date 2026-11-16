@@ -1,0 +1,10 @@
+global using DieselManagement.Domain;
+global using DieselManagement.Domain.Entities;
+global using DieselManagement.Application.Services;
+global using DieselManagement.Infrastructure.Data;
+global using DieselManagement.Infrastructure.Identity;
+global using DieselManagement.Web.Models;
+global using Microsoft.AspNetCore.Authorization;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.EntityFrameworkCore;
+global using System.Security.Claims;

@@ -70,7 +70,7 @@ public sealed class MessagingIntegrationTests
     [RequiresRabbit]
     public async Task Publisher_rejects_unroutable_messages_instead_of_claiming_delivery()
     {
-        var options = Options.Create(new RabbitOptions { HostName = "127.0.0.1", Port = int.Parse(Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_PORT") ?? "5672"), UserName = "genpower", Password = Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_PASSWORD")!, VirtualHost = Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_VHOST") ?? "/", AppName = "Client" });
+        var options = Options.Create(new RabbitOptions { HostName = "127.0.0.1", Port = int.Parse(Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_PORT") ?? "5672"), UserName = "genpower", Password = Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_PASSWORD")!, VirtualHost = Environment.GetEnvironmentVariable("GENPOWER_TEST_RABBIT_VHOST") ?? "/", AppName = "GenPower" });
         await using var broker = new RabbitConnection(options, NullLogger<RabbitConnection>.Instance);
         await using var channel = await broker.OpenChannelAsync(false, default);
         Assert.True(broker.IsConnected);
@@ -100,4 +100,3 @@ public sealed class MessagingIntegrationTests
         public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }
-

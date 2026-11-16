@@ -1,0 +1,83 @@
+.gp-public { min-height:100dvh; display:flex; flex-direction:column; }
+.gp-header { border-bottom:1px solid var(--line); background:var(--surface); }
+.gp-header-inner { max-width:1180px; margin:auto; padding:21px 30px; display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:28px; }
+.gp-header .brand-name { font-size:29px; }
+.gp-header .brand-tagline { font-size:10px; font-weight:500; }
+.gp-public-nav { display:flex; align-items:center; gap:8px; }
+.gp-public-nav a { padding:10px 13px; color:var(--muted); border-radius:8px; font-size:13px; font-weight:600; text-decoration:none; }
+.gp-public-nav a:hover { background:var(--soft); color:var(--ink); }
+.gp-public-nav .gp-sign-in-link { color:var(--ink); border:1px solid var(--line); }
+.gp-public-nav .current { border-color:var(--primary); color:var(--primary); background:var(--teal-soft); }
+.gp-public-main { flex:1; width:100%; }
+.gp-public-footer { width:100%; max-width:1180px; margin:auto; padding:24px 30px; display:flex; justify-content:space-between; gap:16px; color:var(--muted); font-size:12px; }
+.gp-public-footer a { color:var(--muted); font-weight:650; }
+.gp-home { max-width:1180px; padding:56px 30px 12px; margin:auto; }
+.gp-home-intro { max-width:710px; margin-bottom:36px; }
+.gp-location { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:12px; margin-bottom:18px; }
+.gp-location > span { width:7px; height:7px; background:var(--primary); border-radius:50%; flex-shrink:0; }
+.gp-home-intro h1 { font-size:clamp(36px,4.1vw,54px); line-height:1.12; letter-spacing:-1.9px; margin:0 0 18px; }
+.gp-home-intro h1 > span { color:var(--primary); }
+.gp-home-description { max-width:630px; font-size:16px; line-height:1.75; color:var(--muted); margin:0; }
+.gp-portals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+.gp-portal { display:flex; flex-direction:column; min-width:0; border:1px solid var(--line); border-radius:16px; padding:28px; background:var(--surface); }
+.gp-portal-heading { display:flex; align-items:center; gap:14px; margin-bottom:19px; }
+.gp-portal-icon { display:grid; place-items:center; width:50px; height:50px; flex-shrink:0; color:var(--primary); background:var(--teal-soft); border-radius:12px; }
+.gp-portal-icon .icon { width:25px; height:25px; }
+.gp-portal-management .gp-portal-icon { background:var(--cyan-soft); color:var(--secondary); }
+.gp-portal-heading p { color:var(--muted); font-size:12px; margin:0 0 3px; }
+.gp-portal-heading h2 { font-size:23px; letter-spacing:-.6px; margin:0; }
+.gp-portal > p { color:var(--muted); line-height:1.65; font-size:14px; }
+.gp-feature-list { list-style:none; margin:2px 0 25px; padding:0; display:grid; gap:13px; font-size:13px; }
+.gp-feature-list li { display:flex; align-items:flex-start; gap:10px; }
+.gp-feature-list .icon { width:17px; height:17px; margin-top:2px; color:var(--primary); flex-shrink:0; }
+.gp-portal-action { margin-top:auto; justify-content:space-between; min-height:45px; font-size:13px; padding-inline:17px; }
+.gp-portal > .gp-portal-note { margin:14px 0 0; font-size:12px; min-height:20px; }
+.gp-portal-note a { font-weight:600; }
+.gp-home-guide { margin-top:38px; padding-top:28px; border-top:1px solid var(--line); }
+.gp-section-label { color:var(--muted); font-size:12px; margin:0 0 6px; }
+.gp-home-guide h2 { font-size:19px; margin:0 0 23px; }
+.gp-home-guide ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; list-style:none; padding:0; margin:0; }
+.gp-home-guide li { display:flex; align-items:flex-start; gap:12px; }
+.gp-home-guide li > span { font-size:12px; font-weight:650; color:var(--primary); padding-top:2px; }
+.gp-home-guide h3 { font-size:14px; margin:0 0 4px; }
+.gp-home-guide li p { font-size:12px; line-height:1.6; color:var(--muted); margin:0; }
+.gp-sign-in { width:min(100% - 40px,440px); margin:44px auto 55px; }
+.gp-back-link { display:inline-flex; align-items:center; gap:8px; margin-bottom:18px; color:var(--muted); font-size:13px; }
+.gp-back-link .icon { width:17px; height:17px; transform:rotate(180deg); }
+.gp-login-card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:30px; }
+.gp-login-tabs { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line); margin:-4px 0 26px; }
+.gp-login-tabs a { text-align:center; padding:9px 8px 13px; margin-bottom:-1px; border-bottom:2px solid transparent; color:var(--muted); font-size:13px; font-weight:650; text-decoration:none; }
+.gp-login-tabs a[aria-current="page"] { color:var(--primary); border-bottom-color:var(--primary); }
+.gp-login-tabs a:hover { color:var(--ink); }
+.gp-login-card h1 { font-size:27px; letter-spacing:-.8px; margin:0 0 9px; }
+.gp-login-card > .muted { font-size:13px; line-height:1.7; margin-bottom:25px; }
+.gp-login-card .field { margin-bottom:19px; }
+.gp-login-card .check { font-size:12px; margin:3px 0 22px; }
+.gp-login-submit { width:100%; min-height:44px; justify-content:space-between; }
+.gp-login-help { padding-top:21px; margin:22px 0 0; border-top:1px solid var(--line); font-size:12px; line-height:1.7; color:var(--muted); }
+.gp-login-help a { font-weight:600; }
+.gp-public a:focus-visible, .gp-public button:focus-visible { outline:2px solid var(--primary); outline-offset:4px; }
+@media(min-width:1500px) { .gp-home { padding-top:68px; } }
+@media(max-width:850px) { .gp-header-inner { gap:18px; padding-inline:24px; } .gp-home-link { display:none; } .gp-header .brand-tagline { display:none; } .gp-home { padding:38px 24px 8px; } .gp-portal { padding:23px; } }
+@media(max-width:600px) {
+    .gp-header-inner { grid-template-columns:1fr auto; gap:16px 12px; padding:17px 20px; }
+    .gp-header .brand-name { font-size:26px; }
+    .gp-header .brand img { width:26px; height:36px; }
+    .gp-header .theme-switch { grid-column:2; grid-row:1; }
+    .gp-public-nav { grid-column:1/-1; gap:8px; }
+    .gp-public-nav .gp-sign-in-link { flex:1; padding:10px 6px; text-align:center; font-size:12px; }
+    .gp-home { padding:30px 20px 4px; }
+    .gp-home-intro { margin-bottom:25px; }
+    .gp-home-intro h1 { font-size:38px; letter-spacing:-1.35px; }
+    .gp-home-description { font-size:14px; }
+    .gp-location { font-size:11px; line-height:1.5; }
+    .gp-portals { grid-template-columns:1fr; gap:17px; }
+    .gp-portal { padding:23px; }
+    .gp-home-guide { margin-top:28px; }
+    .gp-home-guide ol { grid-template-columns:1fr; gap:20px; }
+    .gp-home-guide h2 { font-size:18px; }
+    .gp-sign-in { margin:26px auto 35px; }
+    .gp-login-card { padding:25px 23px; }
+    .gp-login-card h1 { font-size:25px; }
+    .gp-public-footer { padding:22px 20px; font-size:10px; }
+}

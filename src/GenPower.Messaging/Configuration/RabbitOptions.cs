@@ -7,9 +7,9 @@ public sealed class RabbitOptions
     public string UserName { get; set; } = "genpower";
     public string Password { get; set; } = "";
     public string VirtualHost { get; set; } = "/";
-    public string AppName { get; set; } = "Client";
+    public string AppName { get; set; } = "GenPower";
     public bool Enabled { get; set; } = true;
-    public string Inbox => AppName == "Admin" ? "admin.inbox" : "client.inbox";
-    public string FailureKey => AppName == "Admin" ? "admin.failed" : "client.failed";
-    public string IncomingPrefix => AppName == "Admin" ? "client." : "admin.";
+    public string Inbox => AppName == "Diesel" ? "diesel.inbox" : "genpower.inbox";
+    public string FailureKey => AppName == "Diesel" ? "diesel.failed" : "genpower.failed";
+    public string IncomingPrefix => AppName == "Diesel" ? "genpower." : "diesel.";
 }

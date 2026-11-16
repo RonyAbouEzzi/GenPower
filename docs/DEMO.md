@@ -32,13 +32,13 @@ Avoid reusing an already paid invoice or already confirmed monthly reading when 
 
 ## Code to open during questions
 
-- `GenPower.Client/Services/ResidentService.cs`: request submission and payment transaction.
-- `GenPower.Admin/Services/SubscriptionService.cs`: lock/check/allocate/decide.
-- `GenPower.Admin/Services/BillingRules.cs`: the two independent billing formulas.
-- `GenPower.Admin/Services/MeterReadingService.cs`: human verification and monotonic readings.
+- `Genpower.clientapp/Services/ResidentService.cs`: request submission and payment transaction.
+- `Genpower.clientapp/Services/Management/SubscriptionService.cs`: lock/check/allocate/decide.
+- `Genpower.clientapp/Services/Management/BillingRules.cs`: the two independent billing formulas.
+- `Genpower.clientapp/Services/Management/MeterReadingService.cs`: human verification and monotonic readings.
 - `GenPower.Messaging/HostedServices/InboxConsumer.cs`: retries and acknowledgment placement.
-- `GenPower.Client/Messaging/EfMessageStore.cs`: processed-message key and transaction.
-- `GenPower.Admin/Integrations/AzureMeterOcrService.cs`: external HTTP call and parsing.
+- `Genpower.clientapp/Messaging/EfMessageStore.cs`: processed-message key and transaction.
+- `Genpower.clientapp/Integrations/Management/AzureMeterOcrService.cs`: external HTTP call and parsing.
 - `GenPower.Contracts/Messages.cs`: eight message records.
 
 Read these files and explain them in your own words. The assignment explicitly gives substantial weight to that understanding.

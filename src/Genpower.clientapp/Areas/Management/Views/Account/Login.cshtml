@@ -1,0 +1,27 @@
+@model LoginViewModel
+@{
+    Layout = "~/Views/Shared/_PublicLayout.cshtml";
+    ViewData["Title"] = "Management sign in";
+    ViewData["SignInPortal"] = "management";
+}
+<div class="gp-sign-in">
+    <a class="gp-back-link" asp-area="" asp-controller="Home" asp-action="Index"><gp-icon name="arrow" /> Back to home</a>
+    <section class="gp-login-card" aria-labelledby="sign-in-heading">
+        <nav class="gp-login-tabs" aria-label="Choose sign-in type">
+            <a asp-area="" asp-controller="Account" asp-action="Login" >Resident</a>
+            <a asp-area="Management" asp-controller="Account" asp-action="Login" aria-current="page">Management</a>
+        </nav>
+        <h1 id="sign-in-heading">Management sign in</h1>
+        <p class="muted">For generator owners, managers, staff and collectors.</p>
+        <form asp-area="Management" asp-controller="Account" asp-action="Login" method="post">
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <input asp-for="ReturnUrl" type="hidden" />
+            <div class="field"><label asp-for="Email">Email address</label><input asp-for="Email" type="email" autocomplete="username" /><span asp-validation-for="Email"></span></div>
+            <div class="field"><label asp-for="Password"></label><input asp-for="Password" autocomplete="current-password" /><span asp-validation-for="Password"></span></div>
+            <label class="check"><input asp-for="RememberMe" /> Keep me signed in</label>
+            <button class="button gp-login-submit" type="submit">Sign in to management <gp-icon name="arrow" /></button>
+        </form>
+        <p class="gp-login-help">Need access? Contact your administrator or manager.</p>
+    </section>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

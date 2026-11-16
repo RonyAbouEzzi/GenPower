@@ -1,0 +1,5 @@
+{
+  "dotnet.defaultSolution": "GenPower.sln",
+  "dotnet.projects.enableFileBasedPrograms": false,
+  "dotnet.fileBasedApps.enableAutomaticDiscovery": false
+}

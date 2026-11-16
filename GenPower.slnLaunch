@@ -1,16 +1,16 @@
 [
   {
-    "Name": "GenPower (Client + Admin)",
+    "Name": "GenPower + DieselFlow",
     "Projects": [
       {
-        "Path": "src\\GenPower.Client\\GenPower.Client.csproj",
+        "Path": "src\\Genpower.clientapp\\Genpower.clientapp.csproj",
         "Action": "Start",
         "DebugTarget": "http"
       },
       {
-        "Path": "src\\GenPower.Admin\\GenPower.Admin.csproj",
+        "Path": "src\\diesel.adminapp\\diesel.adminapp.csproj",
         "Action": "Start",
-        "DebugTarget": "http"
+        "DebugTarget": "DieselFlow"
       }
     ]
   }

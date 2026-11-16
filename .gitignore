@@ -29,3 +29,8 @@ LOCAL-TESTING.md
 /scripts/Start-Services.ps1
 
 **/appsettings.Stripe.local.json
+
+# Python system-check runner caches
+**/__pycache__/
+*.pyc
+.pytest_cache/

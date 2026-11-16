@@ -1,0 +1,2 @@
+namespace DieselManagement.Web.Models;
+public static class Ui{public static string Q(decimal n)=>n.ToString("#,##0.###");public static string Money(decimal n)=>n.ToString("N2");public static string Rate(decimal n)=>n.ToString("0.####");public static string Badge(string status)=>status is "Delivered" or "Paid" or "Success" or "Active"?"good":status is "Cancelled" or "Rejected" or "Failed" or "Inactive"?"bad":status is "Pending" or "Assigned" or "Unpaid"?"pending":"neutral";}

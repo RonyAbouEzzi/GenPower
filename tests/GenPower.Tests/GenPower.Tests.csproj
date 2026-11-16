@@ -9,8 +9,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <ProjectReference Include="..\..\src\GenPower.Client\GenPower.Client.csproj" />
-    <ProjectReference Include="..\..\src\GenPower.Admin\GenPower.Admin.csproj" />
+    <ProjectReference Include="..\..\src\Genpower.clientapp\Genpower.clientapp.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

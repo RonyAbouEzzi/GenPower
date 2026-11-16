@@ -1,0 +1,9 @@
+using DieselManagement.Web.Reporting;
+using GenPower.Documents;
+namespace DieselManagement.Web.Controllers;
+[Authorize(Roles=Roles.Operators)]
+public sealed class ReportsController(DieselDbContext db,ReportReader reader,BusinessDocumentRenderer pdf):BusinessController(db)
+{
+    public async Task<IActionResult> Index(DateTime? from,DateTime? to,string? kind,string? customerId,string? status,string? format,CancellationToken ct){ReportPage report;try{report=await reader.ReadAsync(from,to,kind,string.IsNullOrWhiteSpace(customerId)?null:customerId,string.IsNullOrWhiteSpace(status)?null:status,ct);}catch(RuleException e){TempData["Error"]=e.Message;return RedirectToAction(nameof(Index));}var headers=new[]{"Date","Reference","Customer / responsible","Status","Litres","Net sales USD","Net receipts USD","Balance / remaining","Recorded cost USD"};var rows=report.Rows.Select(r=>new object[]{r.Date,r.Reference,r.Customer,r.Status,r.Litres,r.Sales,r.Payments,r.Balance,r.EstimatedCost}).ToArray();var note=report.Kind=="Inventory"?"Current stock snapshot; balance column shows reserved litres. Date filters apply to transaction reports.":report.Kind=="Demand forecast"?(report.Forecast?.Note??"")+" Balance column shows suggested replenishment litres compared with current available stock.":"Amounts reflect recorded transactions. Profit estimate is net sales less recorded fuel cost; it excludes salaries, transport and other overhead. Up to 10,000 records per export.";
+        if(format=="pdf")return File(pdf.Report(report.Kind,$"{report.From:dd MMM yyyy} – {report.To:dd MMM yyyy}",headers,rows,note),"application/pdf","dieselflow-report.pdf");if(format=="xlsx")return File(BusinessSpreadsheet.Export(report.Kind,headers,rows,note),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","dieselflow-report.xlsx");ViewBag.Customers=await Db.Set<Customer>().AsNoTracking().OrderBy(c=>c.Name).ToListAsync(ct);return View(report);}
+}

@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><ProjectReference Include="../../src/Genpower.clientapp/Genpower.clientapp.csproj"/><ProjectReference Include="../../src/diesel.adminapp/diesel.adminapp.csproj"/></ItemGroup></Project>
