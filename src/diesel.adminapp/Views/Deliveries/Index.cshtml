@@ -1,3 +1,62 @@
 @model Paged<Delivery>
-@{ViewData["Title"]="Deliveries";}
-<div class="page-head"><div><h1>Delivery schedule</h1><p>Prepare loads, track drivers and record the quantities delivered.</p></div><div class="actions">@if(!User.IsInRole(Roles.Driver)){<a class="button secondary" asp-action="Preparation">Warehouse preparation</a>}</div></div><section class="panel"><form method="get" class="filters"><div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search records…"/></div><div><label for="status">Status</label><select name="status" id="status"><option value="">All statuses</option>@foreach(var s in new[]{"Assigned","In Transit","Arrived","Delivered","Failed","Cancelled"}){<option selected="@(Context.Request.Query["status"]==s)">@s</option>}</select></div><button type="submit" class="button secondary">Apply</button><a asp-action="Index" class="text-button">Clear</a></form><div class="table-wrap"><table><thead><tr><th>Scheduled (UTC)</th><th>Delivery reference</th><th class="numeric">Planned</th><th class="numeric">Loaded</th><th class="numeric">Delivered</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var d in Model.Rows){<tr><td>@d.ScheduledAt.ToString("dd MMM yyyy HH:mm")</td><td>@d.Id[..8]<small>@(d.IsPrepared?"Loaded":"Awaiting warehouse")</small></td><td class="numeric">@Ui.Q(d.PlannedLitres) L</td><td class="numeric">@Ui.Q(d.LoadedLitres) L</td><td class="numeric">@Ui.Q(d.DeliveredLitres) L</td><td><span class="badge @Ui.Badge(d.Status)">@d.Status</span></td><td><a class="table-link" asp-action="Details" asp-route-id="@d.Id">Open →</a></td></tr>}</tbody></table></div>@if(Model.Rows.Count==0){<div class="empty"><h3>No deliveries match</h3><p>Scheduled deliveries appear here for the assigned driver and warehouse.</p></div>}<partial name="_Pager" model="@((Model.Page,Model.Pages,Model.Total))"/></section>
+@{
+    ViewData["Title"] = "Deliveries";
+    var driver = User.IsInRole(Roles.Driver);
+    var statuses = new[] { "Assigned", "In Transit", "Arrived", "Delivered", "Failed", "Cancelled" };
+}
+<div class="page-head">
+    <div>
+        <h1>@(driver ? "My deliveries" : "Delivery schedule")</h1>
+        <p>@(driver ? "Open an assigned delivery to see the stop and update its status." : "Prepare loads, track drivers and record deliveries.")</p>
+    </div>
+    @if (!driver)
+    {
+        <a class="button secondary" asp-action="Preparation">Warehouse preparation</a>
+    }
+</div>
+
+<section class="panel">
+    <form method="get" class="filters" aria-label="Filter deliveries">
+        <div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search deliveries" /></div>
+        <div>
+            <label for="status">Status</label>
+            <select name="status" id="status">
+                <option value="">All statuses</option>
+                @foreach (var status in statuses)
+                {
+                    <option selected="@(Context.Request.Query["status"] == status)">@status</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="button secondary">Apply</button>
+        <a asp-action="Index" class="text-button">Clear</a>
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><h3>No deliveries match</h3><p>Scheduled deliveries appear here for the assigned driver and warehouse.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="stack-table" aria-label="Delivery schedule">
+                <thead><tr><th scope="col">Delivery</th><th scope="col">Scheduled (UTC)</th><th class="numeric" scope="col">Planned</th><th class="numeric" scope="col">Loaded</th><th class="numeric" scope="col">Delivered</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+                <tbody>
+                    @foreach (var delivery in Model.Rows)
+                    {
+                        <tr>
+                            <td><a class="table-link" asp-action="Details" asp-route-id="@delivery.Id">@delivery.Id[..8]</a><small>@(delivery.IsPrepared ? "Loaded" : "Awaiting warehouse")</small></td>
+                            <td data-label="Scheduled (UTC)">@delivery.ScheduledAt.ToString("dd MMM yyyy HH:mm")</td>
+                            <td class="numeric" data-label="Planned">@Ui.Q(delivery.PlannedLitres) L</td>
+                            <td class="numeric" data-label="Loaded">@Ui.Q(delivery.LoadedLitres) L</td>
+                            <td class="numeric" data-label="Delivered">@Ui.Q(delivery.DeliveredLitres) L</td>
+                            <td class="stack-status"><span class="badge @Ui.Badge(delivery.Status)">@delivery.Status</span></td>
+                            <td class="row-action"><a class="table-link" asp-action="Details" asp-route-id="@delivery.Id" aria-label="Open delivery @delivery.Id[..8]">Open →</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="@((Model.Page, Model.Pages, Model.Total))" />
+</section>

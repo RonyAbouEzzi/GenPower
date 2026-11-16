@@ -1,3 +1,58 @@
 @model ScheduleForm
-@{ViewData["Title"]="Schedule delivery";}
-<div class="page-head"><div><h1>Schedule delivery</h1><p>Assign a driver, truck and loading quantity. All times are UTC.</p></div></div><section class="panel panel-pad form-panel"><form method="post"><div asp-validation-summary="ModelOnly"></div>@if(ViewBag.Order is DieselOrder order){<div class="notice info">@order.Number · @order.CustomerName · @Ui.Q(order.RemainingLitres) L remaining</div>}<input asp-for="OrderId" type="hidden"/><input asp-for="Version" type="hidden"/><div class="field"><label asp-for="TruckId">Truck</label><select asp-for="TruckId"><option value="">Choose…</option>@foreach(var item in (IReadOnlyList<DeliveryTruck>)ViewBag.Trucks){<option value="@item.Id">@item.PlateNumber</option>}</select><span asp-validation-for="TruckId"></span></div><div class="field"><label asp-for="DriverId">Driver</label><select asp-for="DriverId"><option value="">Choose…</option>@foreach(var item in (IReadOnlyList<DieselUser>)ViewBag.Drivers){<option value="@item.Id">@item.DisplayName</option>}</select><span asp-validation-for="DriverId"></span></div><div class="field"><label asp-for="Quantity">Planned load (litres)</label><input asp-for="Quantity" step="0.001" min="0.001"/><span asp-validation-for="Quantity"></span></div><div class="form-grid"><div class="field"><label asp-for="Start">Scheduled start (UTC)</label><input asp-for="Start" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}"/><span asp-validation-for="Start"></span></div><div class="field"><label asp-for="End">Scheduled end (UTC)</label><input asp-for="End" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}"/><span asp-validation-for="End"></span></div></div><div class="form-actions"><button type="submit" class="button">Schedule delivery</button><a class="button secondary" asp-action="Index">Cancel</a></div></form></section>
+@{ ViewData["Title"] = "Schedule delivery"; }
+
+@if (!string.IsNullOrWhiteSpace(Model.OrderId))
+{
+    <a class="back-link" asp-controller="Orders" asp-action="Details" asp-route-id="@Model.OrderId"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg> Order details</a>
+}
+<div class="page-head">
+    <div><h1>Schedule delivery</h1><p>Assign a truck, driver and delivery window.</p></div>
+</div>
+<section class="panel panel-pad form-panel">
+    <form method="post">
+        <div asp-validation-summary="ModelOnly"></div>
+        @if (ViewBag.Order is DieselOrder order)
+        {
+            <div class="notice info"><strong>@order.Number</strong> · @order.CustomerName · @Ui.Q(order.RemainingLitres) L remaining</div>
+        }
+        <input asp-for="OrderId" type="hidden" />
+        <input asp-for="Version" type="hidden" />
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="TruckId">Truck</label>
+                <select asp-for="TruckId">
+                    <option value="">Choose a truck</option>
+                    @foreach (var truck in (IReadOnlyList<DeliveryTruck>)ViewBag.Trucks)
+                    {
+                        <option value="@truck.Id">@truck.PlateNumber</option>
+                    }
+                </select>
+                <span asp-validation-for="TruckId"></span>
+            </div>
+            <div class="field">
+                <label asp-for="DriverId">Driver</label>
+                <select asp-for="DriverId">
+                    <option value="">Choose a driver</option>
+                    @foreach (var driver in (IReadOnlyList<DieselUser>)ViewBag.Drivers)
+                    {
+                        <option value="@driver.Id">@driver.DisplayName</option>
+                    }
+                </select>
+                <span asp-validation-for="DriverId"></span>
+            </div>
+        </div>
+        <div class="field">
+            <label asp-for="Quantity">Planned load (L)</label>
+            <input asp-for="Quantity" type="number" inputmode="decimal" min="0.001" step="0.001" asp-format="{0:0.###}" required />
+            <span asp-validation-for="Quantity"></span>
+        </div>
+        <div class="form-grid">
+            <div class="field"><label asp-for="Start">Scheduled start (UTC)</label><input asp-for="Start" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" /><span asp-validation-for="Start"></span></div>
+            <div class="field"><label asp-for="End">Scheduled end (UTC)</label><input asp-for="End" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" /><span asp-validation-for="End"></span></div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="button">Schedule delivery <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <a class="button secondary" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</section>

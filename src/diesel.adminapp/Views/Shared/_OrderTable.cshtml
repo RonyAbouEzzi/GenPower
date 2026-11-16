@@ -1,2 +1,27 @@
 @model IReadOnlyList<DieselOrder>
-<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Requested date</th><th class="numeric">Litres</th><th class="numeric">Order total</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var o in Model){<tr><td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">@o.Number</a><small>@o.Source</small></td><td>@o.CustomerName</td><td>@o.RequestedDate.ToString("dd MMM yyyy")</td><td class="numeric">@Ui.Q(o.ApprovedLitres>0?o.ApprovedLitres:o.RequestedLitres)</td><td class="numeric">@Ui.Money(o.Total) USD</td><td><span class="badge @Ui.Badge(o.Status)">@o.Status</span></td><td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">View →</a></td></tr>}</tbody></table></div>@if(Model.Count==0){<div class="empty"><h3>No orders to show</h3><p>Orders will appear here when they are placed or received from GenPower.</p></div>}
+@if (Model.Count == 0)
+{
+    <div class="empty"><h3>No orders to show</h3><p>Orders appear here when they are placed or received from GenPower.</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="stack-table" aria-label="Diesel orders">
+            <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Requested date</th><th class="numeric" scope="col">Litres</th><th class="numeric" scope="col">Order total</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+            <tbody>
+                @foreach (var order in Model)
+                {
+                    <tr>
+                        <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a><small>@order.Source</small></td>
+                        <td data-label="Customer">@order.CustomerName</td>
+                        <td data-label="Requested date">@order.RequestedDate.ToString("dd MMM yyyy")</td>
+                        <td class="numeric" data-label="Litres">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
+                        <td class="numeric" data-label="Order total">@Ui.Money(order.Total) USD</td>
+                        <td class="stack-status"><span class="badge @Ui.Badge(order.Status)">@order.Status</span></td>
+                        <td class="row-action"><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" aria-label="View @order.Number">View →</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

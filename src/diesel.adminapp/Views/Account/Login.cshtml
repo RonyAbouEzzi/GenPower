@@ -1,3 +1,26 @@
 @model LoginForm
-@{ViewData["Title"]="Sign in";}
-<section class="account-card"><span class="eyebrow">WELCOME BACK</span><h1>Sign in to DieselFlow</h1><p>Manage your supply, orders and deliveries.</p><form method="post"><input asp-for="ReturnUrl" type="hidden"/><div asp-validation-summary="ModelOnly"></div><div class="field"><label asp-for="Email">Email address</label><input asp-for="Email" autocomplete="username"/><span asp-validation-for="Email"></span></div><div class="field"><label asp-for="Password"></label><input asp-for="Password" autocomplete="current-password"/><span asp-validation-for="Password"></span></div><button type="submit" class="button">Sign in →</button></form><p class="account-switch">New customer? <a asp-action="Register">Create an account</a></p></section>
+@{ ViewData["Title"] = "Sign in"; }
+
+<section class="account-card">
+    <h1>Sign in to DieselFlow</h1>
+    <p>Use the email address linked to your account.</p>
+    <form method="post">
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div asp-validation-summary="ModelOnly"></div>
+        <div class="field">
+            <label asp-for="Email">Email address</label>
+            <input asp-for="Email" autocomplete="username" />
+            <span asp-validation-for="Email"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Password"></label>
+            <div class="password-field">
+                <input asp-for="Password" autocomplete="current-password" />
+                <button class="icon-button" type="button" data-password-toggle="Password" aria-label="Show password" hidden><svg class="icon" aria-hidden="true"><use href="#i-eye" /></svg></button>
+            </div>
+            <span asp-validation-for="Password"></span>
+        </div>
+        <button type="submit" class="button">Sign in <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></button>
+    </form>
+    <p class="account-switch">New customer? <a asp-action="Register">Create an account</a></p>
+</section>

@@ -1,6 +1,72 @@
 @model OrderForm
-@{ViewData["Title"]="Place an order";var price=ViewBag.Price as DieselPrice;var op=User.IsInRole(Roles.Admin)||User.IsInRole(Roles.Manager);}
-<div class="page-head"><div><h1>Place a diesel order</h1><p>Choose the quantity and address. Your supplier will review availability.</p></div></div><div class="split"><section class="panel panel-pad"><form method="post"><div asp-validation-summary="ModelOnly"></div>
-@if(op){<div class="field"><label asp-for="CustomerId">Customer</label><select asp-for="CustomerId" data-customer-select><option value="">Choose a direct customer…</option>@foreach(var c in (IReadOnlyList<Customer>)ViewBag.Customers){<option value="@c.Id">@c.Name</option>}</select><small class="help">Choose a customer to load their delivery addresses.</small></div>}else{<input asp-for="CustomerId" type="hidden"/>}
-<div class="field"><label asp-for="AddressId">Delivery address</label><select asp-for="AddressId"><option value="">Choose an address…</option>@foreach(var a in (IReadOnlyList<CustomerAddress>)ViewBag.Addresses){<option value="@a.Id">@a.Label · @a.Address</option>}</select><span asp-validation-for="AddressId"></span><small class="help"><a asp-controller="Customers" asp-action="Index">Manage delivery addresses →</a></small></div><div class="form-grid"><div class="field"><label asp-for="Quantity">Quantity (litres)</label><input asp-for="Quantity" step="0.001" data-order-quantity/><span asp-validation-for="Quantity"></span></div><div class="field"><label asp-for="RequestedDate">Requested delivery date</label><input asp-for="RequestedDate"/><span asp-validation-for="RequestedDate"></span></div></div><div class="form-actions"><button type="submit" class="button" disabled="@(price is null)">Place order →</button><a class="button secondary" asp-action="Index">Cancel</a></div></form></section><aside><section class="panel panel-pad"><span class="eyebrow">CURRENT SUPPLIER PRICE</span>@if(price is null){<h2>Ordering is not available yet</h2><p>The supplier needs to publish a diesel price first.</p>}else{<div class="amount">@Ui.Rate(price.PricePerLitre) <small>USD / litre</small></div><p>Delivery fee: @Ui.Money(price.DeliveryFee) USD</p><hr/><label>Estimated order total</label><div class="amount" data-order-total data-price="@price.PricePerLitre.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-fee="@price.DeliveryFee.ToString(System.Globalization.CultureInfo.InvariantCulture)"></div><p class="help">The price is preserved when your order is placed. Approval depends on available stock. Invoices reflect the quantity actually delivered.</p>}</section></aside></div>
-@section Scripts{<script>document.querySelector('[data-customer-select]')?.addEventListener('change',e=>location.href='/Orders/Create?customerId='+encodeURIComponent(e.target.value));</script>}
+@{
+    ViewData["Title"] = "Place an order";
+    var price = ViewBag.Price as DieselPrice;
+    var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var estimate = price is not null && Model.Quantity is > 0 and <= 2_000_000
+        ? Ui.Money(decimal.Round(Model.Quantity * price.PricePerLitre + price.DeliveryFee, 2, MidpointRounding.AwayFromZero)) + " USD"
+        : "—";
+}
+<a class="back-link" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg> Orders</a>
+<div class="page-head"><div><h1>Place a diesel order</h1><p>Choose your delivery address, quantity and requested date.</p></div></div>
+<form method="post" class="review-grid order-checkout">
+    <section class="panel panel-pad">
+        <h2>Delivery request</h2>
+        <div asp-validation-summary="ModelOnly"></div>
+        @if (op)
+        {
+            <div class="field">
+                <label asp-for="CustomerId">Customer</label>
+                <select asp-for="CustomerId" data-customer-url="@Url.Action("Create")">
+                    <option value="">Choose a direct customer</option>
+                    @foreach (var customer in (IReadOnlyList<Customer>)ViewBag.Customers)
+                    {
+                        <option value="@customer.Id">@customer.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="CustomerId"></span>
+                <small class="help">Choose a customer to load their delivery addresses.</small>
+            </div>
+        }
+        else
+        {
+            <input asp-for="CustomerId" type="hidden" />
+        }
+        <div class="field">
+            <label asp-for="AddressId">Delivery address</label>
+            <select asp-for="AddressId">
+                <option value="">Choose an address</option>
+                @foreach (var address in (IReadOnlyList<CustomerAddress>)ViewBag.Addresses)
+                {
+                    <option value="@address.Id">@address.Label · @address.Address</option>
+                }
+            </select>
+            <span asp-validation-for="AddressId"></span>
+            <small class="help"><a class="table-link" asp-controller="Customers" asp-action="Index">Manage delivery addresses →</a></small>
+        </div>
+        <div class="form-grid">
+            <div class="field"><label asp-for="Quantity">Quantity (L)</label><input asp-for="Quantity" type="number" inputmode="decimal" min="0.001" max="2000000" step="0.001" data-order-quantity /><span asp-validation-for="Quantity"></span></div>
+            <div class="field"><label asp-for="RequestedDate">Requested delivery date</label><input asp-for="RequestedDate" /><span asp-validation-for="RequestedDate"></span></div>
+        </div>
+    </section>
+    <aside class="panel panel-pad order-estimate">
+        <h2>Order estimate</h2>
+        @if (price is null)
+        {
+            <p class="notice info">Ordering opens when the supplier publishes a diesel price.</p>
+        }
+        else
+        {
+            <dl class="order-ledger-totals estimate-lines">
+                <div><dt>Diesel rate</dt><dd>@Ui.Rate(price.PricePerLitre) USD/L</dd></div>
+                <div><dt>Delivery fee</dt><dd>@Ui.Money(price.DeliveryFee) USD</dd></div>
+            </dl>
+            <strong class="amount" data-order-total data-price="@Ui.InputNumber(price.PricePerLitre)" data-fee="@Ui.InputNumber(price.DeliveryFee)" aria-live="polite">@estimate</strong>
+            <p class="help">The supplier reviews stock before approving. Invoices reflect the fuel delivered.</p>
+        }
+        <div class="form-actions">
+            <button type="submit" class="button" disabled="@(price is null)">Place order <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></button>
+            <a class="button secondary" asp-action="Index">Cancel</a>
+        </div>
+    </aside>
+</form>

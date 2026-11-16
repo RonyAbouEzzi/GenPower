@@ -1,7 +1,120 @@
 @model DeliveryDetails
-@{var d=Model.Delivery;var o=Model.Order;ViewData["Title"]="Delivery "+d.Id[..8];var op=User.IsInRole(Roles.Admin)||User.IsInRole(Roles.Manager);var warehouse=User.IsInRole(Roles.Warehouse);var driver=User.IsInRole(Roles.Driver);}
-<div class="page-head"><div><span class="eyebrow">@o.Number</span><h1>Delivery @d.Id[..8]</h1><p>@d.ScheduledAt.ToString("dd MMM yyyy HH:mm") – @d.ScheduledUntil.ToString("HH:mm") UTC</p></div><div class="actions"><span class="badge @Ui.Badge(d.Status)">@d.Status</span><a class="button secondary" asp-action="Index">All deliveries</a></div></div><div class="split"><section class="panel panel-pad"><h2>Delivery details</h2><dl class="detail-grid"><div><dt>Customer</dt><dd>@o.CustomerName</dd></div><div><dt>Contact</dt><dd><a href="tel:@o.ContactNumber">@o.ContactNumber</a></dd></div><div class="wide"><dt>Delivery address</dt><dd>@o.DeliveryAddress</dd></div><div><dt>Truck</dt><dd>@Model.Truck.PlateNumber · @Ui.Q(Model.Truck.CapacityLitres) L capacity</dd></div><div><dt>Driver</dt><dd>@Model.Driver</dd></div><div><dt>Planned quantity</dt><dd>@Ui.Q(d.PlannedLitres) L</dd></div><div><dt>Loaded quantity</dt><dd>@Ui.Q(d.LoadedLitres) L</dd></div><div><dt>Actually delivered</dt><dd>@Ui.Q(d.DeliveredLitres) L</dd></div><div><dt>Awaiting physical return</dt><dd>@Ui.Q(d.AwaitingReturnLitres) L</dd></div><div><dt>Returned</dt><dd>@Ui.Q(d.ReturnedLitres) L</dd></div><div><dt>Preparation</dt><dd>@(d.IsPrepared?"Loaded and ready":"Awaiting warehouse loading")</dd></div><div class="wide"><dt>Driver notes</dt><dd>@(string.IsNullOrWhiteSpace(d.Notes)?"No notes recorded.":d.Notes)</dd></div></dl></section><aside>
-@if((op||warehouse)&&d.Status=="Assigned"&&!d.IsPrepared){<section class="panel panel-pad"><h2>Prepare delivery</h2><p>Record @Ui.Q(d.PlannedLitres) litres physically loaded onto @Model.Truck.PlateNumber. This transfers stock from the tank to the truck.</p><form method="post" asp-action="Prepare" data-confirm="Confirm this quantity has physically been loaded onto the truck?"><input name="id" value="@d.Id" type="hidden"/><input name="version" value="@d.Version" type="hidden"/><button type="submit" class="button">Confirm loaded &amp; ready</button></form></section>}
-@if(driver&&d.Status is "Assigned" or "In Transit" or "Arrived"){<section class="panel panel-pad"><h2>Update delivery</h2><form method="post" asp-action="Progress"><input name="id" value="@d.Id" type="hidden"/><input name="version" value="@d.Version" type="hidden"/><div class="field"><label for="deliveryStatus">Next status</label><select name="status" id="deliveryStatus">@if(d.Status=="Assigned"&&d.IsPrepared){<option>In Transit</option>}@if(d.Status=="In Transit"){<option>Arrived</option>}@if(d.Status=="Arrived"){<option>Delivered</option>}<option>Failed</option></select></div><div class="field"><label for="delivered">Actual delivered quantity (litres)</label><input name="delivered" id="delivered" type="number" step="0.001" min="0" max="@d.LoadedLitres" value="@d.LoadedLitres"/><small class="help">Used when completing the delivery. Enter what was actually received.</small></div><div class="field"><label for="notes">Notes / failure reason</label><textarea name="notes" id="notes" maxlength="500"></textarea></div><button type="submit" class="button">Save delivery update</button></form></section>}
-@if((op||warehouse)&&d.AwaitingReturnLitres>0&&d.Status is "Delivered" or "Failed"){<section class="panel panel-pad"><h2>Record physical return</h2><p>@Ui.Q(d.AwaitingReturnLitres) L remains on the truck. Record its return only after it has been unloaded back into the original tank.</p><form asp-action="Return" method="post" data-confirm="Confirm the remaining fuel has physically returned to the tank?"><input name="id" value="@d.Id" type="hidden"/><input name="version" value="@d.Version" type="hidden"/><div class="field"><label for="returnReason">Return reason</label><textarea id="returnReason" name="reason" required maxlength="500"></textarea></div><button type="submit" class="button">Confirm returned fuel</button></form></section>}
-</aside></div>
+@{
+    var delivery = Model.Delivery;
+    var order = Model.Order;
+    var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var warehouse = User.IsInRole(Roles.Warehouse);
+    var driver = User.IsInRole(Roles.Driver);
+    var canPrepare = (op || warehouse) && delivery.Status == "Assigned" && !delivery.IsPrepared;
+    var canUpdate = driver && delivery.Status is "Assigned" or "In Transit" or "Arrived";
+    var finished = delivery.Status is "Delivered" or "Failed";
+    var canReturn = (op || warehouse) && delivery.AwaitingReturnLitres > 0 && finished;
+    var hasAction = canPrepare || canUpdate || canReturn;
+    ViewData["Title"] = "Delivery " + delivery.Id[..8];
+}
+<a class="back-link" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg> Deliveries</a>
+<div class="page-head">
+    <div>
+        <h1>Delivery @delivery.Id[..8]</h1>
+        <p>@order.Number · @delivery.ScheduledAt.ToString("dd MMM yyyy HH:mm")–@delivery.ScheduledUntil.ToString("HH:mm") UTC</p>
+    </div>
+    <span class="badge @Ui.Badge(delivery.Status)">@delivery.Status</span>
+</div>
+
+<div class="@(hasAction ? "review-grid" : "")">
+    <div>
+        <section class="panel panel-pad">
+            <h2 class="stop-title"><svg class="icon" aria-hidden="true"><use href="#i-pin" /></svg> @order.CustomerName</h2>
+            <p class="delivery-address">@order.DeliveryAddress</p>
+            <div class="actions">
+                @if (!string.IsNullOrWhiteSpace(order.ContactNumber))
+                {
+                    <a class="button secondary small" href="tel:@order.ContactNumber">Call @order.ContactNumber</a>
+                }
+                @if (order.Latitude.HasValue && order.Longitude.HasValue)
+                {
+                    <a class="button secondary small" href="@Ui.MapUrl(order.Latitude.Value, order.Longitude.Value)" target="_blank" rel="noopener">Open map ↗</a>
+                }
+            </div>
+            <dl class="quantity-grid delivery-numbers">
+                <div><dt>Planned</dt><dd><strong>@Ui.Q(delivery.PlannedLitres)</strong> L</dd></div>
+                <div><dt>Loaded</dt><dd><strong>@Ui.Q(delivery.LoadedLitres)</strong> L</dd></div>
+                <div class="emphasized"><dt>Delivered</dt><dd><strong>@Ui.Q(delivery.DeliveredLitres)</strong> L</dd></div>
+            </dl>
+            <dl class="detail-grid">
+                <div><dt>Truck</dt><dd>@Model.Truck.PlateNumber · @Ui.Q(Model.Truck.CapacityLitres) L capacity</dd></div>
+                <div><dt>Driver</dt><dd>@Model.Driver</dd></div>
+                <div><dt>@(finished ? "Awaiting physical return" : "Fuel on this truck")</dt><dd>@Ui.Q(delivery.AwaitingReturnLitres) L</dd></div>
+                <div><dt>Returned</dt><dd>@Ui.Q(delivery.ReturnedLitres) L</dd></div>
+                @if (!delivery.IsPrepared && delivery.Status == "Assigned")
+                {
+                    <div class="wide"><dt>Preparation</dt><dd>Awaiting warehouse loading</dd></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(delivery.Notes))
+                {
+                    <div class="wide"><dt>Driver notes</dt><dd>@delivery.Notes</dd></div>
+                }
+            </dl>
+        </section>
+    </div>
+    @if (hasAction)
+    {
+        <aside class="driver-action">
+            @if (canPrepare)
+            {
+                <section class="panel panel-pad">
+                    <h2>Prepare delivery</h2>
+                    <p class="panel-copy">Confirm that @Ui.Q(delivery.PlannedLitres) L was loaded onto truck <strong>@Model.Truck.PlateNumber</strong>. This records a stock transfer from the tank to the truck.</p>
+                    <form method="post" asp-action="Prepare" data-confirm="Confirm this quantity has physically been loaded onto the truck?">
+                        <input name="id" value="@delivery.Id" type="hidden" />
+                        <input name="version" value="@delivery.Version" type="hidden" />
+                        <button type="submit" class="button">Confirm loaded &amp; ready</button>
+                    </form>
+                </section>
+            }
+            @if (canUpdate)
+            {
+                <section class="panel panel-pad">
+                    <h2>Update delivery</h2>
+                    <form method="post" asp-action="Progress" data-delivery-update>
+                        <input name="id" value="@delivery.Id" type="hidden" />
+                        <input name="version" value="@delivery.Version" type="hidden" />
+                        <div class="field">
+                            <label for="deliveryStatus">Next status</label>
+                            <select name="status" id="deliveryStatus">
+                                @if (delivery.Status == "Assigned" && delivery.IsPrepared) { <option>In Transit</option> }
+                                @if (delivery.Status == "In Transit") { <option>Arrived</option> }
+                                @if (delivery.Status == "Arrived") { <option>Delivered</option> }
+                                <option>Failed</option>
+                            </select>
+                        </div>
+                        <div class="field" data-delivered-field>
+                            <label for="delivered">Actual delivered quantity (L)</label>
+                            <input name="delivered" id="delivered" type="number" inputmode="decimal" step="0.001" min="0" max="@Ui.InputNumber(delivery.LoadedLitres)" value="@Ui.InputNumber(delivery.LoadedLitres)" />
+                            <small class="help">Enter the litres the customer received.</small>
+                            <p class="delivery-progress-note" data-load-preview role="status" hidden></p>
+                        </div>
+                        <div class="field">
+                            <label for="notes" data-delivery-label>Notes / failure reason</label>
+                            <textarea name="notes" id="notes" maxlength="500"></textarea>
+                        </div>
+                        <button type="submit" class="button">Save delivery update</button>
+                    </form>
+                </section>
+            }
+            @if (canReturn)
+            {
+                <section class="panel panel-pad stock-preview">
+                    <h2>Record physical return</h2>
+                    <div class="notice warning return-banner"><strong>@Ui.Q(delivery.AwaitingReturnLitres) L</strong> remains on truck @Model.Truck.PlateNumber. Unload the fuel into the original tank before confirming.</div>
+                    <form asp-action="Return" method="post" data-confirm="Confirm the remaining fuel has physically returned to the tank?">
+                        <input name="id" value="@delivery.Id" type="hidden" />
+                        <input name="version" value="@delivery.Version" type="hidden" />
+                        <div class="field"><label for="returnReason">Return reason</label><textarea id="returnReason" name="reason" required maxlength="500"></textarea></div>
+                        <button type="submit" class="button"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg> Confirm returned fuel</button>
+                    </form>
+                </section>
+            }
+        </aside>
+    }
+</div>

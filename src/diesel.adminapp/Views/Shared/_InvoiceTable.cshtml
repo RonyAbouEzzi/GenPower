@@ -1,2 +1,27 @@
 @model IReadOnlyList<Invoice>
-<div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Due date</th><th class="numeric">Total USD</th><th class="numeric">Balance USD</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var i in Model){<tr><td><a class="table-link" asp-controller="Billing" asp-action="Details" asp-route-id="@i.Id">@i.Number</a><small>@i.CreatedAt.ToString("dd MMM yyyy")</small></td><td>@i.CustomerName</td><td>@i.DueAt.ToString("dd MMM yyyy")</td><td class="numeric">@Ui.Money(i.Total)</td><td class="numeric">@Ui.Money(i.BalanceDue)</td><td><span class="badge @Ui.Badge(i.Status)">@i.Status</span></td><td><a class="table-link" asp-controller="Billing" asp-action="Pdf" asp-route-id="@i.Id">PDF ↓</a></td></tr>}</tbody></table></div>@if(Model.Count==0){<div class="empty"><h3>No invoices yet</h3><p>An invoice is issued when an actual delivery is recorded.</p></div>}
+@if (Model.Count == 0)
+{
+    <div class="empty"><h3>No invoices yet</h3><p>Invoices are issued after a delivery is recorded.</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="stack-table" aria-label="Delivery invoices">
+            <thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Due date</th><th class="numeric" scope="col">Total USD</th><th class="numeric" scope="col">Balance USD</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+            <tbody>
+                @foreach (var invoice in Model)
+                {
+                    <tr>
+                        <td><a class="table-link" asp-controller="Billing" asp-action="Details" asp-route-id="@invoice.Id">@invoice.Number</a><small>@invoice.CreatedAt.ToString("dd MMM yyyy")</small></td>
+                        <td data-label="Customer">@invoice.CustomerName</td>
+                        <td data-label="Due date">@invoice.DueAt.ToString("dd MMM yyyy")</td>
+                        <td class="numeric" data-label="Total USD">@Ui.Money(invoice.Total)</td>
+                        <td class="numeric" data-label="Balance USD">@Ui.Money(invoice.BalanceDue)</td>
+                        <td class="stack-status"><span class="badge @Ui.Badge(invoice.Status)">@invoice.Status</span></td>
+                        <td class="row-action"><a class="table-link" asp-controller="Billing" asp-action="Pdf" asp-route-id="@invoice.Id" aria-label="Download @invoice.Number PDF">PDF ↓</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
