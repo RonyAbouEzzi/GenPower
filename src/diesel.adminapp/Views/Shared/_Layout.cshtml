@@ -1,18 +1,169 @@
-@{var signed=User.Identity?.IsAuthenticated==true;var op=User.IsInRole(Roles.Admin)||User.IsInRole(Roles.Manager);var warehouse=User.IsInRole(Roles.Warehouse);var driver=User.IsInRole(Roles.Driver);var customer=User.IsInRole(Roles.Customer);var current=ViewContext.RouteData.Values["controller"]?.ToString();string Active(string c)=>current==c?"active":"";var role=User.FindFirstValue(ClaimTypes.Role)??"";}
-<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>@ViewData["Title"] · DieselFlow</title><link rel="icon" href="~/images/mark.svg" type="image/svg+xml"/><link rel="stylesheet" href="~/css/dieselflow.css" asp-append-version="true"/></head>
-<body class="@(signed?"workspace":"account-page")">
-@if(signed){<aside class="sidebar" id="sidebar"><a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-symbol">D<span>F</span></span><span>Diesel<span class="brand-light">Flow</span><small>SUPPLY &amp; LOGISTICS</small></span></a><div class="nav-caption">WORKSPACE</div><nav aria-label="Main navigation"><a class="@Active("Home")" asp-controller="Home" asp-action="Index"><span>◫</span> Overview</a>
-@if(op||customer){<a class="@Active("Orders")" asp-controller="Orders" asp-action="Index"><span>▤</span> Orders</a>}
-@if(op||warehouse){<a class="@Active("Inventory")" asp-controller="Inventory" asp-action="Index"><span>▥</span> Inventory</a>}
-@if(op||warehouse||driver){<a class="@Active("Deliveries")" asp-controller="Deliveries" asp-action="Index"><span>↗</span> Deliveries</a>}
-@if(op){<a class="@Active("Trucks")" asp-controller="Trucks" asp-action="Index"><span>▰</span> Fleet</a><a class="@Active("Pricing")" asp-controller="Pricing" asp-action="Index"><span>＄</span> Pricing</a>}
-@if(op||customer){<a class="@Active("Customers")" asp-controller="Customers" asp-action="Index"><span>◎</span> @(customer?"Delivery addresses":"Customers")</a><a class="@Active("Billing")" asp-controller="Billing" asp-action="Index"><span>▧</span> Invoices &amp; payments</a>}
-@if(op){<div class="nav-caption">BUSINESS</div><a class="@Active("Reports")" asp-controller="Reports" asp-action="Index"><span>▥</span> Reports &amp; forecasts</a><a class="@Active("System")" asp-controller="System" asp-action="Audit"><span>◷</span> Activity log</a>}
-@if(User.IsInRole(Roles.Admin)){<a class="@Active("Employees")" asp-controller="Employees" asp-action="Index"><span>♧</span> Team accounts</a><a asp-controller="System" asp-action="Messages"><span>⇄</span> Message activity</a>}
-</nav><div class="sidebar-foot"><span class="connection-dot"></span> Lebanon operations<small>Independent diesel distribution</small></div></aside><div class="mobile-shade" id="shade"></div><div class="main-wrap"><header class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">☰</button><div class="breadcrumb">DieselFlow <span>/</span> @ViewData["Title"]</div><div class="topbar-actions"><a class="notification-link" asp-controller="Home" asp-action="Notifications" title="Notifications">◉<span class="live-dot" id="live-dot"></span></a><a class="account-link" asp-controller="Account" asp-action="Profile"><span class="avatar">@((User.Identity?.Name??"U")[0].ToString().ToUpper())</span><span>@User.Identity?.Name<small>@(role==Roles.Warehouse?"Warehouse employee":role==Roles.Driver?"Delivery driver":role)</small></span></a><form asp-controller="Account" asp-action="Logout" method="post"><button class="text-button" type="submit">Sign out</button></form></div></header><main id="main" class="content">
-@if(TempData["Success"] is string success){<div role="status" class="notice success">@success</div>}@if(TempData["Error"] is string error){<div role="alert" class="notice error">@error</div>}
-@RenderBody()</main><footer class="page-footer"><span>DieselFlow · Supply management</span><span>All operational times in UTC</span></footer></div>}
-else{<main class="account-shell"><a class="brand account-brand" asp-controller="Account" asp-action="Login"><span class="brand-symbol">DF</span><span>DieselFlow<small>DIESEL SUPPLY · LEBANON</small></span></a>@RenderBody()<p class="account-footer">Reliable supply. Clear records.</p></main>}
+@{
+    var signed = User.Identity?.IsAuthenticated == true;
+    var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var warehouse = User.IsInRole(Roles.Warehouse);
+    var driver = User.IsInRole(Roles.Driver);
+    var customer = User.IsInRole(Roles.Customer);
+    var admin = User.IsInRole(Roles.Admin);
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+    var name = User.Identity?.Name ?? "";
+    var accountForm = controller == "Account" && (action == "Login" || action == "Register");
+    string? Current(string target, string? targetAction = null) =>
+        controller == target && (targetAction is null || action == targetAction) ? "page" : null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · DieselFlow</title>
+    <link rel="icon" href="~/images/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/dieselflow.css" asp-append-version="true" />
+</head>
+<body class="@(signed ? "workspace" : "account-page")">
+<partial name="_Icons" />
+@if (signed)
+{
+    <a class="skip-link" href="#main">Skip to content</a>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-symbol" aria-hidden="true">DF</span>
+                <span>DieselFlow<small>Supply &amp; logistics</small></span>
+            </a>
+            <button type="button" class="icon-button drawer-close" id="menu-close" aria-label="Close navigation">
+                <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
+        </div>
+        <nav aria-label="Main navigation">
+            <div class="nav-caption">Operations</div>
+            <a aria-current="@Current("Home", "Index")" asp-controller="Home" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-overview" /></svg> Overview</a>
+            @if (op || customer)
+            {
+                <a aria-current="@Current("Orders")" asp-controller="Orders" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg> Orders</a>
+            }
+            @if (op || warehouse || driver)
+            {
+                <a aria-current="@Current("Deliveries")" asp-controller="Deliveries" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-truck" /></svg> Deliveries</a>
+            }
+            @if (op)
+            {
+                <a aria-current="@Current("Trucks")" asp-controller="Trucks" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg> Fleet</a>
+            }
+            @if (op || warehouse)
+            {
+                <div class="nav-caption">@(op ? "Stock & pricing" : "Stock")</div>
+                <a aria-current="@Current("Inventory")" asp-controller="Inventory" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-drop" /></svg> Inventory</a>
+                @if (op)
+                {
+                    <a aria-current="@Current("Pricing")" asp-controller="Pricing" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-wallet" /></svg> Pricing</a>
+                }
+            }
+            @if (op || customer)
+            {
+                <div class="nav-caption">@(op ? "Customers & billing" : "My account")</div>
+                <a aria-current="@Current("Customers")" asp-controller="Customers" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg> @(customer ? "Delivery addresses" : "Customers")</a>
+                <a aria-current="@Current("Billing")" asp-controller="Billing" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg> Invoices &amp; payments</a>
+            }
+            @if (op)
+            {
+                <div class="nav-caption">Reporting &amp; administration</div>
+                <a aria-current="@Current("Reports")" asp-controller="Reports" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg> Reports &amp; forecasts</a>
+                <a aria-current="@Current("System", "Audit")" asp-controller="System" asp-action="Audit"><svg class="icon" aria-hidden="true"><use href="#i-activity" /></svg> Activity log</a>
+            }
+            @if (admin)
+            {
+                <a aria-current="@Current("Employees")" asp-controller="Employees" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg> Team accounts</a>
+                <a aria-current="@Current("System", "Messages")" asp-controller="System" asp-action="Messages"><svg class="icon" aria-hidden="true"><use href="#i-mail" /></svg> Message activity</a>
+            }
+        </nav>
+        <div class="sidebar-foot">
+            <span class="workspace-indicator" aria-hidden="true"><svg class="icon"><use href="#i-drop" /></svg></span>
+            <div><strong>Lebanon operations</strong><small>Diesel supply</small></div>
+        </div>
+    </aside>
+    <div class="mobile-shade" id="shade" aria-hidden="true"></div>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="icon-button menu-toggle" id="menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+                <svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg>
+            </button>
+            <div class="breadcrumb">DieselFlow <span aria-hidden="true">/</span> <strong>@ViewData["Title"]</strong></div>
+            <div class="topbar-actions">
+                <label class="page-search" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+                    <span class="visually-hidden">Filter rows on this page</span>
+                    <input id="page-search" type="search" placeholder="Filter this page" autocomplete="off" />
+                </label>
+                <span class="live-status" id="live-status" role="status"><span class="live-dot"></span><span id="live-label">Connecting</span></span>
+                <a class="icon-button notification-link" asp-controller="Home" asp-action="Notifications" aria-label="Notifications" aria-current="@Current("Home", "Notifications")" title="Notifications">
+                    <svg class="icon" aria-hidden="true"><use href="#i-bell" /></svg>
+                </a>
+                <a class="account-link" asp-controller="Account" asp-action="Profile" aria-label="Profile" title="@name">
+                    <span class="avatar" aria-hidden="true">@(name.Length > 0 ? name[..1].ToUpperInvariant() : "U")</span>
+                    <span class="account-identity"><strong>@(role == Roles.Warehouse ? "Warehouse" : role == Roles.Driver ? "Driver" : role)</strong><small>@name</small></span>
+                </a>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button class="icon-button" type="submit" aria-label="Sign out" title="Sign out"><svg class="icon" aria-hidden="true"><use href="#i-logout" /></svg></button>
+                </form>
+            </div>
+        </header>
+        <main id="main" class="content" tabindex="-1">
+            @if (TempData["Success"] is string success)
+            {
+                <div role="status" class="notice success">@success</div>
+            }
+            @if (TempData["Error"] is string error)
+            {
+                <div role="alert" class="notice error">@error</div>
+            }
+            @RenderBody()
+        </main>
+        <footer class="page-footer"><span>DieselFlow</span><span>Operational times in UTC</span></footer>
+    </div>
+}
+else
+{
+    <div class="auth-layout @(accountForm ? "auth-split" : "")">
+        @if (accountForm)
+        {
+            <aside class="auth-story">
+                <div class="auth-story-inner">
+                    <a class="brand" asp-controller="Account" asp-action="Login">
+                        <span class="brand-symbol" aria-hidden="true">DF</span>
+                        <span>DieselFlow<small>Supply &amp; logistics</small></span>
+                    </a>
+                    <div class="auth-story-text">
+                        <p class="eyebrow">Diesel supply · Lebanon</p>
+                        <h2>From tank<br />to delivery.</h2>
+                        <p>Manage diesel orders, track deliveries and keep payment records in one place.</p>
+                    </div>
+                    <div class="auth-illustration" aria-hidden="true">
+                        <svg class="auth-truck"><use href="#i-truck" /></svg>
+                    </div>
+                </div>
+            </aside>
+        }
+        <main class="account-shell" id="main">
+            <a class="brand account-brand" asp-controller="Account" asp-action="Login">
+                <span class="brand-symbol" aria-hidden="true">DF</span>
+                <span>DieselFlow<small>Supply &amp; logistics</small></span>
+            </a>
+            @RenderBody()
+        </main>
+    </div>
+}
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script src="~/lib/jquery/dist/jquery.min.js"></script><script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script><script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
-@if(signed){<script src="~/lib/signalr/signalr.min.js"></script>}<script src="~/js/dieselflow.js" asp-append-version="true"></script>@await RenderSectionAsync("Scripts",required:false)</body></html>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+<script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+@if (signed)
+{
+    <script src="~/lib/signalr/signalr.min.js"></script>
+}
+<script src="~/js/dieselflow.js" asp-append-version="true" defer></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,7 +1,163 @@
 @model InvoiceDetails
-@{var i=Model.Invoice;ViewData["Title"]=i.Number;var op=User.IsInRole(Roles.Admin)||User.IsInRole(Roles.Manager);}
-<div class="page-head"><div><h1>Invoice @i.Number</h1><p>Issued for the actual quantity delivered on order @Model.Order.Number.</p></div><div class="actions"><a class="button secondary" asp-action="Index">All invoices</a><a class="button" asp-action="Pdf" asp-route-id="@i.Id">Download PDF ↓</a></div></div>
-<section class="invoice-sheet"><header class="invoice-header"><div><h2>DieselFlow</h2><small>Diesel supply · Lebanon</small></div><div class="right"><h2>INVOICE</h2><small>@i.Number</small><p><span class="badge @Ui.Badge(i.Status)">@i.Status</span></p></div></header><dl class="detail-grid"><div><dt>BILL TO</dt><dd><strong>@i.CustomerName</strong><br/>@i.DeliveryAddress<br/>@Model.Order.ContactNumber</dd></div><div><dt>INVOICE DETAILS</dt><dd>Issued @i.CreatedAt.ToString("dd MMM yyyy")<br/>Due @i.DueAt.ToString("dd MMM yyyy")<br/>Order @Model.Order.Number</dd></div></dl><div class="table-wrap"><table><thead><tr><th>Description</th><th class="numeric">Litres</th><th class="numeric">Rate USD</th><th class="numeric">Amount USD</th></tr></thead><tbody><tr><td>Delivered diesel</td><td class="numeric">@Ui.Q(i.QuantityLitres)</td><td class="numeric">@Ui.Rate(i.PricePerLitre)</td><td class="numeric">@Ui.Money(i.Total-i.DeliveryFee)</td></tr><tr><td>Delivery fee</td><td></td><td></td><td class="numeric">@Ui.Money(i.DeliveryFee)</td></tr></tbody></table></div><div class="invoice-total"><div><span>Invoice total</span><strong>@Ui.Money(i.Total) USD</strong></div><div><span>Credits / refunds</span><span>@Ui.Money(i.CreditedAmount) USD</span></div><div><span>Net paid</span><span>@Ui.Money(i.PaidAmount) USD</span></div><div class="grand"><span>Balance due</span><span>@Ui.Money(i.BalanceDue) USD</span></div>@if(i.UsdToLbp>0){<div class="muted"><span>Indicative LBP</span><span>@Ui.Q(decimal.Round(i.BalanceDue*i.UsdToLbp)) LBP</span></div>}</div><p class="help">Agreed rates are preserved. Payment simulation is for testing and does not charge a bank card.</p></section>
-<div class="grid-two">@if(i.BalanceDue>0){<section class="panel panel-pad"><h2>Record a payment</h2><form asp-action="Pay" method="post"><input name="id" value="@i.Id" type="hidden"/><input name="attempt" value="@Guid.NewGuid()" type="hidden"/><div class="field"><label for="amount">Amount (USD)</label><input name="amount" id="amount" type="number" step="0.01" min="0.01" max="@i.BalanceDue" value="@i.BalanceDue" required/></div><div class="form-grid"><div class="field"><label for="method">Method</label><select name="method" id="method"><option>Simulation</option>@if(op){<option>Cash</option>}</select></div><div class="field"><label for="outcome">Simulated result</label><select name="outcome" id="outcome"><option>Success</option><option>Failed</option><option>Pending</option></select></div></div><div class="field"><label for="note">Note (optional)</label><input name="note" id="note" maxlength="500"/></div><button class="button" type="submit">Record payment</button></form></section>}
-@if(op&&i.PaidAmount>0){<section class="panel panel-pad"><h2>Credit and refund</h2><p>A refund records a credit against the invoice and reduces the net amount paid. The issued total stays unchanged.</p><form asp-action="Refund" method="post" data-confirm="Record this credit and refund?"><input name="id" value="@i.Id" type="hidden"/><input name="attempt" value="@Guid.NewGuid()" type="hidden"/><div class="field"><label for="refundAmount">Refund amount (USD)</label><input name="amount" id="refundAmount" type="number" min="0.01" max="@i.PaidAmount" step="0.01" required/></div><div class="field"><label for="refundReason">Reason</label><textarea name="reason" id="refundReason" maxlength="500" required></textarea></div><button class="button danger" type="submit">Record refund</button></form></section>}</div>
-<section class="panel"><div class="panel-title"><h2>Payment ledger</h2></div><div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Method / type</th><th class="numeric">Amount USD</th><th>Outcome</th><th></th></tr></thead><tbody>@foreach(var p in Model.Payments){<tr><td>@p.CreatedAt.ToString("dd MMM yyyy HH:mm")<small>@p.AttemptId</small></td><td>@p.Method · @p.Kind</td><td class="numeric">@Ui.Money(p.Amount)</td><td><span class="badge @Ui.Badge(p.Outcome)">@p.Outcome</span></td><td>@if(p.Outcome=="Pending"){<form asp-action="Confirm" method="post" class="actions"><input name="id" value="@i.Id" type="hidden"/><input name="paymentId" value="@p.Id" type="hidden"/><select name="outcome" aria-label="Resolve pending payment"><option>Success</option><option>Failed</option></select><button type="submit" class="button secondary small">Confirm result</button></form>}</td></tr>}</tbody></table></div>@if(Model.Payments.Count==0){<div class="empty">No payment attempts yet.</div>}</section>
+@{
+    var invoice = Model.Invoice;
+    var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var pendingAmount = Model.Payments.Where(p => p.Kind == "Payment" && p.Outcome == "Pending").Sum(p => p.Amount);
+    var availableForPayment = Math.Max(0, invoice.BalanceDue - pendingAmount);
+    ViewData["Title"] = invoice.Number;
+}
+<a class="back-link" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg> Invoices</a>
+<div class="page-head">
+    <div>
+        <h1>Delivery invoice</h1>
+        <p>@invoice.Number · <a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@Model.Order.Id">@Model.Order.Number</a></p>
+    </div>
+    <a class="button" asp-action="Pdf" asp-route-id="@invoice.Id"><svg class="icon" aria-hidden="true"><use href="#i-download" /></svg> Download PDF</a>
+</div>
+
+<div class="invoice-grid">
+    <div>
+        <article class="invoice-sheet" aria-label="Invoice @invoice.Number">
+            <header class="invoice-header">
+                <div class="brand"><span class="brand-symbol" aria-hidden="true">DF</span> DieselFlow</div>
+                <div class="right">
+                    <h2>@invoice.Number</h2>
+                    <p><span class="badge @Ui.Badge(invoice.Status)">@invoice.Status</span></p>
+                </div>
+            </header>
+            <dl class="detail-grid">
+                <div><dt>Bill to</dt><dd><strong>@invoice.CustomerName</strong><br />@invoice.DeliveryAddress<br />@Model.Order.ContactNumber</dd></div>
+                <div><dt>Invoice dates</dt><dd>Issued @invoice.CreatedAt.ToString("dd MMM yyyy")<br />Due @invoice.DueAt.ToString("dd MMM yyyy")</dd></div>
+            </dl>
+            <div class="table-wrap">
+                <table aria-label="Invoice line items">
+                    <thead><tr><th scope="col">Description</th><th class="numeric" scope="col">Litres</th><th class="numeric" scope="col">Rate USD/L</th><th class="numeric" scope="col">Amount USD</th></tr></thead>
+                    <tbody>
+                        <tr><td>Delivered diesel</td><td class="numeric">@Ui.Q(invoice.QuantityLitres)</td><td class="numeric">@Ui.Rate(invoice.PricePerLitre)</td><td class="numeric">@Ui.Money(invoice.Total - invoice.DeliveryFee)</td></tr>
+                        <tr><td>Delivery fee</td><td></td><td></td><td class="numeric">@Ui.Money(invoice.DeliveryFee)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="invoice-total">
+                <div><span>Invoice total</span><strong>@Ui.Money(invoice.Total) USD</strong></div>
+                @if (invoice.CreditedAmount > 0)
+                {
+                    <div><span>Credits / refunds</span><span>−@Ui.Money(invoice.CreditedAmount) USD</span></div>
+                }
+                <div><span>Net paid</span><span>@(invoice.PaidAmount > 0 ? "−" : "")@Ui.Money(invoice.PaidAmount) USD</span></div>
+                <div class="grand"><span>Balance due</span><strong>@Ui.Money(invoice.BalanceDue) USD</strong></div>
+                @if (invoice.UsdToLbp > 0)
+                {
+                    <div class="muted"><span>Indicative balance</span><span>≈ @Ui.Q(decimal.Round(invoice.BalanceDue * invoice.UsdToLbp)) LBP</span></div>
+                    <p class="help">Rate used · @Ui.Q(invoice.UsdToLbp) LBP/USD</p>
+                }
+            </div>
+        </article>
+        <section class="panel">
+            <div class="panel-title"><h2>Order ledger</h2><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@Model.Order.Id">@Model.Order.Number →</a></div>
+            <div class="table-wrap">
+                <table class="stack-table" aria-label="Issued invoices for this order">
+                    <thead><tr><th scope="col">Invoice</th><th class="numeric" scope="col">Delivered</th><th class="numeric" scope="col">Billed USD</th><th class="numeric" scope="col">Due USD</th></tr></thead>
+                    <tbody>
+                        @foreach (var issued in Model.OrderInvoices)
+                        {
+                            <tr>
+                                <td><a class="table-link" asp-action="Details" asp-route-id="@issued.Id" aria-current="@(issued.Id == invoice.Id ? "page" : null)">@issued.Number</a></td>
+                                <td class="numeric" data-label="Delivered">@Ui.Q(issued.QuantityLitres) L</td>
+                                <td class="numeric" data-label="Billed USD">@Ui.Money(issued.Total)</td>
+                                <td class="numeric" data-label="Due USD">@Ui.Money(issued.BalanceDue)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <dl class="order-ledger-totals">
+                <div><dt>Total billed</dt><dd>@Ui.Money(Model.OrderInvoices.Sum(i => i.Total)) USD</dd></div>
+                <div><dt>Outstanding</dt><dd>@Ui.Money(Model.OrderInvoices.Sum(i => i.BalanceDue)) USD</dd></div>
+            </dl>
+        </section>
+    </div>
+
+    <aside>
+        @if (invoice.BalanceDue > 0)
+        {
+            <section class="panel panel-pad">
+                <h2>Record a payment</h2>
+                @if (pendingAmount > 0)
+                {
+                    <p class="notice info">@Ui.Money(pendingAmount) USD is pending. Resolve the pending attempts in the ledger to release that amount.</p>
+                }
+                @if (availableForPayment > 0)
+                {
+                    <form asp-action="Pay" method="post" data-payment-form>
+                        <input name="id" value="@invoice.Id" type="hidden" />
+                        <input name="attempt" value="@Guid.NewGuid()" type="hidden" />
+                        <div class="field"><label for="amount">Amount (USD)</label><input name="amount" id="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="@Ui.InputNumber(availableForPayment)" value="@Ui.InputNumber(availableForPayment)" required /></div>
+                        <div class="form-grid">
+                            <div class="field"><label for="method">Method</label><select name="method" id="method"><option>Simulation</option>@if (op) { <option>Cash</option> }</select></div>
+                            <div class="field" data-simulated-outcome><label for="outcome">Simulated result</label><select name="outcome" id="outcome"><option>Success</option><option>Failed</option><option>Pending</option></select></div>
+                        </div>
+                        <div class="field"><label for="note">Note (optional)</label><input name="note" id="note" maxlength="500" /></div>
+                        <button class="button" type="submit">Record payment</button>
+                    </form>
+                }
+            </section>
+        }
+
+        <section class="panel">
+            <div class="panel-title"><h2>Payment ledger</h2><a class="table-link" asp-action="Payments">All payments →</a></div>
+            @if (Model.Payments.Count == 0)
+            {
+                <div class="empty">No payment attempts yet.</div>
+            }
+            else
+            {
+                <ul class="payment-ledger">
+                    @foreach (var payment in Model.Payments)
+                    {
+                        <li>
+                            <div class="ledger-entry">
+                                <div>
+                                    <strong>@(payment.Kind == "Refund" ? "Refund" : payment.Method)</strong>
+                                    <small><time datetime="@payment.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ssZ")">@payment.CreatedAt.ToString("dd MMM yyyy HH:mm") UTC</time></small>
+                                </div>
+                                <div><strong>@Ui.Money(payment.Amount) USD</strong><br /><span class="badge @Ui.Badge(payment.Outcome)">@payment.Outcome</span></div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(payment.Note)) { <p class="help">@payment.Note</p> }
+                            <details class="ledger-attempt">
+                                <summary>Attempt ID</summary>
+                                <code>@payment.AttemptId</code>
+                            </details>
+                            @if (payment.Outcome == "Pending")
+                            {
+                                <form asp-action="Confirm" method="post" class="ledger-resolve">
+                                    <input name="id" value="@invoice.Id" type="hidden" />
+                                    <input name="paymentId" value="@payment.Id" type="hidden" />
+                                    <select name="outcome" aria-label="Pending payment result"><option>Success</option><option>Failed</option></select>
+                                    <button type="submit" class="button secondary small">Confirm result</button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (op && invoice.PaidAmount > 0)
+        {
+            <section class="panel panel-pad">
+                <details>
+                    <summary>Credit and refund</summary>
+                    <p class="help">Recording a refund credits the invoice and reduces net paid.</p>
+                    <form asp-action="Refund" method="post" data-confirm="Record this credit and refund?">
+                        <input name="id" value="@invoice.Id" type="hidden" />
+                        <input name="attempt" value="@Guid.NewGuid()" type="hidden" />
+                        <div class="field"><label for="refundAmount">Refund amount (USD)</label><input name="amount" id="refundAmount" type="number" inputmode="decimal" min="0.01" max="@Ui.InputNumber(invoice.PaidAmount)" step="0.01" required /></div>
+                        <div class="field"><label for="refundReason">Reason</label><textarea name="reason" id="refundReason" maxlength="500" required></textarea></div>
+                        <button class="button danger" type="submit">Record refund</button>
+                    </form>
+                </details>
+            </section>
+        }
+    </aside>
+</div>
