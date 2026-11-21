@@ -5,7 +5,6 @@
 <div class="alert info">Test mode. No real money is charged. Enter card details on Stripe's secure page.</div>
 <div class="reading-figure"><small>Amount to pay</small><strong>@amount.ToString("N2") <span>@Model.Invoice?.Currency</span></strong></div>
 <p>@Model.Invoice?.PlanName · billing month @Model.Invoice?.Period</p>
-<p class="muted">Test card: <strong>4242 4242 4242 4242</strong>, a future expiry date, and any three-digit CVC. Stripe displays card validation and decline messages.</p>
 @if(!Model.Configured){<div class="alert">Card payments are not configured yet. Ask Admin to set up the Stripe test secret key locally.</div>}
 <div class="actions"><button class="button" disabled="@(!Model.Configured)">Continue to Stripe</button><a class="button secondary" asp-action="Details" asp-route-id="@Model.InvoiceId">Back to invoice</a></div>
 <p class="muted small">The invoice is updated only after the server verifies Stripe's payment confirmation.</p></form></section>

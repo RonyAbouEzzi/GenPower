@@ -40,6 +40,11 @@ public sealed class AdminMessageHandler(AdminDbContext db, [FromKeyedServices("M
                         row.Longitude = Geography.Normalize(m.Longitude!.Value);
                     }
                     row.Version = m.Version;
+                    db.AuditLogs.Add(new AuditLog
+                    {
+                        Actor = m.CustomerId, Action = nameof(CustomerProfileUpdated), EntityId = m.CustomerId,
+                        Detail = "Resident profile updated.", CreatedAt = DateTime.UtcNow
+                    });
                     break;
                 }
             case nameof(PlanChangeRequested):
@@ -102,6 +107,11 @@ public sealed class AdminMessageHandler(AdminDbContext db, [FromKeyedServices("M
                     if (m.Outcome == "Succeeded" && invoice.Status == "Paid")
                         throw new PermanentMessageException("Invoice already settled by another transaction.");
                     db.PaymentLedgers.Add(new PaymentLedger { Id = m.TransactionId, PaymentAttemptId = m.PaymentAttemptId, InvoiceId = m.InvoiceId, CustomerId = m.CustomerId, Amount = m.Amount, Currency = m.Currency, Outcome = m.Outcome, OccurredAt = m.OccurredAt });
+                    db.AuditLogs.Add(new AuditLog
+                    {
+                        Actor = m.CustomerId, Action = nameof(PaymentResultRecorded), EntityId = invoice.Id,
+                        Detail = $"Payment {m.Outcome}.", CreatedAt = DateTime.UtcNow
+                    });
                     if (m.Outcome == "Succeeded")
                     {
                         invoice.PaidAmount = m.Amount;

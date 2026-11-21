@@ -6,7 +6,10 @@
 <h1>Billing & collections</h1>
 <p>A clear monthly view across your generators.</p>
 </div>
-<a class="button" asp-action="Export" asp-route-period="@Model.Period" asp-route-generatorId="@Model.GeneratorId">Export Excel ↓</a>
+<div class="actions">
+    <a class="button secondary" asp-action="ExportPdf" asp-route-period="@Model.Period" asp-route-generatorId="@Model.GeneratorId">Export PDF</a>
+    <a class="button" asp-action="Export" asp-route-period="@Model.Period" asp-route-generatorId="@Model.GeneratorId">Export Excel ↓</a>
+</div>
 </div>
 <form class="filter-bar" method="get">
 <div class="field">

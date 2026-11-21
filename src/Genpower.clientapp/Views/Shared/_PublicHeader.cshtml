@@ -1,16 +1,22 @@
 @{
-    var signInPortal = ViewData["SignInPortal"] as string;
+    var signingIn = ViewData["SignInPortal"] is not null;
 }
 <header class="gp-header">
     <div class="gp-header-inner">
         <a class="brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="GenPower home">
-            <img src="~/images/brand-mark.svg" alt="" width="32" height="44" />
-            <span><span class="brand-name">Gen<span>Power</span></span><span class="brand-tagline">Electricity &amp; generator management</span></span>
+            <img src="~/images/brand-mark.svg" alt="" width="31" height="41" />
+            <span class="brand-name">Gen<span>Power</span></span>
         </a>
         <nav class="gp-public-nav" aria-label="Public navigation">
-            <a class="gp-home-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-            <a class="gp-sign-in-link @(signInPortal == "resident" ? "current" : "")" asp-area="" asp-controller="Account" asp-action="Login" aria-current="@(signInPortal == "resident" ? "page" : null)">Resident sign in</a>
-            <a class="gp-sign-in-link @(signInPortal == "management" ? "current" : "")" asp-area="Management" asp-controller="Account" asp-action="Login" aria-current="@(signInPortal == "management" ? "page" : null)">Management sign in</a>
+            @if (signingIn)
+            {
+                <a asp-area="" asp-controller="Home" asp-action="Index">Back to home</a>
+            }
+            else
+            {
+                <a class="gp-service-nav" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="services-heading">Resident services</a>
+                <a class="gp-team-nav" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+            }
         </nav>
         <div class="theme-switch" role="group" aria-label="Color theme">
             <button type="button" data-set-theme="light" aria-label="Use light mode"><gp-icon name="sun" /></button>

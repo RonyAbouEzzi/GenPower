@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.DataProtection;
 namespace GenPower.Admin.Services;
 
 public sealed record ResolvedMeterScan(Subscription Subscription, string FileName,
-    decimal? SuggestedValue, decimal? Confidence, string Status);
+    decimal? SuggestedValue, decimal? Confidence, string Status, string Period = "", bool Staged = false);
 
 /// <summary>Photo-first identification, with an encrypted, expiring receipt tied to its collector.</summary>
 public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage photos, IMeterOcrService ocr,
@@ -19,12 +19,12 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
     private readonly ITimeLimitedDataProtector protector = protection.CreateProtector("GenPower.MeterScan.v1").ToTimeLimitedDataProtector();
     private sealed record ScanReceipt(string Actor, string FileName, string Period, string? MeterId,
         string? SubscriptionId, decimal? SuggestedValue, decimal? Confidence, string Status, string MatchMethod,
-        IReadOnlyList<MeterCounterCandidate>? Counters = null);
+        IReadOnlyList<MeterCounterCandidate>? Counters = null, bool Staged = false, IReadOnlyList<string>? UnassignedMeterNumbers = null);
 
     public async Task<MeterScanReviewViewModel> ScanAsync(IFormFile photo, string period, string actor, CancellationToken ct)
     {
         BillingRules.ValidatePeriod(period);
-        var stored = await photos.SaveAsync(photo, ct);
+        var stored = await photos.StageAsync(photo, ct);
         var result = await ocr.ReadAsync(stored.Bytes, stored.ContentType, ct);
         var subscriptions = await ActiveSubscriptions(ct);
         var analysis = MeterImageAnalyzer.Analyze(result, subscriptions.Select(x => new MeterIdentity(x.Meter!.Id, x.Meter.MeterNumber)));
@@ -32,7 +32,8 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         var receipt = new ScanReceipt(actor, stored.FileName, period, analysis.MeterId, subscription?.Id,
             analysis.Value, analysis.Confidence, analysis.Status, subscription is null ? "" : "Photo",
             result.Counters?.Where(c => c.MeterNumber.Length == 0 || subscriptions.Any(s =>
-                MeterImageAnalyzer.NormalizeNumber(s.Meter!.MeterNumber) == MeterImageAnalyzer.NormalizeNumber(c.MeterNumber))).Take(4).ToList());
+                MeterImageAnalyzer.NormalizeNumber(s.Meter!.MeterNumber) == MeterImageAnalyzer.NormalizeNumber(c.MeterNumber))).Take(4).ToList(),
+            Staged: true, UnassignedMeterNumbers: analysis.UnassignedMeterNumbers);
         return BuildPreview(Protect(receipt), receipt, subscription);
     }
 
@@ -42,7 +43,7 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         var matches = (await ActiveSubscriptions(ct)).Where(x => string.Equals(x.Meter!.MeterNumber,
             number.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count != 1)
-            throw new BusinessRuleException("That meter number is not assigned to an active metered subscription. Check the number on the photo.");
+            throw new BusinessRuleException("No active meter assignment was found in your workspace for the number you entered.");
         var subscription = matches[0];
         if (receipt.MeterId is not null && (receipt.MeterId != subscription.Meter!.Id || receipt.SubscriptionId != subscription.Id))
             throw new BusinessRuleException("This photo was identified as a different meter. Start again with the correct photo.");
@@ -64,6 +65,7 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
             SubscriptionId = subscription.Id,
             SuggestedValue = serialIsSuggestion ? null : receipt.SuggestedValue,
             Confidence = serialIsSuggestion ? null : receipt.Confidence,
+            UnassignedMeterNumbers = null,
             MatchMethod = "EnteredMeterNumber",
             Status = serialIsSuggestion ? "The detected number is the meter serial. Enter the cumulative kWh value from the display."
                 : receipt.SuggestedValue is null ? "Meter found by its exact number. Enter the new kWh value from the display; no reliable OCR reading is available."
@@ -83,10 +85,14 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         var receipt = Read(token, actor);
         var subscription = await FindSubscription(receipt, ct)
             ?? throw new BusinessRuleException("Identify the meter before saving a reading. A resident name is not required.");
-        return new(subscription, receipt.FileName, receipt.SuggestedValue, receipt.Confidence, receipt.Status);
+        return new(subscription, receipt.FileName, receipt.SuggestedValue, receipt.Confidence, receipt.Status, receipt.Period, receipt.Staged);
     }
 
-    public string PhotoPath(string token, string actor) => photos.Resolve(Read(token, actor).FileName);
+    public string PhotoPath(string token, string actor)
+    {
+        var receipt = Read(token, actor);
+        return photos.Resolve(receipt.FileName, receipt.Staged);
+    }
 
     private async Task<List<Subscription>> ActiveSubscriptions(CancellationToken ct) =>
         (await repo.SubscriptionsAsync(ct)).Where(x => x.BillingType == "Metered" && x.Status == "Active" && x.Meter is not null).ToList();
@@ -108,7 +114,7 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
             if (string.IsNullOrWhiteSpace(token) || token.Length > 16000)
                 throw new CryptographicException();
             var receipt = JsonSerializer.Deserialize<ScanReceipt>(protector.Unprotect(token, out _));
-            if (receipt is null || receipt.Actor != actor || !File.Exists(photos.Resolve(receipt.FileName)))
+            if (receipt is null || receipt.Actor != actor || !File.Exists(photos.Resolve(receipt.FileName, receipt.Staged)))
                 throw new CryptographicException();
             return receipt;
         }
@@ -127,6 +133,7 @@ public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage ph
         SuggestedValue = receipt.SuggestedValue,
         Confidence = receipt.Confidence,
         OcrStatus = receipt.Status,
-        MatchMethod = receipt.MatchMethod
+        MatchMethod = receipt.MatchMethod,
+        UnassignedMeterNumbers = receipt.UnassignedMeterNumbers ?? []
     };
 }

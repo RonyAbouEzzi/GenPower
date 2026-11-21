@@ -105,10 +105,7 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         }
         if (scan is not null)
         {
-            row.PhotoFileName = scan.FileName;
-            row.OcrSuggestedValue = scan.SuggestedValue;
-            row.OcrConfidence = scan.Confidence;
-            row.OcrStatus = scan.Status;
+            AttachScan(row, scan);
         }
         if (m.Id is null)
             db.MeterReadings.Add(row);
@@ -117,6 +114,61 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         await repo.SaveAsync(ct);
         return row.Id;
     }
+
+    public Task<string?> ExistingScanStatusAsync(string meterId, string period, CancellationToken ct) =>
+        db.MeterReadings.IgnoreQueryFilters().Where(row => row.MeterId == meterId && row.Period == period)
+            .Select(row => row.Status).SingleOrDefaultAsync(ct);
+
+    public async Task<string> ConfirmPhotoAsync(ResolvedMeterScan scan, decimal value, string actor, CancellationToken ct)
+    {
+        BillingRules.ValidatePeriod(scan.Period);
+        if (value is < 0 or > 99999999999m || decimal.Round(value, 3) != value)
+            throw new BusinessRuleException("Enter a cumulative reading with at most three decimal places.");
+        var meterId = scan.Subscription.Meter?.Id ?? throw new BusinessRuleException("The scanned meter is no longer assigned.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var subscription = await repo.LockSubscriptionAsync(scan.Subscription.Id, ct);
+        var meter = await repo.LockMeterAsync(meterId, ct);
+        await db.Entry(subscription).ReloadAsync(ct);
+        await db.Entry(meter).ReloadAsync(ct);
+        if (subscription.Status != "Active" || subscription.BillingType != "Metered" || meter.SubscriptionId != subscription.Id)
+            throw new BusinessRuleException("The meter assignment changed. Read the photo again.");
+
+        var existing = await db.MeterReadings.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(row => row.MeterId == meterId && row.Period == scan.Period, ct);
+        if (existing is not null)
+        {
+            if (existing.Status == "Confirmed" && existing.SubscriptionId == subscription.Id && existing.CreatedBy == actor
+                && existing.PhotoFileName == scan.FileName && existing.Value == value)
+                return existing.Id;
+            throw new BusinessRuleException("A reading already exists for this meter and billing month.");
+        }
+
+        var row = new MeterReading
+        {
+            Id = Guid.NewGuid().ToString(), MeterId = meter.Id, MeterNumber = meter.MeterNumber,
+            SubscriptionId = subscription.Id, ManagerId = subscription.ManagerId, CustomerId = subscription.CustomerId,
+            CustomerName = await db.Customers.Where(customer => customer.Id == subscription.CustomerId)
+                .Select(customer => customer.FullName).SingleAsync(ct),
+            Period = scan.Period, Value = value, CreatedBy = actor, CreatedAt = DateTime.UtcNow
+        };
+        ApplyConfirmation(row, meter, actor);
+        AttachScan(row, scan);
+        db.MeterReadings.Add(row);
+        await repo.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return row.Id;
+    }
+
+    private void AttachScan(MeterReading row, ResolvedMeterScan scan)
+    {
+        if (scan.Staged) photos.KeepScan(scan.FileName);
+        row.PhotoFileName = scan.FileName;
+        row.OcrSuggestedValue = scan.SuggestedValue;
+        row.OcrConfidence = scan.Confidence;
+        row.OcrStatus = scan.Status;
+    }
+
     public async Task ConfirmAsync(string id, string actor, bool canManageOthers, bool verified, CancellationToken ct)
     {
         if (!verified)
@@ -129,6 +181,13 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
             throw new BusinessRuleException("This reading belongs to another collector.");
         if (row.Status != "Draft")
             throw new BusinessRuleException("Reading is already confirmed.");
+        ApplyConfirmation(row, meter, actor);
+        await repo.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private void ApplyConfirmation(MeterReading row, Meter meter, string actor)
+    {
         if (row.SubscriptionId != meter.SubscriptionId || row.Value < meter.LastReading)
             throw new BusinessRuleException("Reading does not match the assigned meter or its previous value.");
         if (meter.LastReadingPeriod is not null && string.CompareOrdinal(row.Period, meter.LastReadingPeriod) <= 0)
@@ -141,8 +200,6 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         meter.Version++;
         outbox.Add(new MeterReadingPosted(row.Id, meter.Id, meter.MeterNumber, row.SubscriptionId, row.CustomerId, row.Period, row.Value, row.PreviousValue.Value, DateTime.UtcNow, row.Version));
         db.AuditLogs.Add(new AuditLog { Actor = actor, Action = "ReadingConfirmed", EntityId = row.Id, Detail = $"Meter {meter.MeterNumber}: {row.Value} kWh", CreatedAt = DateTime.UtcNow });
-        await repo.SaveAsync(ct);
-        await tx.CommitAsync(ct);
     }
     public async Task DeleteDraftAsync(string id, string actor, bool canManageOthers, CancellationToken ct)
     {

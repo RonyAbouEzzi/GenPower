@@ -7,7 +7,7 @@
     var confirmed = readings.Where(x => x.Status == "Confirmed").ToList();
     var confidence = readings.Where(x => x.OcrConfidence.HasValue).Select(x => x.OcrConfidence!.Value).ToList();
 }
-<div class="page-heading"><div><h1>Meter readings</h1><p>Read a meter photo or enter a resident's reading manually.</p></div><div class="actions"><a class="button secondary" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a><a class="button" asp-action="Scan"><gp-icon name="eye" /> Read from photo</a></div></div>
+<div class="page-heading"><div><h1>Meter readings</h1><p>Read meter photos or enter a resident's reading manually.</p></div><div class="actions"><a class="button secondary" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a><a class="button" asp-action="Scan" asp-route-period="@Model.Period"><gp-icon name="eye" /> Read photos</a></div></div>
 <section class="panel"><form method="get" asp-action="Index" class="billing-filter"><div asp-validation-summary="All"></div><div class="field"><label for="reading-month">Billing month</label><input id="reading-month" name="period" type="month" value="@Model.Period" required /></div><button class="button secondary">Apply month</button></form><p class="muted small">Showing @Model.Period. The current month is selected by default.</p></section>
 <div class="cards">
     <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="plan" /></span><div><div class="label">Awaiting confirmation</div><div class="value">@drafts</div><div class="foot">Reading drafts to review</div></div></div>

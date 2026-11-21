@@ -24,5 +24,34 @@ public sealed class BusinessDocumentRenderer
         p.Footer().AlignCenter().Text("DieselFlow · " + i.Number).FontSize(8);
     })).GeneratePdf();
     private static void Amount(ColumnDescriptor c, string label, decimal value) => c.Item().PaddingBottom(7).Row(r => { r.RelativeItem().Text(label); r.ConstantItem(100).AlignRight().Text(value.ToString("N2") + " USD"); });
-    public byte[] Report(string title, string period, string[] headers, object[][] rows, string note) => Document.Create(doc => doc.Page(p => { p.Size(PageSizes.A4.Landscape()); p.Margin(28); p.DefaultTextStyle(s => s.FontFamily("Lato", "Noto Sans Arabic").FontSize(8)); p.Header().PaddingBottom(15).Column(c => { c.Item().Text("DieselFlow / " + title).FontSize(20).Bold(); c.Item().Text(period); }); p.Content().Column(c => { c.Item().PaddingBottom(12).Text(note).FontSize(8); c.Item().Table(t => { t.ColumnsDefinition(x => { foreach (var _ in headers) x.RelativeColumn(); }); t.Header(h => { foreach (var text in headers) h.Cell().Background("#14213D").Padding(5).Text(text).FontColor(Colors.White); }); foreach (var row in rows) foreach (var value in row) t.Cell().BorderBottom(.5f).BorderColor("#D5DAE3").Padding(4).Text(value is decimal n ? n.ToString("N2") : value?.ToString() ?? ""); }); }); p.Footer().AlignRight().Text(t => { t.Span("Page "); t.CurrentPageNumber(); }); })).GeneratePdf();
+    public byte[] Report(string title, string period, string[] headers, object[][] rows, string note, string brand = "DieselFlow") =>
+        Document.Create(document => document.Page(page =>
+        {
+            page.Size(PageSizes.A4.Landscape());
+            page.Margin(28);
+            page.DefaultTextStyle(style => style.FontFamily("Lato", "Noto Sans Arabic").FontSize(8));
+            page.Header().PaddingBottom(15).Column(header =>
+            {
+                header.Item().Text($"{brand} / {title}").FontSize(20).Bold();
+                header.Item().Text(period);
+            });
+            page.Content().Column(content =>
+            {
+                content.Item().PaddingBottom(12).Text(note);
+                content.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(columns => { foreach (var _ in headers) columns.RelativeColumn(); });
+                    table.Header(header =>
+                    {
+                        foreach (var text in headers)
+                            header.Cell().Background("#14213D").Padding(5).Text(text).FontColor(Colors.White);
+                    });
+                    foreach (var row in rows)
+                        foreach (var value in row)
+                            table.Cell().BorderBottom(.5f).BorderColor("#D5DAE3").Padding(4)
+                                .Text(value is decimal number ? number.ToString("N2") : value?.ToString() ?? "");
+                });
+            });
+            page.Footer().AlignRight().Text(text => { text.Span("Page "); text.CurrentPageNumber(); });
+        })).GeneratePdf();
 }

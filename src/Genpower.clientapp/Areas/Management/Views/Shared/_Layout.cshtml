@@ -5,6 +5,8 @@
     var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "G";
     var canManage = User.IsInRole("Admin") || User.IsInRole("Manager");
     var canBill = canManage || User.IsInRole("Staff");
+    var accountId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var sectionList = action == "Index" || (controller == "Account" && action == "Team");
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -16,6 +18,7 @@
     <script src="~/management/js/theme.js" asp-append-version="true"></script>
     <link rel="icon" href="~/management/images/brand-mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/management/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sidebar-notifications.css" asp-append-version="true" />
 @if(ViewData["Map"] is true){<link rel="stylesheet" href="~/management/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/management/css/location-map.css" asp-append-version="true" />}
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 </head>
@@ -31,43 +34,44 @@
                 <span><span class="brand-name">Gen<span>Power</span></span><span class="brand-tagline">Energy & generator management</span></span>
             </a>
             <div class="portal-label">Operations workspace</div>
-            <nav>
-<a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span></a>
+            <nav data-sidebar-notifications="@Url.Action("Index", "SidebarNotifications", new { area = "Management" })"
+                 data-notification-account="@accountId" data-notification-list="@(sectionList ? "true" : "false")">
+<a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span><partial name="_SidebarBadge" model='@("overview")' /></a>
 @if (canManage)
 {
-    <a class="nav-link @((controller == "Generators") ? "active" : "")" asp-controller="Generators" asp-action="Index" aria-current="@((controller == "Generators") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Generators</span></a>
+    <a class="nav-link @((controller == "Generators") ? "active" : "")" asp-controller="Generators" asp-action="Index" aria-current="@((controller == "Generators") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Generators</span><partial name="_SidebarBadge" model='@("generators")' /></a>
 }
 @if (canManage)
 {
-    <a class="nav-link @((controller == "Subscriptions") ? "active" : "")" asp-controller="Subscriptions" asp-action="Index" aria-current="@((controller == "Subscriptions") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>Subscribers</span></a>
+    <a class="nav-link @((controller == "Subscriptions") ? "active" : "")" asp-controller="Subscriptions" asp-action="Index" aria-current="@((controller == "Subscriptions") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>Subscribers</span><partial name="_SidebarBadge" model='@("subscribers")' /></a>
 }
-<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>Meter readings</span></a>
+<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>Meter readings</span><partial name="_SidebarBadge" model='@("readings")' /></a>
 @if (canBill)
 {
-    <a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing</span></a>
+    <a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing</span><partial name="_SidebarBadge" model='@("billing")' /></a>
 }
 @if (canManage)
 {
-    <a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>Plan requests</span></a>
+    <a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>Plan requests</span><partial name="_SidebarBadge" model='@("requests")' /></a>
 }
 @if (canManage)
 {
-    <a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><span>Plan catalogue</span></a>
+    <a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><span>Plan catalogue</span><partial name="_SidebarBadge" model='@("catalogue")' /></a>
 }
 @if (canBill)
 {
-    <a class="nav-link @((controller == "Reports") ? "active" : "")" asp-controller="Reports" asp-action="Index" aria-current="@((controller == "Reports") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Reports</span></a>
+    <a class="nav-link @((controller == "Reports") ? "active" : "")" asp-controller="Reports" asp-action="Index" aria-current="@((controller == "Reports") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Reports</span><partial name="_SidebarBadge" model='@("reports")' /></a>
 }
 @if (User.IsInRole("Admin"))
 {
-    <a class="nav-link @((controller == "Diagnostics") ? "active" : "")" asp-controller="Diagnostics" asp-action="Index" aria-current="@((controller == "Diagnostics") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-activity" /></svg><span>Message activity</span></a>
+    <a class="nav-link @((controller == "Diagnostics") ? "active" : "")" asp-controller="Diagnostics" asp-action="Index" aria-current="@((controller == "Diagnostics") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-activity" /></svg><span>Message activity</span><partial name="_SidebarBadge" model='@("messages")' /></a>
 }
 @if (canManage)
 {
-    <a class="nav-link @((controller == "Account" && (action == "CreateStaff" || action == "Team")) ? "active" : "")" asp-controller="Account" asp-action="Team" aria-current="@((controller == "Account" && (action == "CreateStaff" || action == "Team")) ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span>Team accounts</span></a>
+    <a class="nav-link @((controller == "Account" && (action == "CreateStaff" || action == "Team")) ? "active" : "")" asp-controller="Account" asp-action="Team" aria-current="@((controller == "Account" && (action == "CreateStaff" || action == "Team")) ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span>Team accounts</span><partial name="_SidebarBadge" model='@("team")' /></a>
 }
-@if(canManage){<a class="nav-link @(controller=="Areas"?"active":"")" asp-controller="Areas" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-location" /></svg><span>Service areas</span></a>}
-@if(canManage){<a class="nav-link @(controller=="Fuel"?"active":"")" asp-controller="Fuel" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Diesel supply</span></a>}
+@if(canManage){<a class="nav-link @(controller=="Areas"?"active":"")" asp-controller="Areas" asp-action="Index" aria-current="@(controller == "Areas" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-location" /></svg><span>Service areas</span><partial name="_SidebarBadge" model='@("areas")' /></a>}
+@if(canManage){<a class="nav-link @(controller=="Fuel"?"active":"")" asp-controller="Fuel" asp-action="Index" aria-current="@(controller == "Fuel" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Diesel supply</span><partial name="_SidebarBadge" model='@("fuel")' /></a>}
             </nav>
             <div class="sidebar-bottom">
                 <img class="sidebar-scene" src="~/management/images/generator-scene.svg" alt="" />
@@ -115,6 +119,7 @@ else
 <script src="~/management/lib/chartjs/chart.umd.js"></script>
 <script src="~/management/js/ui.js" asp-append-version="true"></script>
 <script src="~/management/js/plan-images.js" asp-append-version="true"></script>
+<script src="~/js/sidebar-notifications.js" asp-append-version="true"></script>
 <script src="~/management/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 @if(ViewData["Map"] is true){<script src="~/management/lib/leaflet/leaflet.js" asp-append-version="true"></script><script src="~/management/js/location-map.js" asp-append-version="true"></script>}

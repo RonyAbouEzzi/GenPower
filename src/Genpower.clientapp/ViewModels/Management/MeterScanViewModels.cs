@@ -23,6 +23,15 @@ public sealed class MeterScanReviewViewModel
     [BindNever] public string MatchMethod { get; set; } = "";
     [BindNever] public decimal? SuggestedValue { get; set; }
     [BindNever] public decimal? Confidence { get; set; }
+    [BindNever] public string? ExistingReadingStatus { get; set; }
+    [BindNever] public IReadOnlyList<string> UnassignedMeterNumbers { get; set; } = [];
+}
+
+public sealed class MeterScanConfirmationViewModel
+{
+    [Required, StringLength(16000)] public string Token { get; set; } = "";
+    [Required(ErrorMessage = "Enter the new cumulative kWh reading.")]
+    [Range(typeof(decimal), "0", "99999999999")] public decimal? Value { get; set; }
 }
 
 public sealed class MeterScanIdentifyViewModel

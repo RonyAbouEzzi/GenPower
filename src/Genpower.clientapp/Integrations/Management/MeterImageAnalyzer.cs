@@ -5,23 +5,25 @@ namespace GenPower.Admin.Integrations;
 
 public sealed record MeterIdentity(string Id, string Number);
 public sealed record MeterImageAnalysis(string? MeterId, string? MeterNumber, decimal? Value,
-    decimal? Confidence, string Status, bool AmbiguousMeter = false);
+    decimal? Confidence, string Status, bool AmbiguousMeter = false, IReadOnlyList<string>? UnassignedMeterNumbers = null);
 
 /// <summary>Identifies a registered meter before interpreting the other digits as kWh.</summary>
 public static class MeterImageAnalyzer
 {
     private static readonly Regex SerialLabel = new(@"\b(?:meter\s*(?:no\.?|number|id|serial)|serial(?:\s*(?:no\.?|number))?|s\s*/\s*n)\b|^\s*(?:No\.?|N[°º])\s*[:#]?\s*(?=\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex SerialLabelOnly = new(@"^(?:meter\s*(?:no\.?|number|id|serial)|serial(?:\s*(?:no\.?|number))?|s\s*/\s*n|No\.?|N[°º])\s*[:#.]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex PrintedSerial = new(@"^(?:\d(?:[\d -]*\d)?|[\p{L}\p{N}]+(?:[-_/.][\p{L}\p{N}]+)*)$", RegexOptions.CultureInvariant);
     private static readonly Regex Rating = new(@"\b(?:volts?|hz|hertz|amps?|amperes?|voltage|model|manufactured|year)\b|\d\s*(?:V|A)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Number = new(@"^(?<value>\d{1,11}(?:\.\d{1,3})?)\s*(?:kWh)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static MeterImageAnalysis Analyze(MeterOcrResult result, IEnumerable<MeterIdentity> registered)
     {
+        var meters = registered.ToArray();
         if (result.Counters is { Count: > 0 })
-            return AnalyzeCounters(result, registered);
+            return AnalyzeCounters(result, meters);
         var lines = result.Lines ?? [];
         var matches = new Dictionary<string, (MeterIdentity Meter, HashSet<int> Lines)>();
-        foreach (var meter in registered)
+        foreach (var meter in meters)
         {
             var normalized = string.Concat(meter.Number.Where(char.IsLetterOrDigit));
             if (normalized.Length == 0)
@@ -46,7 +48,7 @@ public static class MeterImageAnalyzer
         var excluded = matches.Count == 1 ? matches.Values.Single().Lines : new HashSet<int>();
         var reading = SuggestReading(lines, excluded);
         if (matches.Count == 0)
-            return new(null, null, reading.SuggestedValue, reading.Confidence,
+            return Unmatched(result, meters, reading.SuggestedValue, reading.Confidence,
                 (lines.Count == 0 ? result.Status + " " : "") + "No assigned meter was identified. Enter the exact meter number or upload a clearer photo.");
         var found = matches.Values.Single().Meter;
         return new(found.Id, found.Number, reading.SuggestedValue, reading.Confidence, reading.Status);
@@ -54,7 +56,7 @@ public static class MeterImageAnalyzer
 
     public static string NormalizeNumber(string number) => string.Concat(number.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
-    private static MeterImageAnalysis AnalyzeCounters(MeterOcrResult result, IEnumerable<MeterIdentity> registered)
+    private static MeterImageAnalysis AnalyzeCounters(MeterOcrResult result, IReadOnlyList<MeterIdentity> registered)
     {
         var counters = result.Counters!;
         var matches = registered.Where(m => counters.Any(c => c.MeterNumber.Length > 0
@@ -62,13 +64,45 @@ public static class MeterImageAnalyzer
         if (matches.Count > 1)
             return new(null, null, null, null, "Multiple assigned meters were detected. Enter the exact meter number to load its resident and its own reading.", true);
         if (matches.Count == 0)
-            return new(null, null, null, null, "No assigned meter was identified. Enter the exact meter number printed after NO. or upload a clearer photo.");
+            return Unmatched(result, registered, null, null,
+                "No assigned meter was identified. Enter the exact meter number printed after NO. or upload a clearer photo.");
         var meter = matches[0];
         var found = counters.Where(c => NormalizeNumber(c.MeterNumber) == NormalizeNumber(meter.Number)).ToList();
         if (found.Count != 1)
             return new(meter.Id, meter.Number, null, null, "The meter appears more than once. Enter its reading manually.");
         var counter = found[0];
         return new(meter.Id, meter.Number, counter.Value, counter.Confidence, counter.Status);
+    }
+
+    private static MeterImageAnalysis Unmatched(MeterOcrResult result, IReadOnlyList<MeterIdentity> registered,
+        decimal? suggested, decimal? confidence, string status)
+    {
+        var labelledNumbers = ReadLabelledSerials(result)
+            .Concat((result.Counters ?? []).Select(counter => counter.MeterNumber))
+            .Where(number => number.Length is >= 3 and <= 80 && NormalizeNumber(number).Length > 0)
+            .DistinctBy(NormalizeNumber).ToArray();
+        var assignedNumbers = registered.Select(meter => NormalizeNumber(meter.Number)).ToHashSet();
+        if (labelledNumbers.Length > 0 && labelledNumbers.All(number => !assignedNumbers.Contains(NormalizeNumber(number))))
+            return new(null, null, null, null, "No active meter assignment was found for the detected number.",
+                UnassignedMeterNumbers: labelledNumbers.Take(4).ToArray());
+        return new(null, null, suggested, confidence, status);
+    }
+
+    private static IEnumerable<string> ReadLabelledSerials(MeterOcrResult result)
+    {
+        var lines = result.Lines ?? [];
+        for (var index = 0; index < lines.Count; index++)
+        {
+            var line = lines[index];
+            if (line.Box is { } box && (box.X < 3 || result.Width > 0 && box.Right > result.Width - 3)) continue;
+            var text = line.Text.Trim();
+            var label = SerialLabel.Match(text);
+            var serial = label.Success && label.Index == 0 ? text[label.Length..].TrimStart(' ', '.', ':', '#')
+                : index > 0 && SerialLabelOnly.IsMatch(lines[index - 1].Text.Trim()) ? text : "";
+            var digitWords = line.Words.Where(word => word.Text.Any(char.IsDigit)).ToArray();
+            if (PrintedSerial.IsMatch(serial) && digitWords.Length > 0 && digitWords.All(word => word.Confidence >= .60m))
+                yield return serial.Replace(" ", "", StringComparison.Ordinal);
+        }
     }
 
     public static MeterOcrResult SuggestReading(IReadOnlyList<MeterOcrLine> lines, ISet<int>? excluded = null)

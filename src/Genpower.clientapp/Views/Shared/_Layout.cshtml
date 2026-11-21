@@ -3,6 +3,8 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var accountName = User.Identity?.Name ?? "";
     var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "G";
+    var accountId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var notificationPage = action == "Index" || (controller, action) is ("Invoices", "Payments") or ("Profile", "Edit");
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -14,6 +16,7 @@
     <script src="~/js/theme.js" asp-append-version="true"></script>
     <link rel="icon" href="~/images/brand-mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sidebar-notifications.css" asp-append-version="true" />
 @if(ViewData["Map"] is true){<link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/location-map.css" asp-append-version="true" />}
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 </head>
@@ -29,14 +32,15 @@
                 <span><span class="brand-name">Gen<span>Power</span></span><span class="brand-tagline">Residential energy management</span></span>
             </a>
             <div class="portal-label">Residential</div>
-            <nav>
-<a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span></a>
-<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>My meter</span></a>
-<a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing & payments</span></a>
-<a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><gp-icon name="bolt" /><span>Plans</span></a>
-<a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>My plan</span></a>
-<a class="nav-link @((controller == "Invoices" && action == "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Payments" aria-current="@((controller == "Invoices" && action == "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-wallet" /></svg><span>Payment history</span></a>
-<a class="nav-link @((controller == "Profile") ? "active" : "")" asp-controller="Profile" asp-action="Edit" aria-current="@((controller == "Profile") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>My profile</span></a>
+            <nav data-sidebar-notifications="@Url.Action("Index", "SidebarNotifications", new { area = "" })"
+                 data-notification-account="resident:@accountId" data-notification-list="@(notificationPage ? "true" : "false")">
+<a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span><partial name="_SidebarBadge" model='@("overview")' /></a>
+<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>My meter</span><partial name="_SidebarBadge" model='@("readings")' /></a>
+<a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing & payments</span><partial name="_SidebarBadge" model='@("billing")' /></a>
+<a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><gp-icon name="bolt" /><span>Plans</span><partial name="_SidebarBadge" model='@("catalogue")' /></a>
+<a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>My plan</span><partial name="_SidebarBadge" model='@("requests")' /></a>
+<a class="nav-link @((controller == "Invoices" && action == "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Payments" aria-current="@((controller == "Invoices" && action == "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-wallet" /></svg><span>Payment history</span><partial name="_SidebarBadge" model='@("payments")' /></a>
+<a class="nav-link @((controller == "Profile") ? "active" : "")" asp-controller="Profile" asp-action="Edit" aria-current="@((controller == "Profile") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>My profile</span><partial name="_SidebarBadge" model='@("profile")' /></a>
             </nav>
             <div class="sidebar-bottom">
                 <img class="sidebar-scene" src="~/images/residence-scene.svg" asp-append-version="true" alt="" />
@@ -85,6 +89,7 @@ else
 <script src="~/lib/chartjs/chart.umd.js"></script>
 <script src="~/js/ui.js" asp-append-version="true"></script>
 <script src="~/js/plan-images.js" asp-append-version="true"></script>
+<script src="~/js/sidebar-notifications.js" asp-append-version="true"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 @if(ViewData["Map"] is true){<script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script><script src="~/js/location-map.js" asp-append-version="true"></script>}

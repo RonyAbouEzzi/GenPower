@@ -65,6 +65,7 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         }
         if (!ModelState.IsValid)
             return View(model);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var user = new ApplicationUser { Id = Guid.NewGuid().ToString(), Email = model.Email.Trim(), UserName = model.Email.Trim(), DisplayName = model.DisplayName.Trim(), ManagerId = model.Role is "Staff" or "Collector" ? manager : null };
         var result = await users.CreateAsync(user, model.Password);
         if (!result.Succeeded)
@@ -76,10 +77,12 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         var assigned = await users.AddToRoleAsync(user, model.Role);
         if (!assigned.Succeeded)
         {
-            await users.DeleteAsync(user);
             ModelState.AddModelError("", "Could not assign the role.");
             return View(model);
         }
+        db.AuditLogs.Add(new() { Actor = ActorId, Action = "TeamAccountCreated", EntityId = user.Id, Detail = model.Role, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         TempData["Success"] = "Account created with its assigned access.";
         return RedirectToAction(nameof(Team));
     }

@@ -1,0 +1,108 @@
+@model MeterScanReviewViewModel
+@{
+    var batch = ViewData["BatchPhoto"] is true;
+    var subscription = Model.Subscription;
+    var meter = subscription?.Meter;
+    var unassigned = Model.UnassignedMeterNumbers;
+    var enteredNumber = ViewData["EnteredMeterNumber"] as string ?? (unassigned.Count == 1 ? unassigned[0] : null);
+    var laterMonth = meter?.LastReadingPeriod is { } lastPeriod && string.CompareOrdinal(lastPeriod, Model.Period) >= 0;
+    var photoUrl = Url.Action("ScanPhoto", new { token = Model.Token });
+}
+<section class="panel scan-review-card" data-scan-review data-meter-id="@meter?.Id" aria-labelledby="scan-review-title">
+    <div asp-validation-summary="All" role="alert"></div>
+    <div class="reading-review">
+        <div class="scan-image-column">
+            <div class="photo-stage"><img class="meter-photo" src="@photoUrl" alt="Uploaded meter photo" /></div>
+            <div class="scan-photo-details">
+                @if (unassigned.Count == 0)
+                {
+                    <span>OCR suggestion <strong>@(Model.SuggestedValue?.ToString("#,##0.###") ?? "Unavailable")</strong>
+                        @if (Model.Confidence is decimal confidence) { <small>@confidence.ToString("P0") confidence</small> }
+                    </span>
+                }
+                <a href="@photoUrl" target="_blank" rel="noopener" class="button secondary small">Open full photo</a>
+            </div>
+            @if (unassigned.Count == 0) { <p class="scan-ocr-note muted small">@Model.OcrStatus</p> }
+        </div>
+        <div>
+            <div class="alert warning" role="status" data-scan-batch-duplicate hidden>A previous photo in this batch showed this meter. Skip this photo or confirm it if it’s the one you want to use.</div>
+            @if (subscription is not null && meter is not null)
+            {
+                <div class="scan-match">
+                    <span class="stat-icon"><gp-icon name="meter" /></span>
+                    <div><h2 id="scan-review-title" tabindex="-1">@subscription.Customer.FullName</h2>
+                        <p>Meter <strong>@meter.MeterNumber</strong> · @subscription.Generator.Name</p></div>
+                </div>
+                <dl class="scan-reading-stats">
+                    <div><dt>Previous confirmed reading</dt><dd>@meter.LastReading.ToString("#,##0.###") <small>kWh</small></dd></div>
+                    @if (Model.ExistingReadingStatus is null && !laterMonth)
+                    {
+                        <div><dt>Usage for @Model.Period</dt><dd><output data-reading-usage>—</output> <small>kWh</small></dd></div>
+                    }
+                </dl>
+                @if (Model.ExistingReadingStatus is not null || laterMonth)
+                {
+                    <div class="alert warning" role="status" data-scan-recorded>
+                        @if (Model.ExistingReadingStatus == "Confirmed") { <span>This meter already has a confirmed reading for @Model.Period.</span> }
+                        else if (Model.ExistingReadingStatus is not null) { <span>This meter already has a draft for @Model.Period. Open Meter readings to review it.</span> }
+                        else { <span>A reading has already been confirmed through @meter.LastReadingPeriod. Readings must be confirmed in billing-month order.</span> }
+                    </div>
+                    @if (batch) { <button class="button secondary" type="button" data-scan-skip>Skip this photo</button> }
+                    else { <a class="button secondary" asp-action="Index" asp-route-period="@Model.Period">View meter readings</a> }
+                }
+                else
+                {
+                    <form asp-action="ConfirmScan" method="post" data-scan-confirm>
+                        <input asp-for="Token" type="hidden" />
+                        @if (batch) { <input type="hidden" name="batch" value="true" /> }
+                        <div class="field">
+                            <label asp-for="Value">New cumulative reading (kWh)</label>
+                            <input asp-for="Value" asp-format="{0:0.###}" type="number" min="0" max="99999999999" step="0.001" required
+                                   data-new-reading data-previous="@meter.LastReading.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-describedby="scan-value-help" />
+                            <span asp-validation-for="Value"></span>
+                            <small id="scan-value-help">For mechanical counters, enter all black and red digits as one whole number.</small>
+                        </div>
+                        <p class="muted small">Confirming records the reading and queues the update for the resident.</p>
+                        <div class="actions">
+                            <button class="button" type="submit"><gp-icon name="check" /> @(batch ? "Confirm & next" : "Confirm reading")</button>
+                            @if (batch) { <button class="button secondary" type="button" data-scan-skip>Skip this photo</button> }
+                        </div>
+                    </form>
+                }
+            }
+            else
+            {
+                @if (unassigned.Count > 0)
+                {
+                    <h2 id="scan-review-title" tabindex="-1">Meter assignment missing</h2>
+                    <div class="alert error" role="alert">
+                        @if (unassigned.Count == 1)
+                        {
+                            <span>Meter <strong>@unassigned[0]</strong> has no active assignment in your workspace.</span>
+                        }
+                        else
+                        {
+                            <span>No active assignments were found for the detected meter numbers: <strong>@string.Join(", ", unassigned)</strong>.</span>
+                        }
+                    </div>
+                    <p class="muted">Check the number printed on the photo and correct it below if needed.</p>
+                }
+                else
+                {
+                    <h2 id="scan-review-title" tabindex="-1">Identify the meter</h2>
+                    <p class="muted">Enter the exact meter number printed on the photo to find the assigned resident.</p>
+                }
+                <form asp-action="IdentifyScan" method="post" data-scan-identify>
+                    <input name="Token" value="@Model.Token" type="hidden" />
+                    <input name="Period" value="@Model.Period" type="hidden" />
+                    @if (batch) { <input type="hidden" name="batch" value="true" /> }
+                    <div class="field"><label for="MeterNumber">Meter number</label><input id="MeterNumber" name="MeterNumber" value="@enteredNumber" maxlength="80" required autocomplete="off" /></div>
+                    <div class="actions">
+                        <button class="button" type="submit"><gp-icon name="search" /> Find meter</button>
+                        @if (batch) { <button class="button secondary" type="button" data-scan-skip>Skip this photo</button> }
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</section>

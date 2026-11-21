@@ -54,14 +54,15 @@
         badge.textContent = 'Live updates connected';
         badge.classList.add('connected');
     }
-    connection.on('dataChanged', () => refresh());
+    function notifySidebar() { document.dispatchEvent(new Event('genpower:data-changed')); }
+    connection.on('dataChanged', () => { notifySidebar(); return refresh(); });
     connection.onreconnecting(() => {
         badge.textContent = 'Reconnecting…';
         badge.classList.remove('connected');
     });
-    connection.onreconnected(() => { connected(); void refresh(); });
+    connection.onreconnected(() => { connected(); notifySidebar(); void refresh(); });
     async function start() {
-        try { await connection.start(); connected(); await refresh(false); }
+        try { await connection.start(); connected(); notifySidebar(); await refresh(false); }
         catch { badge.textContent = 'Updates reconnecting…'; setTimeout(start, 5000); }
     }
     connection.onclose(() => { badge.classList.remove('connected'); setTimeout(start, 5000); });

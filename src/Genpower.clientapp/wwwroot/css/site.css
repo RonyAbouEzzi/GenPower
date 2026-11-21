@@ -82,7 +82,7 @@ button, a, input, select, textarea, summary { outline-offset: 4px; }
 .brand img { object-fit: contain; }
 .portal-label { margin: 0 14px 14px; font-size: 10px; text-transform: uppercase; font-weight: 700; color: var(--muted); letter-spacing: 1.5px; }
 .sidebar nav { display: grid; gap: 5px; }
-.nav-link { min-height: 43px; display: flex; align-items: center; gap: 14px; padding: 10px 14px; color: var(--ink); border: 1px solid transparent; font-size: 13px; font-weight: 550; border-radius: 11px; }
+.nav-link { min-height: 43px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: var(--ink); border: 1px solid transparent; font-size: 13px; font-weight: 550; border-radius: 11px; }
 .nav-link:hover { text-decoration: none; background: var(--teal-soft); }
 .nav-link.active { background: linear-gradient(110deg, #087F70, #008B81); color: #FFFFFF; border-color: #1D9D8D; box-shadow: 0 3px 6px #087F7014; }
 [data-theme="dark"] .nav-link.active { background: linear-gradient(100deg, #DAFF3A, #B5ED20); border-color: #C7FF30; color: #132A0A; }

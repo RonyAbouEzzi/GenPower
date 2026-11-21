@@ -30,7 +30,7 @@ public sealed class RequiresReadingDatabasesAttribute : FactAttribute
 public sealed class ReadingWorkflowIntegrationTests
 {
     [RequiresReadingDatabases]
-    public async Task Photo_identification_and_optional_photo_manual_entry_publish_previous_and_new_kwh()
+    public async Task Direct_confirmation_and_existing_reading_flows_publish_previous_and_new_kwh()
     {
         await using var admin = new AdminDbContext(new DbContextOptionsBuilder<AdminDbContext>()
             .UseMySQL(Environment.GetEnvironmentVariable("GENPOWER_TEST_ADMIN_DB")!).Options);
@@ -58,12 +58,26 @@ public sealed class ReadingWorkflowIntegrationTests
             var service = new MeterReadingService(admin, repo, new GenPower.Admin.Messaging.OutboxWriter(admin), photos, ocr);
             var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
             var photo = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "Photo", "meter.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
+            var directPeriod = DateTime.UtcNow.AddMonths(-2).ToString("yyyy-MM");
+            var directPreview = await scans.ScanAsync(photo, directPeriod, actor, default);
+            var directReceipt = await scans.ResolveAsync(directPreview.Token, actor, default);
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmPhotoAsync(directReceipt, 999m, actor, default));
+            Assert.Null(await service.ExistingScanStatusAsync(subscription.Meter!.Id, directPeriod, default));
+
+            var directReading = await service.ConfirmPhotoAsync(directReceipt, 1050m, actor, default);
+            Assert.Equal(directReading, await service.ConfirmPhotoAsync(directReceipt, 1050m, actor, default));
+            Assert.Equal("Confirmed", await service.ExistingScanStatusAsync(subscription.Meter.Id, directPeriod, default));
+            Assert.True(File.Exists(photos.Resolve(directReceipt.FileName)));
+            var duplicate = await scans.ScanAsync(photo, directPeriod, actor, default);
+            var duplicateReceipt = await scans.ResolveAsync(duplicate.Token, actor, default);
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmPhotoAsync(duplicateReceipt, 1100m, actor, default));
+
             var previousMonth = DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM");
             var preview = await scans.ScanAsync(photo, previousMonth, actor, default);
             Assert.Equal(subscription.CustomerId, preview.Subscription!.CustomerId);
-            Assert.Equal(1000m, preview.Subscription.Meter!.LastReading);
+            Assert.Equal(1050m, preview.Subscription.Meter!.LastReading);
             Assert.Equal(1100m, preview.Value);
-            Assert.False(await admin.MeterReadings.AnyAsync(x => x.SubscriptionId == id));
+            Assert.False(await admin.MeterReadings.AnyAsync(x => x.SubscriptionId == id && x.Period == previousMonth));
 
             var receipt = await scans.ResolveAsync(preview.Token, actor, default);
             var photoReading = await service.SavePhotoDraftAsync(new ReadingViewModel
@@ -79,16 +93,18 @@ public sealed class ReadingWorkflowIntegrationTests
             Assert.Null((await admin.MeterReadings.FindAsync(manualReading))!.PhotoFileName);
             await service.ConfirmAsync(manualReading, actor, false, true, default);
 
-            string[] readingIds = [photoReading, manualReading];
             var envelopes = (await admin.OutboxMessages.Where(x => x.MessageType == nameof(MeterReadingPosted) && x.Payload.Contains(id)).ToListAsync())
                 .Select(x => JsonSerializer.Deserialize<MessageEnvelope>(x.Payload, MessageEnvelope.Json)!).ToList();
-            Assert.Equal(2, envelopes.Count);
+            Assert.Equal(3, envelopes.Count);
             foreach (var envelope in envelopes) await new ClientMessageHandler(client).HandleAsync(envelope, default);
             await client.SaveChangesAsync();
+            var residentDirect = await client.MeterReadingCopies.SingleAsync(x => x.Id == directReading);
+            Assert.Equal(1000m, residentDirect.PreviousValue);
+            Assert.Equal(1050m, residentDirect.Value);
             var residentPhoto = await client.MeterReadingCopies.SingleAsync(x => x.Id == photoReading);
             Assert.Equal(subscription.CustomerId, residentPhoto.CustomerId);
             Assert.Equal(subscription.Meter.MeterNumber, residentPhoto.MeterNumber);
-            Assert.Equal(1000m, residentPhoto.PreviousValue);
+            Assert.Equal(1050m, residentPhoto.PreviousValue);
             Assert.Equal(1100m, residentPhoto.Value);
             var residentManual = await client.MeterReadingCopies.SingleAsync(x => x.Id == manualReading);
             Assert.Equal(1100m, residentManual.PreviousValue);

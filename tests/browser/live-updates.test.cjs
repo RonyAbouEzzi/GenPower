@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '../../src/Genpower.clientap
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function harness(live) {
-    const events = {}, inputs = {}, pendingFetches = [];
+    const events = {}, inputs = {}, pendingFetches = [], dispatched = [];
     let notices = 0, replacements = 0;
     const region = { dataset: { live: String(live) }, replaceWith: () => replacements++ };
     const badge = { classList: { add() {}, remove() {} } };
@@ -25,19 +25,21 @@ function harness(live) {
         window: { signalR: {} }, signalR: { HubConnectionBuilder: Builder },
         location: { href: 'http://localhost/Dashboard' }, console,
         setTimeout() {},
+        Event,
         document: {
             querySelector: selector => ({
                 '#live-region': region, '#live-status': badge, '[data-authenticated]': {},
                 '#update-notice': { classList: { add: () => notices++ } }
             }[selector] ?? null),
-            addEventListener: (event, handler) => inputs[event] = handler
+            addEventListener: (event, handler) => inputs[event] = handler,
+            dispatchEvent: event => dispatched.push(event.type)
         },
         fetch: () => new Promise(resolve => pendingFetches.push(resolve)),
         DOMParser: class { parseFromString() { return { querySelector: () => region }; } }
     };
     vm.runInNewContext(source, context);
     return {
-        events, inputs, pendingFetches,
+        events, inputs, pendingFetches, dispatched,
         notices: () => notices, replacements: () => replacements,
         finishFetch: () => pendingFetches.shift()({ ok: true, text: async () => '<main/>' })
     };
@@ -50,6 +52,7 @@ test('opening a form does not falsely announce an incoming update', async () => 
     await h.events.dataChanged();
     assert.equal(h.notices(), 1);
     assert.equal(h.pendingFetches.length, 0);
+    assert.deepEqual(h.dispatched, ['genpower:data-changed', 'genpower:data-changed']);
 });
 
 test('events arriving during a fetch cause another read', async () => {

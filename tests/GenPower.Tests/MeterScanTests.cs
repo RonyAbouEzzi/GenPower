@@ -53,6 +53,7 @@ public sealed class MeterScanTests
     {
         var result = MeterImageAnalyzer.Analyze(Read("123456 kWh"), [new("one", "123456")]);
         Assert.Null(result.MeterId);
+        Assert.Null(result.UnassignedMeterNumbers);
     }
 
     [Fact]
@@ -148,6 +149,30 @@ public sealed class MeterScanTests
         await Assert.ThrowsAsync<BusinessRuleException>(() => fixture.Service.IdentifyAsync(preview.Token, "MT-UNKNOWN", "collector-a", default));
     }
 
+    [Theory]
+    [InlineData("No.98765011", "98765011")]
+    [InlineData("Meter number: MT-98765011", "MT-98765011")]
+    public async Task Readable_unassigned_serial_survives_review_without_a_billable_value(string line, string serial)
+    {
+        using var fixture = new ScanFixture(Read(line, "1100 kWh"));
+        var preview = await fixture.Service.ScanAsync(ScanFixture.Photo(), DateTime.UtcNow.ToString("yyyy-MM"), "collector-a", default);
+        Assert.Null(preview.Subscription);
+        Assert.Null(preview.SuggestedValue);
+        Assert.Equal(serial, Assert.Single(preview.UnassignedMeterNumbers));
+        var restored = await fixture.Service.PreviewAsync(preview.Token, "collector-a", default);
+        Assert.Equal(serial, Assert.Single(restored.UnassignedMeterNumbers));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => fixture.Service.ResolveAsync(preview.Token, "collector-a", default));
+    }
+
+    [Fact]
+    public void Assigned_serial_without_a_paired_counter_does_not_show_a_missing_assignment()
+    {
+        var result = Read("No.98765011") with { Counters = [new("", null, null, "Unpaired counter")] };
+        var analysis = MeterImageAnalyzer.Analyze(result, [new("one", "98765011")]);
+        Assert.Null(analysis.MeterId);
+        Assert.Null(analysis.UnassignedMeterNumbers);
+    }
+
     [Fact]
     public async Task Another_collector_cannot_use_or_view_the_uploaded_photo_receipt()
     {
@@ -213,8 +238,10 @@ public sealed class MeterScanTests
     {
         using var fixture = new ScanFixture(new(null, null, "", Counters: [new("not-assigned", 12345, .98m, "Review")]));
         var preview = await fixture.Service.ScanAsync(ScanFixture.Photo(), DateTime.UtcNow.ToString("yyyy-MM"), "collector-a", default);
+        Assert.Equal("not-assigned", Assert.Single(preview.UnassignedMeterNumbers));
         var selected = await fixture.Service.IdentifyAsync(preview.Token, "MT-42", "collector-a", default);
         Assert.Null(selected.Value);
+        Assert.Empty(selected.UnassignedMeterNumbers);
     }
 
     private sealed class ScanFixture : IDisposable

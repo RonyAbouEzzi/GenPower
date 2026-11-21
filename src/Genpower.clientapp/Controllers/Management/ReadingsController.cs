@@ -27,39 +27,77 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
     }
 
     [HttpGet]
-    public IActionResult Scan() => View(new MeterScanUploadViewModel());
+    public IActionResult Scan(string? period) => View(new MeterScanUploadViewModel { Period = period ?? BillingRules.CurrentPeriod });
 
     [HttpPost, RequestSizeLimit(6 * 1024 * 1024)]
-    public async Task<IActionResult> Scan(MeterScanUploadViewModel model, CancellationToken ct)
+    public async Task<IActionResult> Scan(MeterScanUploadViewModel model, CancellationToken ct, bool batch = false)
     {
         MeterScanReviewViewModel? preview = null;
         if (!ModelState.IsValid || !await ExecuteAsync(async () =>
             preview = await scans.ScanAsync(model.Photo!, model.Period, ActorId, ct)))
-            return View(model);
+            return batch ? ScanFailure() : View(model);
         ModelState.Clear();
-        return View("ScanReview", preview);
+        return await ScanReviewAsync(preview!, batch, ct);
     }
 
     [HttpPost]
-    public async Task<IActionResult> IdentifyScan(MeterScanIdentifyViewModel model, CancellationToken ct)
+    public async Task<IActionResult> IdentifyScan(MeterScanIdentifyViewModel model, CancellationToken ct, bool batch = false)
     {
         MeterScanReviewViewModel? preview = null;
         if (ModelState.IsValid && await ExecuteAsync(async () =>
             preview = await scans.IdentifyAsync(model.Token, model.MeterNumber, ActorId, ct)))
         {
             ModelState.Clear(); // The newly protected receipt must replace the original unmatched token.
-            preview!.Period = model.Period;
-            return View("ScanReview", preview);
+            return await ScanReviewAsync(preview!, batch, ct);
         }
         if (!await ExecuteAsync(async () => preview = await scans.PreviewAsync(model.Token, ActorId, ct)))
         {
+            if (batch) return ScanFailure();
             FlashErrors();
             return RedirectToAction(nameof(Scan));
         }
-        preview!.Period = model.Period;
         ViewData["EnteredMeterNumber"] = model.MeterNumber;
-        return View("ScanReview", preview);
+        return await ScanReviewAsync(preview!, batch, ct);
     }
+
+    [HttpPost]
+    public async Task<IActionResult> ConfirmScan(MeterScanConfirmationViewModel model, CancellationToken ct, bool batch = false)
+    {
+        string? id = null;
+        if (ModelState.IsValid && await ExecuteAsync(async () =>
+        {
+            var scan = await scans.ResolveAsync(model.Token, ActorId, ct);
+            id = await service.ConfirmPhotoAsync(scan, model.Value!.Value, ActorId, ct);
+        }))
+        {
+            if (batch) return Json(new { readingId = id });
+            TempData["Success"] = "Reading confirmed and queued for the resident.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        MeterScanReviewViewModel? preview = null;
+        if (await ExecuteAsync(async () => preview = await scans.PreviewAsync(model.Token, ActorId, ct)))
+        {
+            preview!.Value = model.Value;
+            return await ScanReviewAsync(preview, batch, ct);
+        }
+        if (batch) return ScanFailure();
+        FlashErrors();
+        return RedirectToAction(nameof(Scan));
+    }
+
+    private async Task<IActionResult> ScanReviewAsync(MeterScanReviewViewModel preview, bool batch, CancellationToken ct)
+    {
+        if (preview.Subscription?.Meter is { } meter)
+            preview.ExistingReadingStatus = await service.ExistingScanStatusAsync(meter.Id, preview.Period, ct);
+        ViewData["BatchPhoto"] = batch;
+        return batch ? PartialView("_MeterScanReview", preview) : View("ScanReview", preview);
+    }
+
+    private IActionResult ScanFailure() => UnprocessableEntity(new
+    {
+        message = string.Join(" ", ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage))
+    });
 
     [HttpPost]
     public async Task<IActionResult> SaveScan(MeterScanReviewViewModel model, CancellationToken ct)
@@ -86,7 +124,7 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         }
         preview!.Period = model.Period;
         preview.Value = model.Value;
-        return View("ScanReview", preview);
+        return await ScanReviewAsync(preview, false, ct);
     }
 
     [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

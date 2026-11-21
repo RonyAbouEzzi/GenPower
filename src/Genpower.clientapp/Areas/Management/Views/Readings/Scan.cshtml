@@ -1,17 +1,48 @@
 @model MeterScanUploadViewModel
-@{ ViewData["Title"] = "Read meter from photo"; }
+@{ ViewData["Title"] = "Read meter photos"; }
 <div class="page-heading">
-    <div><div class="eyebrow">Meter readings · photo entry</div><h1>Read from photo</h1><p>Start with the meter image. Its number identifies the assigned resident.</p></div>
+    <div><h1>Read meter photos</h1><p>Choose a billing month and review the photos one at a time.</p></div>
     <a class="button secondary" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a>
 </div>
-<section class="panel form-panel">
-    <div class="panel-head"><div class="panel-title"><gp-icon name="meter" /><div><h2>Upload one meter</h2><p class="panel-subtitle">Include the unique meter number and cumulative kWh display.</p></div></div></div>
-    <form method="post" enctype="multipart/form-data">
+<section class="panel scan-upload-card" data-scan-setup aria-labelledby="scan-setup-title">
+    <h2 id="scan-setup-title">Prepare the batch</h2>
+    <form asp-action="Scan" method="post" enctype="multipart/form-data" data-scan-upload>
         <div asp-validation-summary="All"></div>
-        <div class="field"><label asp-for="Photo">Meter photo</label><input asp-for="Photo" type="file" accept="image/png,image/jpeg" required /><small>JPEG or PNG, up to 5 MB. Photograph one meter clearly.</small><span asp-validation-for="Photo"></span><img class="meter-photo upload-preview" data-upload-preview hidden alt="Selected meter photo preview" /></div>
-        <div class="field"><label asp-for="Period">Billing month</label><input asp-for="Period" type="month" /><span asp-validation-for="Period"></span></div>
-        <div class="alert info">The previous kWh value comes from the meter's last confirmed reading in GenPower. OCR suggests the new value; you review it before confirmation.</div>
-        <div class="actions"><button class="button" type="submit"><gp-icon name="eye" /> Read photo & find resident</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+        <div class="field scan-month"><label asp-for="Period">Billing month</label><input asp-for="Period" type="month" min="2020-01" max="@GenPower.Admin.Services.BillingRules.CurrentPeriod" required /><span asp-validation-for="Period"></span></div>
+        <div class="field scan-picker">
+            <label asp-for="Photo">Meter photos</label>
+            <input asp-for="Photo" type="file" accept="image/png,image/jpeg" required aria-describedby="scan-photo-help" />
+            <div class="scan-selection" data-scan-selection hidden>
+                <button class="button secondary small" type="button" data-scan-choose aria-describedby="scan-photo-help">Choose photos</button>
+                <span role="status" data-scan-selection-count></span>
+                <button class="button secondary small" type="button" data-scan-clear hidden>Clear selection</button>
+            </div>
+            <small id="scan-photo-help">JPEG or PNG, up to 5 MB per photo. Include the meter number and the kWh display.</small>
+            <span asp-validation-for="Photo"></span>
+        </div>
+        <noscript><p class="muted small">Enable JavaScript to review multiple photos in one batch.</p></noscript>
+        <div class="actions"><button class="button" type="submit"><gp-icon name="eye" /> Read photos</button><a class="button secondary" asp-action="Index" asp-route-period="@Model.Period">Cancel</a></div>
     </form>
 </section>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+<div class="scan-batch" data-scan-batch hidden>
+    <section class="panel scan-queue" aria-labelledby="scan-queue-title">
+        <div class="scan-queue-header">
+            <div><h2 id="scan-queue-title" tabindex="-1" data-scan-position></h2><p class="muted small" data-scan-filename></p></div>
+            <button class="button secondary" type="button" data-scan-skip>Skip photo</button>
+        </div>
+        <progress value="0" max="1" aria-label="Photos reviewed" data-scan-progress></progress>
+        <p class="muted small" role="status" data-scan-status></p>
+        <p class="alert error" role="alert" data-scan-error hidden></p>
+        <button class="button secondary" type="button" data-scan-retry hidden>Retry photo</button>
+    </section>
+    <div data-scan-result></div>
+    <section class="panel scan-queue" data-scan-finished hidden>
+        <h2 tabindex="-1">Batch complete</h2>
+        <p data-scan-summary></p>
+        <div class="actions">
+            <a class="button" asp-action="Index" data-scan-readings>View meter readings</a>
+            <button class="button secondary" type="button" data-scan-restart>Read more photos</button>
+        </div>
+    </section>
+</div>
+@section Scripts { <script src="~/management/js/meter-scan.js" asp-append-version="true" defer></script> }
