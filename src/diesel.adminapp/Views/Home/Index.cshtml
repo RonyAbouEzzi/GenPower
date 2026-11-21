@@ -1,25 +1,20 @@
 @model Dashboard
 @{
     ViewData["Title"] = "Overview";
-    var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var operations = Model.Operations;
+    var op = operations is not null;
     var customer = User.IsInRole(Roles.Customer);
-    var orderSummary = Model.PendingCount switch
-    {
-        0 => "No orders awaiting review",
-        1 => "1 order awaiting review",
-        _ => $"{Model.PendingCount} orders awaiting review"
-    };
-    var chartLabel = op ? "Delivered litres" : "Net delivered purchases";
-    var unit = op ? "L" : "USD";
     var hasHistory = Model.HistoryValues.Any(v => v > 0);
+    var heading = op ? (User.IsInRole(Roles.Manager) ? "Manager overview" : "Operations overview")
+        : string.IsNullOrWhiteSpace(Model.FirstName) ? "Overview" : $"Welcome, {Model.FirstName}";
+    var metricPages = new[] { "Orders", "Deliveries", "Billing", "Billing" };
 }
-<div class="page-head">
+<div class="page-head overview-head">
     <div>
-        <span class="eyebrow">@(op ? "Supplier overview" : "Your overview")</span>
-        <h1>@(string.IsNullOrWhiteSpace(Model.FirstName) ? "Overview" : $"Welcome, {Model.FirstName}")</h1>
+        <h1>@heading</h1>
         @if (op)
         {
-            <p>@Model.Today.ToString("dddd, dd MMMM yyyy") · @orderSummary</p>
+            <p><time datetime="@Model.Today.ToString("yyyy-MM-dd")">@Model.Today.ToString("dddd, dd MMMM yyyy")</time></p>
         }
         else if (customer)
         {
@@ -31,10 +26,22 @@
         }
     </div>
     <div class="actions">
-        @if (op)
+        @if (operations is not null)
         {
-            <a class="button secondary" asp-controller="Orders" asp-action="Create"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg> Place an order</a>
-            <a class="button" asp-controller="Orders" asp-action="Index" asp-route-status="@OrderStates.Pending">Review pending orders <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+            <form method="get" asp-action="Index" class="overview-period" data-period-form>
+                <label class="period-control">
+                    <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>
+                    <span class="visually-hidden">Overview period</span>
+                    <select name="days">
+                        <option value="1" selected="@(operations.Days == 1)">Today</option>
+                        <option value="7" selected="@(operations.Days == 7)">Last 7 days</option>
+                        <option value="30" selected="@(operations.Days == 30)">Last 30 days</option>
+                    </select>
+                    <svg class="icon period-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </label>
+                <button type="submit" class="button secondary">Apply</button>
+            </form>
+            <a class="button" asp-controller="Orders" asp-action="Create"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg> New order</a>
         }
         else if (customer)
         {
@@ -47,19 +54,61 @@
     </div>
 </div>
 
-<div class="metrics">
+@if (operations is not null)
+{
+    <section class="dispatch-hero" aria-labelledby="dispatch-title">
+        <div class="dispatch-copy">
+            <p class="dispatch-label">Fleet operations</p>
+            <h2 id="dispatch-title">@(operations.Days == 1 ? "Today’s dispatch" : "Dispatch summary")</h2>
+            <div class="dispatch-counts">
+                <a asp-controller="Deliveries" asp-action="Index" asp-route-status="Assigned" asp-route-days="@operations.Days">
+                    <strong>@operations.Dispatch.Scheduled.ToString("00")</strong><span>Scheduled</span>
+                </a>
+                <a asp-controller="Deliveries" asp-action="Index" asp-route-status="On the road" asp-route-days="@operations.Days">
+                    <strong>@operations.Dispatch.OnTheRoad.ToString("00")</strong><span>On the road</span>
+                </a>
+                <a asp-controller="Deliveries" asp-action="Index" asp-route-status="Delivered" asp-route-days="@operations.Days">
+                    <strong>@operations.Dispatch.Delivered.ToString("00")</strong><span>Delivered</span>
+                </a>
+            </div>
+        </div>
+        <div class="dispatch-art">
+            <img src="~/images/dispatch-tanker.svg" alt="" width="604" height="213" />
+        </div>
+    </section>
+}
+
+<div class="metrics overview-metrics">
     @for (var i = 0; i < Model.Metrics.Count; i++)
     {
         var metric = Model.Metrics[i];
-        <article class="metric @(i == 0 ? "featured" : "")">
+        <article class="metric">
             <div class="metric-title">
-                <span class="metric-label">@metric.Label</span>
                 <span class="metric-symbol"><svg class="icon" aria-hidden="true"><use href="@($"#{metric.Icon}")" /></svg></span>
+                @if (op)
+                {
+                    <a class="metric-link metric-label" asp-controller="@metricPages[i]" asp-action="Index">@metric.Label</a>
+                }
+                else
+                {
+                    <span class="metric-label">@metric.Label</span>
+                }
             </div>
             <strong>@metric.Value@if (metric.Unit.Length > 0) { <span class="metric-unit">@metric.Unit</span> }</strong>
             @if (metric.Detail.Length > 0)
             {
                 <small>@metric.Detail</small>
+            }
+            @if (metric.Trend is { Count: > 1 } series && series.Any(value => value != 0))
+            {
+                var min = Math.Min(0, series.Min());
+                var spread = series.Max() - min;
+                var points = string.Join(" ", series.Select((value, day) =>
+                    FormattableString.Invariant($"{day * 72d / (series.Count - 1):0.##},{28m - (spread == 0 ? 0 : (value - min) * 25 / spread):0.##}")));
+                <svg class="metric-trend" viewBox="-1 0 74 33" role="img" aria-label="Trend for the last seven days">
+                    <polygon points="0,33 @points 72,33" />
+                    <polyline points="@points" />
+                </svg>
             }
         </article>
     }
@@ -67,83 +116,82 @@
 
 @if (op || customer)
 {
-    <div class="dashboard-grid">
+    <div class="dashboard-grid @(op ? "operations-grid" : "")">
         <section class="panel" aria-labelledby="review-queue-title">
             <div class="panel-title">
-                <div><h2 id="review-queue-title">@(op ? "Pending reviews" : "Recent orders")</h2>@if (op) { <p>Oldest requests first</p> }</div>
-                <a class="table-link" asp-controller="Orders" asp-action="Index" asp-route-status="@(op ? OrderStates.Pending : null)">@(op ? "Review queue" : "All orders") →</a>
+                <div><h2 id="review-queue-title">Recent orders</h2><p>@(op ? "Latest customer requests" : "Your latest requests")</p></div>
+                <a class="button secondary small" asp-controller="Orders" asp-action="Index">View orders</a>
             </div>
             @if (Model.Orders.Count == 0)
             {
                 <div class="empty queue-empty">
-                    <h3>@(op ? "You’re caught up" : "No orders yet")</h3>
-                    <p>@(op ? "Pending orders will appear here when they need review." : "When you place an order, you can track its status here.")</p>
+                    <h3>No orders yet</h3>
+                    <p>@(op ? "New requests will appear here." : "When you place an order, you can track its status here.")</p>
                 </div>
             }
             else
             {
                 <div class="table-wrap">
                     <table class="queue-table stack-table" aria-labelledby="review-queue-title">
-                        <thead><tr><th scope="col">Order</th><th scope="col">@(op ? "Customer" : "Requested date")</th>@if (op) { <th scope="col" class="queue-source">Source</th> }<th scope="col" class="numeric">Litres</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+                        <thead><tr><th scope="col">Order ID</th><th scope="col">@(op ? "Customer" : "Requested date")</th><th scope="col">Quantity</th><th scope="col">Status</th></tr></thead>
                         <tbody>
                             @foreach (var order in Model.Orders)
                             {
-                                <tr data-page-search-row>
+                                <tr>
                                     <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a></td>
                                     @if (op)
                                     {
-                                        <td data-label="Customer">@order.CustomerName</td>
-                                        <td class="queue-source" data-label="Source">@order.Source</td>
+                                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@order.Source</small></td>
                                     }
                                     else
                                     {
                                         <td data-label="Requested date">@order.RequestedDate.ToString("dd MMM yyyy")</td>
                                     }
-                                    <td class="numeric" data-label="Litres">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
+                                    <td data-label="Quantity">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
                                     <td class="stack-status"><span class="badge @Ui.Badge(order.Status)">@order.Status</span></td>
-                                    <td class="row-action"><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" aria-label="@(op ? "Review" : "Open") @order.Number">@(op ? "Review" : "Open") <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a></td>
                                 </tr>
                             }
                         </tbody>
                     </table>
-                    <p class="empty" data-page-search-empty hidden>No rows match this filter.</p>
                 </div>
             }
-        </section>
-        <section class="panel" aria-labelledby="history-title">
-            <div class="panel-title">
-                <div><h2 id="history-title">@(op ? "Delivered litres" : "Your delivered purchases")</h2><p>Last five months · current month to date</p></div>
-            </div>
-            @if (hasHistory)
+            @if (op && Model.PendingCount > 0)
             {
-                <div class="chart-box dashboard-chart">
-                    <canvas data-chart="@System.Text.Json.JsonSerializer.Serialize(new { labels = Model.Labels, values = Model.HistoryValues, label = chartLabel, unit })" aria-hidden="true"></canvas>
+                <div class="chart-footer"><a class="table-link" asp-controller="Orders" asp-action="Index" asp-route-status="@OrderStates.Pending">Review pending orders →</a></div>
+            }
+        </section>
+        @if (operations is not null)
+        {
+            <section class="panel" aria-labelledby="warehouse-title">
+                <div class="panel-title">
+                    <div><h2 id="warehouse-title">Warehouse stock</h2><p>Physical stock by depot</p></div>
+                    <a class="button secondary small" asp-controller="Inventory" asp-action="Index">View all</a>
                 </div>
-                <details class="chart-data">
-                    <summary>View monthly values</summary>
-                    <div class="table-wrap">
-                        <table aria-labelledby="history-title">
-                            <thead><tr><th scope="col">Month</th><th class="numeric" scope="col">@unit</th></tr></thead>
-                            <tbody>
-                                @for (var i = 0; i < Model.Labels.Count; i++)
-                                {
-                                    <tr><td>@Model.Labels[i]</td><td class="numeric">@(op ? Ui.Q(Model.HistoryValues[i]) : Ui.Money(Model.HistoryValues[i]))</td></tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
-            }
-            else
-            {
-                <div class="empty queue-empty"><p>@(op ? "No completed deliveries recorded in this period." : "No net purchase amount recorded in this period.")</p></div>
-            }
-            <div class="chart-footer">
-                @if (hasHistory) { <span class="chart-key">@chartLabel (@unit)</span> }
-                @if (op) { <a class="table-link" asp-controller="Reports" asp-action="Index" asp-route-kind="Demand forecast">Demand forecast →</a> }
-                else { <a class="table-link" asp-controller="Billing" asp-action="Index">View invoices →</a> }
-            </div>
-        </section>
+                @if (operations.Depots.Count == 0)
+                {
+                    <div class="empty queue-empty"><p>No active warehouses.</p></div>
+                }
+                else
+                {
+                    <ul class="depot-list">
+                        @foreach (var depot in operations.Depots)
+                        {
+                            var percent = depot.CapacityLitres > 0 ? Math.Round(100 * depot.PhysicalLitres / depot.CapacityLitres) : 0;
+                            <li>
+                                <div><strong>@depot.Name</strong><span>@percent%</span></div>
+                                <meter min="0" max="100" value="@Ui.InputNumber(Math.Clamp(percent, 0, 100))" aria-label="@depot.Name stock level">@percent%</meter>
+                                <small><strong>@Ui.Q(depot.PhysicalLitres)</strong> / @Ui.Q(depot.CapacityLitres) L</small>
+                            </li>
+                        }
+                    </ul>
+                    <div class="depot-total"><svg class="icon" aria-hidden="true"><use href="#i-warehouse" /></svg> @Ui.Q(operations.Depots.Sum(d => d.PhysicalLitres)) L in storage</div>
+                }
+            </section>
+        }
+        else
+        {
+            <partial name="_DashboardHistory" model="Model" />
+        }
     </div>
 }
 
@@ -206,6 +254,11 @@
         </div>
     </section>
 </div>
+
+@if (op)
+{
+    <partial name="_DashboardHistory" model="Model" />
+}
 
 @section Scripts {
     @if ((op || customer) && hasHistory)

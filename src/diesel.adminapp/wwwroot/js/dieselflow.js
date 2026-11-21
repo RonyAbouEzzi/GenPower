@@ -43,6 +43,24 @@
         setNavigation(false);
     }
 
+    const account = document.querySelector(".workspace-account");
+    if (account) {
+        document.addEventListener("click", event => {
+            if (account.open && !account.contains(event.target)) account.open = false;
+        });
+        account.addEventListener("keydown", event => {
+            if (event.key !== "Escape" || !account.open) return;
+            account.open = false;
+            account.querySelector("summary").focus();
+        });
+    }
+
+    const period = document.querySelector("[data-period-form]");
+    if (period) {
+        period.querySelector("button").hidden = true;
+        period.elements.namedItem("days").addEventListener("change", () => period.requestSubmit());
+    }
+
     document.querySelectorAll("[data-password-toggle]").forEach(button => {
         const input = document.getElementById(button.dataset.passwordToggle);
         if (!input) return;
@@ -276,6 +294,7 @@
             .build();
         let toastTimer;
         connection.on("notification", notification => {
+            notifications.classList.add("has-updates");
             const title = document.createElement("strong");
             title.textContent = notification.title;
             const body = document.createElement("div");

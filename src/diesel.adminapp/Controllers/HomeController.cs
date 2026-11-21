@@ -2,13 +2,14 @@ namespace DieselManagement.Web.Controllers;
 
 public sealed class HomeController(DieselDbContext db) : BusinessController(db)
 {
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct, int days = 1)
     {
         var actor = await ActorAsync(ct);
         var orders = Orders(actor);
         var deliveries = Deliveries(actor);
         var invoices = Invoices(actor);
         var today = DateTime.UtcNow.Date;
+        var period = OperationsPeriod.Current(days);
         var displayName = await Db.Users.AsNoTracking()
             .Where(u => u.Id == actor.Id)
             .Select(u => u.DisplayName)
@@ -21,52 +22,37 @@ public sealed class HomeController(DieselDbContext db) : BusinessController(db)
         var lowStock = activeTanks.Where(t => t.AvailableLitres <= t.MinimumLitres).ToArray();
         var metrics = new List<Metric>();
         var pendingCount = 0;
+        OperationsOverview? operations = null;
 
         if (actor.IsOperator || actor.Role == Roles.Customer)
         {
-            var pending = orders.Where(o => o.Status == OrderStates.Pending);
-            pendingCount = await pending.CountAsync(ct);
+            pendingCount = await orders.CountAsync(o => o.Status == OrderStates.Pending, ct);
+            var open = invoices.Where(i => i.Total > i.CreditedAmount + i.PaidAmount);
+            var balance = await open.SumAsync(i => i.Total - i.CreditedAmount - i.PaidAmount, ct);
+            var openCount = await open.CountAsync(ct);
+
             if (actor.IsOperator)
             {
-                var oldest = await pending.MinAsync(o => (DateTime?)o.CreatedAt, ct);
-                metrics.Add(new("Awaiting review", pendingCount.ToString("N0"), "i-plan",
-                    Detail: oldest is DateTime created ? $"Oldest request {created:dd MMM HH:mm} UTC" : "Pending supplier approval"));
-
-                var todayStates = await deliveries
-                    .Where(d => d.ScheduledAt >= today && d.ScheduledAt < today.AddDays(1) && d.Status != "Cancelled")
-                    .GroupBy(d => d.Status)
-                    .Select(g => new { Status = g.Key, Count = g.Count() })
-                    .ToListAsync(ct);
-                var activeToday = todayStates.Where(g => g.Status is "Assigned" or "In Transit" or "Arrived").Sum(g => g.Count);
-                var completedToday = todayStates.Where(g => g.Status == "Delivered").Sum(g => g.Count);
-                var failedToday = todayStates.Where(g => g.Status == "Failed").Sum(g => g.Count);
-                var deliveryDetail = $"{activeToday} active · {completedToday} delivered";
-                if (failedToday > 0) deliveryDetail += $" · {failedToday} failed";
-                metrics.Add(new("Deliveries today", todayStates.Sum(g => g.Count).ToString("N0"), "i-truck", Detail: deliveryDetail));
+                operations = await BuildOperationsAsync(period, orders, deliveries, invoices, activeTanks, metrics, pendingCount, ct);
+                ViewData["PendingOrderCount"] = pendingCount;
             }
             else
             {
                 metrics.Add(new("Orders placed", (await orders.CountAsync(ct)).ToString("N0"), "i-plan"));
                 metrics.Add(new("Awaiting approval", pendingCount.ToString("N0"), "i-clock", Detail: "Pending supplier review"));
             }
+            metrics.Add(new("Outstanding balance", actor.IsOperator ? InUsd(balance) : Ui.Money(balance), "i-invoice",
+                actor.IsOperator ? "" : "USD", CountLabel(openCount, "open invoice")));
         }
 
-        if (actor.IsOperator || actor.Role == Roles.Warehouse)
+        if (actor.Role == Roles.Warehouse)
         {
             var tankLabel = activeTanks.Count == 1 ? "tank" : "tanks";
             metrics.Add(new("Available diesel", Ui.Q(activeTanks.Sum(t => t.AvailableLitres)), "i-drop", "L",
                 $"{activeTanks.Count} active {tankLabel} · {lowStock.Length} low"));
         }
 
-        if (actor.IsOperator || actor.Role == Roles.Customer)
-        {
-            var open = invoices.Where(i => i.Total > i.CreditedAmount + i.PaidAmount);
-            var balance = await open.SumAsync(i => i.Total - i.CreditedAmount - i.PaidAmount, ct);
-            var count = await open.CountAsync(ct);
-            metrics.Add(new("Outstanding balance", Ui.Money(balance), "i-wallet", "USD",
-                count == 1 ? "1 open invoice" : $"{count} open invoices"));
-        }
-        else
+        if (!actor.IsOperator && actor.Role != Roles.Customer)
         {
             metrics.Add(new("Assigned deliveries", (await deliveries.CountAsync(d => d.Status == "Assigned", ct)).ToString("N0"), "i-truck"));
             metrics.Add(new("Completed deliveries", (await deliveries.CountAsync(d => d.Status == "Delivered", ct)).ToString("N0"), "i-check"));
@@ -94,17 +80,67 @@ public sealed class HomeController(DieselDbContext db) : BusinessController(db)
             values = months.Select(m => byMonth.FirstOrDefault(g => g.Year == m.Year && g.Month == m.Month)?.NetSales ?? 0m).ToArray();
         }
 
-        var recent = actor.IsOperator
-            ? await orders.Where(o => o.Status == OrderStates.Pending).OrderBy(o => o.CreatedAt).Take(6).ToListAsync(ct)
-            : await orders.OrderByDescending(o => o.CreatedAt).Take(6).ToListAsync(ct);
+        var recent = await orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(6).ToListAsync(ct);
         var upcoming = await deliveries
             .Where(d => d.Status == "Assigned" || d.Status == "In Transit" || d.Status == "Arrived")
             .OrderBy(d => d.ScheduledAt).Take(6).ToListAsync(ct);
         var updates = await Notifications(actor).OrderByDescending(n => n.CreatedAt).Take(5).ToListAsync(ct);
 
-        return View(new Dashboard(firstName, today, pendingCount, metrics, recent, upcoming,
-            lowStock, updates, months.Select(m => m.ToString("MMM yy")).ToArray(), values));
+        ViewData["HasUnreadNotifications"] = updates.Any(n => !n.IsRead);
+        return View(new Dashboard(firstName, period.Today, pendingCount, metrics, recent, upcoming,
+            lowStock, updates, months.Select(m => m.ToString("MMM yy")).ToArray(), values, operations));
     }
+
+    private async Task<OperationsOverview> BuildOperationsAsync(OperationsPeriod period,
+        IQueryable<DieselOrder> orders, IQueryable<Delivery> deliveries, IQueryable<Invoice> invoices,
+        IReadOnlyList<DieselTank> tanks, List<Metric> metrics, int pending, CancellationToken ct)
+    {
+        var start = period.StartUtc;
+        var end = period.EndUtc;
+        var historyStart = start < period.TrendStartUtc ? start : period.TrendStartUtc;
+        var created = await orders.Where(o => o.CreatedAt >= historyStart && o.CreatedAt < end)
+            .Select(o => new DailyValue(o.CreatedAt, 1)).ToListAsync(ct);
+        var completed = await deliveries
+            .Where(d => d.Status == "Delivered" && d.CompletedAt >= historyStart && d.CompletedAt < end)
+            .Select(d => new DailyValue(d.CompletedAt!.Value, d.DeliveredLitres)).ToListAsync(ct);
+        var issued = await invoices.Where(i => i.CreatedAt >= historyStart && i.CreatedAt < end)
+            .Select(i => new DailyValue(i.CreatedAt, i.Total - i.CreditedAmount)).ToListAsync(ct);
+        var deliveryWindow = completed.Where(d => d.Date >= start).ToArray();
+        var invoiceWindow = issued.Where(i => i.Date >= start).ToArray();
+
+        metrics.Add(new("Total orders", created.Count(o => o.Date >= start).ToString("N0"), "i-plan",
+            Detail: $"{pending:N0} awaiting approval", Trend: Trend(period, created)));
+        metrics.Add(new("Delivered volume", Ui.Q(deliveryWindow.Sum(d => d.Value)), "i-drop", "L",
+            CountLabel(deliveryWindow.Length, "completed delivery", "completed deliveries"), Trend(period, completed)));
+        metrics.Add(new("Invoiced revenue", InUsd(invoiceWindow.Sum(i => i.Value)), "i-wallet",
+            Detail: CountLabel(invoiceWindow.Length, "issued invoice"), Trend: Trend(period, issued)));
+
+        var activeDispatch = await deliveries.Where(d => d.ScheduledAt >= start && d.ScheduledAt < end)
+            .GroupBy(d => d.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var dispatch = new DispatchSummary(
+            activeDispatch.Where(g => g.Status == "Assigned").Sum(g => g.Count),
+            activeDispatch.Where(g => g.Status is "In Transit" or "Arrived").Sum(g => g.Count),
+            deliveryWindow.Length);
+        var warehouses = await Db.Set<Warehouse>().AsNoTracking().Where(w => w.IsActive)
+            .OrderBy(w => w.Name).Select(w => new { w.Id, w.Name }).ToListAsync(ct);
+        var byDepot = tanks.ToLookup(t => t.WarehouseId);
+        var depots = warehouses.Select(w => new DepotStock(w.Name,
+            byDepot[w.Id].Sum(t => t.CurrentLitres), byDepot[w.Id].Sum(t => t.CapacityLitres))).ToArray();
+        return new OperationsOverview(period.Days, dispatch, depots);
+    }
+
+    private sealed record DailyValue(DateTime Date, decimal Value);
+
+    private static decimal[] Trend(OperationsPeriod period, IEnumerable<DailyValue> values)
+    {
+        var days = values.Where(v => v.Date >= period.TrendStartUtc)
+            .GroupBy(v => OperationsPeriod.LocalDay(v.Date)).ToDictionary(g => g.Key, g => g.Sum(v => v.Value));
+        return Enumerable.Range(-6, 7).Select(day => days.GetValueOrDefault(period.Today.AddDays(day))).ToArray();
+    }
+
+    private static string InUsd(decimal amount) => $"${Ui.Money(amount)}";
+    private static string CountLabel(int count, string singular, string? plural = null) =>
+        $"{count:N0} {(count == 1 ? singular : plural ?? singular + "s")}";
 
     [AllowAnonymous]
     public IActionResult Error()

@@ -1,3 +1,41 @@
 @model Paged<DeliveryTruck>
-@{ViewData["Title"]="Fleet";}
-<div class="page-head"><div><h1>Delivery fleet</h1><p>Keep vehicles, capacities and driver assignments current.</p></div><div class="actions"><a class="button" asp-action="Edit">＋ Add a truck</a></div></div><section class="panel"><form method="get" class="filters"><div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search records…"/></div><button type="submit" class="button secondary">Apply</button><a asp-action="Index" class="text-button">Clear</a></form><div class="table-wrap"><table><thead><tr><th>Plate number</th><th class="numeric">Capacity</th><th class="numeric">Onboard fuel</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var t in Model.Rows){<tr><td><strong>@t.PlateNumber</strong></td><td class="numeric">@Ui.Q(t.CapacityLitres) L</td><td class="numeric">@Ui.Q(t.CurrentLoadLitres) L</td><td><span class="badge @(t.IsActive?"good":"bad")">@(t.IsActive?"Active":"Inactive")</span></td><td><a class="table-link" asp-action="Edit" asp-route-id="@t.Id">Edit →</a></td></tr>}</tbody></table></div>@if(Model.Rows.Count==0){<div class="empty">No trucks registered yet.</div>}<partial name="_Pager" model="@((Model.Page,Model.Pages,Model.Total))"/></section>
+@{ ViewData["Title"] = "Fleet & scheduling"; }
+<div class="page-head">
+    <div><h1>Fleet &amp; scheduling</h1><p>Manage trucks, onboard fuel and driver assignments.</p></div>
+    <div class="actions">
+        <a class="button secondary" asp-controller="Deliveries" asp-action="Index" asp-route-queue="active"><svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg> Delivery schedule</a>
+        <a class="button" asp-action="Edit"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg> Add truck</a>
+    </div>
+</div>
+<section class="panel" aria-labelledby="fleet-register-title">
+    <div class="panel-title"><h2 id="fleet-register-title">Delivery fleet</h2><span class="record-count">@Model.Total.ToString("N0") @(Model.Total == 1 ? "truck" : "trucks")</span></div>
+    <form method="get" class="filters" aria-label="Filter trucks">
+        <div class="filter-search"><label for="q">Search</label><input name="q" id="q" type="search" value="@Context.Request.Query["q"]" placeholder="Search by plate number" /></div>
+        <button type="submit" class="button secondary">Apply</button>
+        <a asp-action="Index" class="text-button">Clear</a>
+    </form>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><h3>No trucks to show</h3><p>Registered trucks appear here.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="stack-table" aria-labelledby="fleet-register-title">
+                <thead><tr><th scope="col">Plate number</th><th scope="col">Capacity</th><th scope="col">Onboard fuel</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                    @foreach (var truck in Model.Rows)
+                    {
+                        <tr>
+                            <td><a class="table-link" asp-action="Edit" asp-route-id="@truck.Id">@truck.PlateNumber</a></td>
+                            <td data-label="Capacity">@Ui.Q(truck.CapacityLitres) L</td>
+                            <td data-label="Onboard fuel">@Ui.Q(truck.CurrentLoadLitres) L</td>
+                            <td class="stack-status"><span class="badge @(truck.IsActive ? "good" : "bad")">@(truck.IsActive ? "Active" : "Inactive")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="@((Model.Page, Model.Pages, Model.Total))" />
+</section>

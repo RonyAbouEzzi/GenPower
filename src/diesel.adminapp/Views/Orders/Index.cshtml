@@ -1,3 +1,41 @@
 @model Paged<DieselOrder>
-@{ViewData["Title"]="Orders";}
-<div class="page-head"><div><h1>Diesel orders</h1><p>Review requests, track progress and manage fulfilment.</p></div><div class="actions"><a class="button" asp-action="Create">＋ Place an order</a></div></div><section class="panel"><form method="get" class="filters"><div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search records…"/></div><div><label for="status">Status</label><select name="status" id="status"><option value="">All statuses</option>@foreach(var s in new[]{"Pending","Approved","Rejected","Scheduled","In Transit","Delivered","Cancelled"}){<option selected="@(Context.Request.Query["status"]==s)">@s</option>}</select></div><div><label for="sort">Sort by</label><select name="sort" id="sort"><option value="newest">Newest first</option><option value="date" selected="@(Context.Request.Query["sort"]=="date")">Delivery date</option><option value="quantity" selected="@(Context.Request.Query["sort"]=="quantity")">Quantity</option></select></div><button type="submit" class="button secondary">Apply</button><a asp-action="Index" class="text-button">Clear</a></form><partial name="_OrderTable" model="Model.Rows"/><partial name="_Pager" model="@((Model.Page,Model.Pages,Model.Total))"/></section>
+@{
+    ViewData["Title"] = "Orders";
+    var statuses = new[] { OrderStates.Pending, OrderStates.Approved, OrderStates.Scheduled, OrderStates.InTransit,
+        OrderStates.Delivered, OrderStates.Cancelled, OrderStates.Rejected };
+    var sort = Context.Request.Query["sort"].ToString();
+}
+<div class="page-head">
+    <div><h1>Orders</h1><p>Manage diesel requests from placement through delivery.</p></div>
+    <a class="button" asp-action="Create"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg> New order</a>
+</div>
+<section class="panel" aria-labelledby="order-register-title">
+    <div class="panel-title">
+        <h2 id="order-register-title">Order register</h2><span class="record-count">@Model.Total.ToString("N0") @(Model.Total == 1 ? "order" : "orders")</span>
+    </div>
+    <form method="get" class="filters" aria-label="Filter orders">
+        <div class="filter-search"><label for="q">Search</label><input name="q" id="q" type="search" value="@Context.Request.Query["q"]" placeholder="Search orders or customers" /></div>
+        <div>
+            <label for="status">Status</label>
+            <select name="status" id="status">
+                <option value="">All statuses</option>
+                @foreach (var status in statuses)
+                {
+                    <option selected="@(Context.Request.Query["status"] == status)">@status</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="sort">Sort by</label>
+            <select name="sort" id="sort">
+                <option value="newest" selected="@(sort is not ("date" or "quantity"))">Newest first</option>
+                <option value="date" selected="@(sort == "date")">Delivery date</option>
+                <option value="quantity" selected="@(sort == "quantity")">Quantity</option>
+            </select>
+        </div>
+        <button type="submit" class="button secondary">Apply</button>
+        <a asp-action="Index" class="text-button">Clear</a>
+    </form>
+    <partial name="_OrderTable" model="Model.Rows" />
+    <partial name="_Pager" model="@((Model.Page, Model.Pages, Model.Total))" />
+</section>

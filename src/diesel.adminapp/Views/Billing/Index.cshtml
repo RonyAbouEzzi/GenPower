@@ -1,3 +1,26 @@
 @model Paged<Invoice>
-@{ViewData["Title"]="Invoices & payments";}
-<div class="page-head"><div><h1>Invoices &amp; payments</h1><p>Delivered quantities, agreed prices and clear payment records.</p></div><div class="actions"><a class="button secondary" asp-action="Payments">Payment history →</a></div></div><section class="panel"><form method="get" class="filters"><div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search records…"/></div><div><label for="status">Status</label><select name="status" id="status"><option value="">All statuses</option>@foreach(var s in new[]{"Unpaid","Partially Paid","Paid","Refunded"}){<option selected="@(Context.Request.Query["status"]==s)">@s</option>}</select></div><button type="submit" class="button secondary">Apply</button><a asp-action="Index" class="text-button">Clear</a></form><partial name="_InvoiceTable" model="Model.Rows"/><partial name="_Pager" model="@((Model.Page,Model.Pages,Model.Total))"/></section>
+@{ ViewData["Title"] = "Invoices & payments"; }
+<div class="page-head">
+    <div><h1>Invoices &amp; payments</h1><p>Review invoices, recorded payments and outstanding balances.</p></div>
+    <a class="button secondary" asp-action="Payments">Payment history <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+</div>
+<section class="panel" aria-labelledby="invoice-register-title">
+    <div class="panel-title"><h2 id="invoice-register-title">Invoice register</h2><span class="record-count">@Model.Total.ToString("N0") @(Model.Total == 1 ? "invoice" : "invoices")</span></div>
+    <form method="get" class="filters" aria-label="Filter invoices">
+        <div class="filter-search"><label for="q">Search</label><input name="q" id="q" type="search" value="@Context.Request.Query["q"]" placeholder="Search invoices or customers" /></div>
+        <div>
+            <label for="status">Status</label>
+            <select name="status" id="status">
+                <option value="">All statuses</option>
+                @foreach (var status in new[] { "Unpaid", "Partially Paid", "Paid", "Refunded" })
+                {
+                    <option selected="@(Context.Request.Query["status"] == status)">@status</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="button secondary">Apply</button>
+        <a asp-action="Index" class="text-button">Clear</a>
+    </form>
+    <partial name="_InvoiceTable" model="Model.Rows" />
+    <partial name="_Pager" model="@((Model.Page, Model.Pages, Model.Total))" />
+</section>

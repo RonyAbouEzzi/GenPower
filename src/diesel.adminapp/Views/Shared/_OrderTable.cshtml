@@ -7,18 +7,17 @@ else
 {
     <div class="table-wrap">
         <table class="stack-table" aria-label="Diesel orders">
-            <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Requested date</th><th class="numeric" scope="col">Litres</th><th class="numeric" scope="col">Order total</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+            <thead><tr><th scope="col">Order ID</th><th scope="col">Customer</th><th scope="col">Quantity</th><th scope="col">Requested date</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
             <tbody>
                 @foreach (var order in Model)
                 {
                     <tr>
-                        <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a><small>@order.Source</small></td>
-                        <td data-label="Customer">@order.CustomerName</td>
+                        <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a></td>
+                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@order.Source</small></td>
+                        <td data-label="Quantity">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
                         <td data-label="Requested date">@order.RequestedDate.ToString("dd MMM yyyy")</td>
-                        <td class="numeric" data-label="Litres">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
-                        <td class="numeric" data-label="Order total">@Ui.Money(order.Total) USD</td>
+                        <td data-label="Total">$@Ui.Money(order.Total)</td>
                         <td class="stack-status"><span class="badge @Ui.Badge(order.Status)">@order.Status</span></td>
-                        <td class="row-action"><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" aria-label="View @order.Number">View →</a></td>
                     </tr>
                 }
             </tbody>

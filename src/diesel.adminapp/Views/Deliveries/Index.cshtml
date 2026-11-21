@@ -2,12 +2,26 @@
 @{
     ViewData["Title"] = "Deliveries";
     var driver = User.IsInRole(Roles.Driver);
-    var statuses = new[] { "Assigned", "In Transit", "Arrived", "Delivered", "Failed", "Cancelled" };
+    var statuses = new[] { "Assigned", "On the road", "In Transit", "Arrived", "Delivered", "Failed", "Cancelled" };
+    var period = ViewData["DeliveryPeriod"] as OperationsPeriod;
+    var queue = ViewData["DeliveryQueue"] as string;
+    var tabs = new List<(string? Key, string Label)> { (null, "All deliveries"), ("active", "Active") };
+    if (!driver)
+    {
+        tabs.Add(("loading", "Loading queue"));
+        tabs.Add(("returns", "Returns"));
+    }
+    tabs.Add(("completed", "Completed"));
+    var stops = ViewData["DriverStops"] as IReadOnlyDictionary<string, DeliveryStop>;
 }
 <div class="page-head">
     <div>
-        <h1>@(driver ? "My deliveries" : "Delivery schedule")</h1>
+        <h1>@(driver ? "My deliveries" : "Deliveries")</h1>
         <p>@(driver ? "Open an assigned delivery to see the stop and update its status." : "Prepare loads, track drivers and record deliveries.")</p>
+        @if (period is not null)
+        {
+            <p class="period-context">@period.Label · Beirut time <a class="table-link" asp-action="Index" asp-route-status="@Context.Request.Query["status"]" asp-route-q="@Context.Request.Query["q"]" asp-route-queue="@queue">Clear date filter</a></p>
+        }
     </div>
     @if (!driver)
     {
@@ -15,9 +29,25 @@
     }
 </div>
 
-<section class="panel">
+<section class="panel" aria-labelledby="delivery-board-title">
+    <div class="panel-title"><h2 id="delivery-board-title">Delivery board</h2></div>
+    <nav class="record-tabs" aria-label="Delivery queues">
+        @foreach (var tab in tabs)
+        {
+            <a asp-action="Index" asp-route-queue="@tab.Key" asp-route-days="@period?.Days" asp-route-q="@Context.Request.Query["q"]"
+               aria-current="@(tab.Key == queue ? "page" : null)">@tab.Label</a>
+        }
+    </nav>
     <form method="get" class="filters" aria-label="Filter deliveries">
-        <div><label for="q">Search</label><input name="q" id="q" value="@Context.Request.Query["q"]" placeholder="Search deliveries" /></div>
+        @if (period is not null)
+        {
+            <input type="hidden" name="days" value="@period.Days" />
+        }
+        @if (queue is not null)
+        {
+            <input type="hidden" name="queue" value="@queue" />
+        }
+        <div class="filter-search"><label for="q">Search</label><input name="q" id="q" type="search" value="@Context.Request.Query["q"]" placeholder="Search deliveries" /></div>
         <div>
             <label for="status">Status</label>
             <select name="status" id="status">
@@ -29,12 +59,34 @@
             </select>
         </div>
         <button type="submit" class="button secondary">Apply</button>
-        <a asp-action="Index" class="text-button">Clear</a>
+        <a asp-action="Index" asp-route-queue="@queue" class="text-button">Clear</a>
     </form>
 
     @if (Model.Rows.Count == 0)
     {
         <div class="empty"><h3>No deliveries match</h3><p>Scheduled deliveries appear here for the assigned driver and warehouse.</p></div>
+    }
+    else if (driver)
+    {
+        <div class="driver-stops">
+            @foreach (var delivery in Model.Rows)
+            {
+                var stop = stops?.GetValueOrDefault(delivery.OrderId);
+                <article class="driver-stop">
+                    <div class="driver-stop-top">
+                        <span>@(stop?.OrderNumber ?? delivery.Id[..8])</span>
+                        <span class="badge @Ui.Badge(delivery.Status)">@delivery.Status</span>
+                    </div>
+                    <h3>@(stop?.CustomerName ?? "Delivery stop")</h3>
+                    @if (!string.IsNullOrWhiteSpace(stop?.Address)) { <p>@stop.Address</p> }
+                    <dl class="detail-grid">
+                        <div><dt>Delivery slot (UTC)</dt><dd>@delivery.ScheduledAt.ToString("dd MMM · HH:mm")</dd></div>
+                        <div><dt>@(delivery.IsPrepared ? "Loaded" : "Planned")</dt><dd>@Ui.Q(delivery.IsPrepared ? delivery.LoadedLitres : delivery.PlannedLitres) L</dd></div>
+                    </dl>
+                    <a class="button secondary" asp-action="Details" asp-route-id="@delivery.Id">Open stop <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+                </article>
+            }
+        </div>
     }
     else
     {
@@ -51,7 +103,7 @@
                             <td class="numeric" data-label="Loaded">@Ui.Q(delivery.LoadedLitres) L</td>
                             <td class="numeric" data-label="Delivered">@Ui.Q(delivery.DeliveredLitres) L</td>
                             <td class="stack-status"><span class="badge @Ui.Badge(delivery.Status)">@delivery.Status</span></td>
-                            <td class="row-action"><a class="table-link" asp-action="Details" asp-route-id="@delivery.Id" aria-label="Open delivery @delivery.Id[..8]">Open →</a></td>
+                            <td class="row-action"><a class="table-link" asp-action="Details" asp-route-id="@delivery.Id" aria-label="Open delivery @delivery.Id[..8]">@(queue == "returns" ? "Receive fuel" : queue == "loading" ? "Record loading" : "Open") →</a></td>
                         </tr>
                     }
                 </tbody>

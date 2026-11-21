@@ -16,6 +16,7 @@ public sealed class ScheduleForm{[Required]public string OrderId{get;set;}="";[R
 public sealed record Paged<T>(IReadOnlyList<T> Rows,int Total,int Page,int Size=15){public int Pages=>Math.Max(1,(int)Math.Ceiling(Total/(double)Size));}
 public sealed record OrderDetails(DieselOrder Order,IReadOnlyList<OrderStatusHistory> History,IReadOnlyList<Delivery> Deliveries,IReadOnlyList<Invoice> Invoices,IReadOnlyList<DieselTank> Tanks);
 public sealed record DeliveryDetails(Delivery Delivery,DieselOrder Order,DeliveryTruck Truck,string Driver);
+public sealed record DeliveryStop(string OrderNumber, string CustomerName, string Address);
 public sealed record InvoiceDetails(
     Invoice Invoice,
     DieselOrder Order,
@@ -23,7 +24,11 @@ public sealed record InvoiceDetails(
     IReadOnlyList<Invoice> OrderInvoices);
 public sealed record InventoryPage(IReadOnlyList<DieselTank> Tanks,IReadOnlyList<Warehouse> Warehouses,Paged<InventoryMovement> Movements);
 public sealed record CustomerDetails(Customer Customer,IReadOnlyList<CustomerAddress> Addresses,IReadOnlyList<DieselOrder> Orders,IReadOnlyList<Invoice> Invoices,IReadOnlyList<Payment> Payments);
-public sealed record Metric(string Label, string Value, string Icon, string Unit = "", string Detail = "");
+public sealed record Metric(string Label, string Value, string Icon, string Unit = "", string Detail = "",
+    IReadOnlyList<decimal>? Trend = null);
+public sealed record DepotStock(string Name, decimal PhysicalLitres, decimal CapacityLitres);
+public sealed record DispatchSummary(int Scheduled, int OnTheRoad, int Delivered);
+public sealed record OperationsOverview(int Days, DispatchSummary Dispatch, IReadOnlyList<DepotStock> Depots);
 public sealed record Dashboard(
     string? FirstName,
     DateTime Today,
@@ -34,6 +39,7 @@ public sealed record Dashboard(
     IReadOnlyList<DieselTank> LowStock,
     IReadOnlyList<Notification> Notifications,
     IReadOnlyList<string> Labels,
-    IReadOnlyList<decimal> HistoryValues);
+    IReadOnlyList<decimal> HistoryValues,
+    OperationsOverview? Operations);
 public sealed record ReportRow(string Date,string Reference,string Customer,string Status,decimal Litres,decimal Sales,decimal Payments,decimal Balance,decimal EstimatedCost);
 public sealed record ReportPage(DateTime From,DateTime To,string Kind,string? CustomerId,string? Status,IReadOnlyList<ReportRow> Rows,DemandForecast? Forecast=null);

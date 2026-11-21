@@ -1,0 +1,41 @@
+@model Dashboard
+@{
+    var op = Model.Operations is not null;
+    var label = op ? "Delivered litres" : "Net delivered purchases";
+    var unit = op ? "L" : "USD";
+    var hasHistory = Model.HistoryValues.Any(value => value > 0);
+}
+<section class="panel" aria-labelledby="history-title">
+    <div class="panel-title">
+        <div><h2 id="history-title">@(op ? label : "Your delivered purchases")</h2><p>Last five months · current month to date</p></div>
+    </div>
+    @if (hasHistory)
+    {
+        <div class="chart-box dashboard-chart">
+            <canvas data-chart="@System.Text.Json.JsonSerializer.Serialize(new { labels = Model.Labels, values = Model.HistoryValues, label, unit })" aria-hidden="true"></canvas>
+        </div>
+        <details class="chart-data">
+            <summary>View monthly values</summary>
+            <div class="table-wrap">
+                <table aria-labelledby="history-title">
+                    <thead><tr><th scope="col">Month</th><th class="numeric" scope="col">@unit</th></tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Labels.Count; i++)
+                        {
+                            <tr><td>@Model.Labels[i]</td><td class="numeric">@(op ? Ui.Q(Model.HistoryValues[i]) : Ui.Money(Model.HistoryValues[i]))</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+    else
+    {
+        <div class="empty queue-empty"><p>@(op ? "No completed deliveries recorded in this period." : "No net purchase amount recorded in this period.")</p></div>
+    }
+    <div class="chart-footer">
+        @if (hasHistory) { <span class="chart-key">@label (@unit)</span> }
+        @if (op) { <a class="table-link" asp-controller="Reports" asp-action="Index" asp-route-kind="Demand forecast">Demand forecast →</a> }
+        else { <a class="table-link" asp-controller="Billing" asp-action="Index">View invoices →</a> }
+    </div>
+</section>

@@ -491,7 +491,7 @@ details > .help { margin-bottom: 10px; }
 @media (max-width: 430px) {
     .form-grid { grid-template-columns: minmax(0, 1fr); }
     .auth-layout { place-items: start center; }
-    .page-footer span:last-child { display: none; }
+    .page-footer > span:last-child { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
