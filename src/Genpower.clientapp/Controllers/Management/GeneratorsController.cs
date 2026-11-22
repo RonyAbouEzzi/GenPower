@@ -20,7 +20,13 @@ public sealed class GeneratorsController(IAdminRepository repo, CatalogueService
         if (id is null)
             return View(new GeneratorViewModel { ManagerId = db.CurrentManagerId });
         var r = (await repo.GeneratorsAsync(ct)).SingleOrDefault(x => x.Id == id);
-        return r is null ? NotFound() : View(new GeneratorViewModel { Id = r.Id, ManagerId = r.ManagerId, AreaIds = await db.GeneratorCoverages.Where(c => c.GeneratorId == r.Id).Select(c => c.AreaId).ToListAsync(ct), Name = r.Name, Location = r.Location, CapacityAmps = r.CapacityAmps, IsActive = r.IsActive, Version = r.Version });
+        return r is null ? NotFound() : View(new GeneratorViewModel
+        {
+            Id = r.Id, ManagerId = r.ManagerId, Name = r.Name, Location = r.Location, CapacityAmps = r.CapacityAmps,
+            IsActive = r.IsActive, Version = r.Version, Latitude = r.FuelLatitude, Longitude = r.FuelLongitude,
+            TankLitres = r.TankLitres, FuelLitres = r.FuelLitres, BurnLitresPerHour = r.BurnLitresPerHour,
+            AreaIds = await db.GeneratorCoverages.Where(c => c.GeneratorId == r.Id).Select(c => c.AreaId).ToListAsync(ct)
+        });
     }
     [HttpPost]
     public async Task<IActionResult> Edit(GeneratorViewModel model, CancellationToken ct)

@@ -214,9 +214,25 @@ namespace GenPower.Management.Fuel.Migrations
                         .HasPrecision(14, 3)
                         .HasColumnType("decimal(14,3)");
 
+                    b.Property<string>("DispatchLocation")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<decimal?>("DistanceKm")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
                     b.Property<decimal>("Fee")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
+
+                    b.Property<string>("GeneratorId")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("GeneratorName")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
 
                     b.Property<double?>("Latitude")
                         .HasColumnType("double");
@@ -378,6 +394,16 @@ namespace GenPower.Management.Fuel.Migrations
                     b.Property<bool>("Available")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<double?>("DispatchLatitude")
+                        .HasColumnType("double");
+
+                    b.Property<string>("DispatchLocation")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<double?>("DispatchLongitude")
+                        .HasColumnType("double");
+
                     b.Property<DateTime>("EffectiveAt")
                         .HasColumnType("datetime(6)");
 
@@ -385,9 +411,17 @@ namespace GenPower.Management.Fuel.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
+                    b.Property<decimal>("PerKilometre")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(14, 4)
                         .HasColumnType("decimal(14,4)");
+
+                    b.Property<string>("PriceId")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
 
                     b.Property<string>("Supplier")
                         .IsRequired()

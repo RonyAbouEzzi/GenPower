@@ -18,6 +18,11 @@ public sealed class GeneratorViewModel
     [Required, StringLength(100)] public string Name { get; set; } = "";
     [Required, StringLength(200)] public string Location { get; set; } = "";
     [Range(1, 100000)] public int CapacityAmps { get; set; } = 100;
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    [Range(typeof(decimal), "0.001", "2000000")] public decimal? TankLitres { get; set; }
+    [Range(typeof(decimal), "0", "2000000")] public decimal? FuelLitres { get; set; }
+    [Range(typeof(decimal), "0.001", "2000000")] public decimal? BurnLitresPerHour { get; set; }
     public bool IsActive { get; set; } = true;
     public long Version
     {

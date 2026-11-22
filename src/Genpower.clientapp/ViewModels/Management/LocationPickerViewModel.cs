@@ -11,6 +11,9 @@ public sealed class LocationPickerViewModel
         get; set;
     }
     public int? RadiusMeters { get; set; } = 500;
+    public string? Heading { get; set; }
+    public string? Hint { get; set; }
+    public bool Optional { get; set; }
     public bool Coverage
     {
         get; set;

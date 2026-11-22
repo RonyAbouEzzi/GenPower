@@ -359,11 +359,23 @@ namespace DieselManagement.Infrastructure.Data.Migrations
                     b.Property<bool>("DeliveryFeeInvoiced")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("DispatchLocation")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<decimal?>("DistanceKm")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
                     b.Property<string>("ExternalOrderId")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("ExternalOwnerId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("GeneratorName")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -497,8 +509,22 @@ namespace DieselManagement.Infrastructure.Data.Migrations
                         .HasPrecision(14, 3)
                         .HasColumnType("decimal(14,3)");
 
+                    b.Property<double?>("DispatchLatitude")
+                        .HasColumnType("double");
+
+                    b.Property<string>("DispatchLocation")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<double?>("DispatchLongitude")
+                        .HasColumnType("double");
+
                     b.Property<bool>("IsCurrent")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("PerKilometre")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
 
                     b.Property<decimal>("PricePerLitre")
                         .HasPrecision(14, 4)

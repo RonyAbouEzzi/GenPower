@@ -21,14 +21,38 @@ public sealed class OrderService(IDieselRepository r,IDieselEvents events)
         // Contact details are supplied for this specific order; issued orders keep their own snapshots.
         c.Name=Access.Text(m.CustomerName,"Customer name");c.Phone=Access.Text(m.ContactNumber,"Contact number",30);
         if(m.Email is not null){if(m.Email.Length>255)throw new RuleException("The customer email is too long.");c.Email=m.Email;}
-        await CreateAsync(c,m.QuantityLiters,m.DeliveryAddress,m.Latitude,m.Longitude,m.RequestedDate,"GenPower",m.OrderId,ct,true);
+        await CreateAsync(c,m.QuantityLiters,m.DeliveryAddress,m.Latitude,m.Longitude,m.RequestedDate,"GenPower",m.OrderId,ct,true,m.PriceId,m.GeneratorName);
     }
-    private async Task<string> CreateAsync(Customer c,decimal qty,string address,double? lat,double? lng,DateTime date,string actor,string? external,CancellationToken ct,bool queued=false)
+    private async Task<string> CreateAsync(Customer c,decimal qty,string address,double? lat,double? lng,DateTime date,string actor,string? external,CancellationToken ct,bool queued=false,string? priceId=null,string? generatorName=null)
     {
         Quantities.Positive(qty);address=Access.Text(address,"Delivery address",600);Access.Coordinates(lat,lng);
         if(!queued&&date.Date<DateTime.UtcNow.Date)throw new RuleException("Choose today or a later delivery date.");if(date>DateTime.UtcNow.AddYears(1))throw new RuleException("Choose a delivery date within the next year.");
-        await using var tx=await r.BeginAsync(ct);var p=await r.FirstAsync(r.Query<DieselPrice>().Where(p=>p.IsCurrent).OrderByDescending(p=>p.CreatedAt),ct)??throw new RuleException("The supplier has not published a diesel price yet. Please try again after pricing is available.");
-        var o=new DieselOrder{Number=await r.NumberAsync("ORD","ORD-",ct),CustomerId=c.Id,Source=c.Source,ExternalOwnerId=c.ExternalOwnerId,ExternalOrderId=external,CustomerName=c.Name,ContactNumber=c.Phone,DeliveryAddress=address,Latitude=lat,Longitude=lng,RequestedDate=date,RequestedLitres=qty,PricePerLitre=p.PricePerLitre,DeliveryFee=p.DeliveryFee,UsdToLbp=p.UsdToLbp,Total=Quantities.Total(qty,p.PricePerLitre,p.DeliveryFee)};
+        await using var tx = await r.BeginAsync(ct);
+        var prices = r.Query<DieselPrice>();
+        var p = priceId is null
+            ? await r.FirstAsync(prices.Where(x => x.IsCurrent).OrderByDescending(x => x.CreatedAt), ct)
+                ?? throw new RuleException("The supplier has not published a diesel price yet. Please try again after pricing is available.")
+            : await r.FirstAsync(prices.Where(x => x.Id == priceId), ct)
+                ?? throw new RuleException("The quoted price is unavailable. Request a new estimate.");
+        decimal? distance = null;
+        var fee = p.DeliveryFee;
+        if (priceId is not null)
+        {
+            if (!Geography.ValidPoint(p.DispatchLatitude, p.DispatchLongitude) || !Geography.ValidPoint(lat, lng) ||
+                string.IsNullOrWhiteSpace(p.DispatchLocation))
+                throw new RuleException("A dispatch location and a delivery pin are required for distance pricing.");
+            distance = DieselDeliveryPricing.DistanceKilometres(p.DispatchLatitude!.Value, p.DispatchLongitude!.Value, lat!.Value, lng!.Value);
+            fee = DieselDeliveryPricing.Fee(p.DeliveryFee, p.PerKilometre, distance.Value);
+        }
+        var o = new DieselOrder
+        {
+            Number = await r.NumberAsync("ORD", "ORD-", ct), CustomerId = c.Id, Source = c.Source,
+            ExternalOwnerId = c.ExternalOwnerId, ExternalOrderId = external, CustomerName = c.Name, ContactNumber = c.Phone,
+            DeliveryAddress = address, Latitude = lat, Longitude = lng, RequestedDate = date, RequestedLitres = qty,
+            GeneratorName = generatorName is null ? null : Access.Text(generatorName, "Generator name", 100),
+            DispatchLocation = distance.HasValue ? p.DispatchLocation : null, DistanceKm = distance,
+            PricePerLitre = p.PricePerLitre, DeliveryFee = fee, UsdToLbp = p.UsdToLbp, Total = Quantities.Total(qty, p.PricePerLitre, fee)
+        };
         r.Add(o);r.Add(new DieselOrderItem{OrderId=o.Id,QuantityLitres=qty,PricePerLitre=p.PricePerLitre,Amount=qty*p.PricePerLitre});History(o,"Pending",actor,"Order placed");
         events.Notify("New diesel order",$"{o.Number}: {qty:N0} litres for {c.Name}",o.Id,role:Roles.Manager);events.Audit(actor,"Order placed",o.Id,o.Number);await r.SaveAsync(ct);await tx.CommitAsync(ct);return o.Id;
     }

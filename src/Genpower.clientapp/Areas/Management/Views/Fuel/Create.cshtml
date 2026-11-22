@@ -1,3 +1,74 @@
 @model GenPower.Admin.Fuel.FuelOrderForm
-@{ViewData["Title"]="Order diesel";}
-<div class="page-heading"><div><h1>Order diesel</h1><p>Send a fuel request to DieselFlow without creating another account.</p></div></div><section class="card form-card"><form method="post"><div asp-validation-summary="ModelOnly" class="validation"></div>@if(User.IsInRole("Admin")){<div class="field"><label asp-for="OwnerId">Generator owner / Manager</label><select asp-for="OwnerId" required><option value="">Assign an owner…</option>@foreach(var owner in (IList<GenPower.Admin.Models.ApplicationUser>)ViewBag.Owners){<option value="@owner.Id">@(owner.DisplayName??owner.UserName)</option>}</select><span asp-validation-for="OwnerId"></span></div>}<div class="field"><label asp-for="Name">Customer / business name</label><input asp-for="Name"/><span asp-validation-for="Name"></span></div><div class="field"><label asp-for="Phone">Contact number</label><input asp-for="Phone"/><span asp-validation-for="Phone"></span></div><div class="field"><label asp-for="Address">Full delivery address</label><textarea asp-for="Address"></textarea><span asp-validation-for="Address"></span></div><div class="field"><label asp-for="Quantity">Quantity (litres)</label><input asp-for="Quantity" step="0.001"/><span asp-validation-for="Quantity"></span></div><div class="field"><label asp-for="RequestedDate">Requested delivery date</label><input asp-for="RequestedDate"/><span asp-validation-for="RequestedDate"></span></div><div class="field"><label asp-for="Latitude">Latitude (optional)</label><input asp-for="Latitude" step="any"/><span asp-validation-for="Latitude"></span></div><div class="field"><label asp-for="Longitude">Longitude (optional)</label><input asp-for="Longitude" step="any"/><span asp-validation-for="Longitude"></span></div><p class="muted">The supplier reviews stock and confirms the price. A queued order remains saved if either application is offline.</p><div class="actions"><button class="button" type="submit">Send diesel order</button><a class="button secondary" asp-action="Index">Cancel</a></div></form></section>
+@using System.Globalization
+@using GenPower.Admin.Fuel
+@using GenPower.Contracts
+@{
+    ViewData["Title"] = "Order diesel";
+    ViewData["Map"] = true;
+    var price = ViewBag.Price as FuelPrice;
+    var ready = price is { Available: true, PriceId: not null, DispatchLocation: not null } &&
+        Geography.ValidPoint(price.DispatchLatitude, price.DispatchLongitude);
+    var generators = (List<Generator>)ViewBag.Generators;
+}
+<div class="page-heading"><div><h1>Order diesel</h1><p>Choose a generator, set the delivery pin, and review the estimated cost.</p></div></div>
+<form method="post" class="fuel-order-form" data-fuel-order>
+    <section class="panel">
+        <div asp-validation-summary="All"></div>
+        <input asp-for="QuotedPriceId" type="hidden" />
+        <div class="field">
+            <label asp-for="GeneratorId">Generator</label>
+            <select asp-for="GeneratorId" required data-fuel-generator>
+                <option value="">Choose a generator</option>
+                @foreach (var generator in generators)
+                {
+                    <option value="@generator.Id" data-address="@generator.Location"
+                            data-lat="@generator.FuelLatitude?.ToString("R", CultureInfo.InvariantCulture)"
+                            data-lng="@generator.FuelLongitude?.ToString("R", CultureInfo.InvariantCulture)"
+                            data-refill="@generator.RefillLitres?.ToString(CultureInfo.InvariantCulture)">@generator.Name — @generator.Location</option>
+                }
+            </select>
+        </div>
+        @if (generators.Count == 0)
+        {
+            <p class="alert info">Add an active generator assigned to a manager before ordering.</p>
+        }
+        <div class="form-grid">
+            <div class="field"><label asp-for="Name">Customer or business name</label><input asp-for="Name" autocomplete="organization" /></div>
+            <div class="field"><label asp-for="Phone">Contact number</label><input asp-for="Phone" autocomplete="tel" /></div>
+        </div>
+        <div class="field"><label asp-for="Address">Delivery address</label><textarea asp-for="Address" rows="2"></textarea></div>
+        <partial name="_LocationPicker" model='new LocationPickerViewModel { Latitude = Model.Latitude, Longitude = Model.Longitude, Heading = "Delivery location", Hint = "Pin the spot where the driver should deliver the fuel." }' />
+        <div class="form-grid">
+            <div class="field"><label asp-for="Quantity">Quantity (litres)</label><input asp-for="Quantity" type="number" min="0.001" max="2000000" step="0.001" /></div>
+            <div class="field"><label asp-for="RequestedDate">Requested delivery date</label><input asp-for="RequestedDate" /></div>
+        </div>
+    </section>
+    <aside class="panel">
+        <h2>Delivery estimate</h2>
+        @if (ready)
+        {
+            <p><strong>@price!.Supplier</strong> · @price.DispatchLocation</p>
+            <div data-fuel-quote data-rate="@price.Price.ToString(CultureInfo.InvariantCulture)"
+                 data-base="@price.Fee.ToString(CultureInfo.InvariantCulture)" data-km="@price.PerKilometre.ToString(CultureInfo.InvariantCulture)"
+                 data-lat="@price.DispatchLatitude!.Value.ToString("R", CultureInfo.InvariantCulture)"
+                 data-lng="@price.DispatchLongitude!.Value.ToString("R", CultureInfo.InvariantCulture)">
+                <dl class="definition" aria-live="polite">
+                    <div><dt>Diesel rate</dt><dd>@price.Price.ToString("0.####") USD/L</dd></div>
+                    <div><dt>Straight-line distance</dt><dd data-distance>—</dd></div>
+                    <div><dt>Delivery fee</dt><dd data-fee>—</dd></div>
+                    <div><dt>Estimated total</dt><dd data-total>—</dd></div>
+                </dl>
+            </div>
+            <p class="muted small">Delivery is @price.Fee.ToString("0.00") USD plus @price.PerKilometre.ToString("0.00") USD per kilometre from the supplier’s dispatch location.</p>
+        }
+        else
+        {
+            <p class="alert info">Ordering opens once the supplier publishes a price and dispatch location.</p>
+        }
+        <div class="actions"><button class="button" type="submit" disabled="@(!ready || generators.Count == 0)">Send diesel order</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+    </aside>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/management/js/fuel-order.js" asp-append-version="true" defer></script>
+}

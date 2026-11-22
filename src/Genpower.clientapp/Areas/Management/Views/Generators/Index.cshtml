@@ -4,7 +4,7 @@
 <div>
 <div class="eyebrow">GenPower</div>
 <h1>Generators</h1>
-<p>Manage available connection capacity.</p>
+<p>Manage connection capacity and diesel tank readings.</p>
 </div>
 <a class="button" asp-action="Edit">Add generator</a>
 </div>
@@ -17,6 +17,7 @@
 <th>Location</th>
 <th>Allocated</th>
 <th>Capacity</th>
+<th>Diesel</th>
 <th>Status</th>
 <th>Actions</th>
 </tr>
@@ -28,10 +29,22 @@
 <td>@item.Location</td>
 <td>@item.AllocatedAmps A</td>
 <td>@item.CapacityAmps A</td>
+<td>
+@if (item.TankLitres is decimal tank)
+{
+    <strong>@(item.FuelLitres?.ToString("0.###") ?? "—") / @tank.ToString("0.###") L</strong>
+    <div class="muted small">@if (item.RefillLitres is decimal refill) { <span>Refill @refill.ToString("0.###") L</span> } @if (item.RunHours is decimal hours) { <span>· About @hours.ToString("0.0") h remaining</span> }</div>
+}
+else { <span class="muted">Tank details pending</span> }
+</td>
 <td>@(item.IsActive?"Active":"Inactive")</td>
 <td>
 <div class="actions">
 <a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+@if (item.IsActive && item.ManagerId is not null)
+{
+    <a asp-controller="Fuel" asp-action="Create" asp-route-generatorId="@item.Id">Order diesel</a>
+}
 <form asp-action="Delete" method="post">
 <input name="id" value="@item.Id" type="hidden"/>
 <button class="button danger">Delete</button>

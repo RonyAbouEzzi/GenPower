@@ -41,13 +41,24 @@ public sealed class InventoryService(IDieselRepository r,IDieselEvents events)
         if(t.AvailableLitres<=t.MinimumLitres){events.Notify("Low diesel stock",$"{t.Name}: {t.AvailableLitres:N0} litres available.",role:Roles.Manager);events.Notify("Low diesel stock",t.Name,role:Roles.Warehouse,warehouseId:t.WarehouseId);}
         events.Audit(a.Id,type,t.Id,reason);await r.SaveAsync(ct);await tx.CommitAsync(ct);
     }
-    public async Task SetPriceAsync(Actor a,decimal price,decimal fee,decimal rate,CancellationToken ct=default)
+    public async Task SetPriceAsync(Actor a, decimal price, decimal fee, decimal rate, decimal perKilometre,
+        string dispatchLocation, double latitude, double longitude, CancellationToken ct = default)
     {
         a.Require(Roles.Admin,Roles.Manager);Quantities.Total(1,price,fee);if(decimal.Round(price,4)!=price||decimal.Round(fee,2)!=fee||decimal.Round(rate,2)!=rate)throw new RuleException("Use at most four decimals for the litre price and two for fees and exchange rates.");if(rate<=0||rate>10_000_000)throw new RuleException("Enter a valid USD to LBP exchange rate.");
+        dispatchLocation = Access.Text(dispatchLocation, "Dispatch location", 120);
+        if (!Geography.ValidPoint(latitude, longitude) || perKilometre is < 0 or > 100 || decimal.Round(perKilometre, 2) != perKilometre)
+            throw new RuleException("Enter a dispatch location and a per-kilometre rate with up to two decimals.");
         await using var tx=await r.BeginAsync(ct);await r.NumberAsync("PRICE","PRICE-",ct);
         foreach(var old in await r.ListAsync(r.Query<DieselPrice>(true).Where(p=>p.IsCurrent),ct))old.IsCurrent=false;
-        var p=new DieselPrice{PricePerLitre=price,DeliveryFee=fee,UsdToLbp=rate,ChangedBy=a.Id};r.Add(p);
-        events.Publish(new DieselPriceCatalogueUpdated("DieselFlow",p.Id,price,fee,rate,p.CreatedAt,p.CreatedAt.Ticks));events.Audit(a.Id,"Price changed",p.Id,$"USD {price}/litre; delivery USD {fee}");
+        var p = new DieselPrice
+        {
+            PricePerLitre = price, DeliveryFee = fee, UsdToLbp = rate, PerKilometre = perKilometre, ChangedBy = a.Id,
+            DispatchLocation = dispatchLocation, DispatchLatitude = Geography.Normalize(latitude), DispatchLongitude = Geography.Normalize(longitude)
+        };
+        r.Add(p);
+        events.Publish(new DieselPriceCatalogueUpdated("DieselFlow", p.Id, price, fee, rate, p.CreatedAt, p.CreatedAt.Ticks,
+            DispatchLocation: p.DispatchLocation, DispatchLatitude: p.DispatchLatitude, DispatchLongitude: p.DispatchLongitude, PerKilometre: perKilometre));
+        events.Audit(a.Id, "Price changed", p.Id, $"USD {price}/litre; delivery USD {fee} + USD {perKilometre}/km for external orders");
         await r.SaveAsync(ct);await tx.CommitAsync(ct);
     }
     public async Task SaveTruckAsync(Actor a,string? id,string plate,decimal capacity,string? driver,bool active,long version,IEmployeeDirectory employees,CancellationToken ct=default)

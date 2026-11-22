@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS management_message_logs (Id bigint AUTO_INCREMENT PRI
 CREATE TABLE IF NOT EXISTS catalogue_states (Id int PRIMARY KEY, Version bigint NOT NULL) ENGINE=InnoDB;
 INSERT IGNORE INTO catalogue_states (Id,Version) VALUES (1,0);
 CREATE TABLE IF NOT EXISTS customers (Latitude double NULL, Longitude double NULL, AreaId varchar(36), Id varchar(255) PRIMARY KEY, FullName varchar(120) NOT NULL, Email varchar(256) NOT NULL, Phone varchar(30) NOT NULL, Address varchar(400) NOT NULL, Version bigint NOT NULL) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS generators (ManagerId varchar(255), Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, Location varchar(200) NOT NULL, CapacityAmps int NOT NULL, AllocatedAmps int NOT NULL, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL, CHECK(CapacityAmps>0 AND AllocatedAmps>=0 AND AllocatedAmps<=CapacityAmps)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS generators (ManagerId varchar(255), FuelLatitude double NULL, FuelLongitude double NULL, TankLitres decimal(14,3) NULL, FuelLitres decimal(14,3) NULL, BurnLitresPerHour decimal(14,3) NULL, Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, Location varchar(200) NOT NULL, CapacityAmps int NOT NULL, AllocatedAmps int NOT NULL, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL, CHECK(CapacityAmps>0 AND AllocatedAmps>=0 AND AllocatedAmps<=CapacityAmps)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS plans (ImageUrl varchar(2048) NULL,Maintenance decimal(12,2) NOT NULL DEFAULT 0 CHECK(Maintenance>=0), Version bigint NOT NULL DEFAULT 1, ManagerId varchar(255), Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, BillingType varchar(16) NOT NULL, Amps int NOT NULL, PricePerKwh decimal(12,4), FixedMonthlyAmount decimal(12,2), IsActive tinyint(1) NOT NULL, CONSTRAINT ck_schema_Plans_Price CHECK ((BillingType='Metered' AND PricePerKwh>0 AND FixedMonthlyAmount IS NULL) OR (BillingType='Fixed' AND FixedMonthlyAmount>0 AND PricePerKwh IS NULL)), CONSTRAINT ck_schema_Plans_Amps CHECK(Amps>0)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS plan_monthly_prices (Maintenance decimal(12,2) NOT NULL DEFAULT 0 CHECK(Maintenance>=0), ManagerId varchar(255), PlanId varchar(36) NOT NULL, Period varchar(7) NOT NULL, BillingType varchar(16) NOT NULL, PricePerKwh decimal(12,4), FixedMonthlyAmount decimal(12,2), Version bigint NOT NULL, PRIMARY KEY(PlanId,Period), FOREIGN KEY(PlanId) REFERENCES plans(Id), CONSTRAINT ck_monthly_price CHECK ((BillingType='Metered' AND PricePerKwh>0 AND FixedMonthlyAmount IS NULL) OR (BillingType='Fixed' AND FixedMonthlyAmount>0 AND PricePerKwh IS NULL))) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS subscriptions (ManagerId varchar(255), Id varchar(36) PRIMARY KEY, CustomerId varchar(255) NOT NULL UNIQUE, GeneratorId varchar(36) NOT NULL, PlanId varchar(36) NOT NULL, Amps int NOT NULL, BillingType varchar(16) NOT NULL, Status varchar(20) NOT NULL, Version bigint NOT NULL, FOREIGN KEY(CustomerId) REFERENCES customers(Id), FOREIGN KEY(GeneratorId) REFERENCES generators(Id), FOREIGN KEY(PlanId) REFERENCES plans(Id)) ENGINE=InnoDB;
@@ -81,6 +81,10 @@ CREATE TABLE `fuel_message_logs` (
 CREATE TABLE `fuel_orders` (
     `Id` varchar(36) NOT NULL,
     `OwnerId` varchar(36) NOT NULL,
+    `GeneratorId` varchar(36) NULL,
+    `GeneratorName` varchar(255) NULL,
+    `DispatchLocation` varchar(255) NULL,
+    `DistanceKm` decimal(14,3) NULL,
     `Name` varchar(255) NOT NULL,
     `Phone` varchar(255) NOT NULL,
     `Address` varchar(600) NOT NULL,
@@ -122,6 +126,11 @@ CREATE TABLE `fuel_outbox` (
 CREATE TABLE `fuel_prices` (
     `Id` int NOT NULL AUTO_INCREMENT,
     `Supplier` varchar(255) NOT NULL,
+    `PriceId` varchar(36) NULL,
+    `DispatchLocation` varchar(255) NULL,
+    `DispatchLatitude` double NULL,
+    `DispatchLongitude` double NULL,
+    `PerKilometre` decimal(14,2) NOT NULL,
     `Price` decimal(14,4) NOT NULL,
     `Fee` decimal(14,2) NOT NULL,
     `UsdToLbp` decimal(14,2) NOT NULL,
@@ -193,7 +202,6 @@ CREATE INDEX `IX_fuel_orders_OwnerId_CreatedAt` ON `fuel_orders` (`OwnerId`, `Cr
 
 CREATE INDEX `IX_fuel_payments_InvoiceId` ON `fuel_payments` (`InvoiceId`);
 
-
-
 CREATE TABLE IF NOT EXISTS `__EFMigrationsHistory` (`MigrationId` varchar(150) NOT NULL,`ProductVersion` varchar(32) NOT NULL,PRIMARY KEY (`MigrationId`));
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261116080316_InitialFuelIntegration','10.0.14');
+INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261122090555_GeneratorDeliveryQuotes','10.0.14');

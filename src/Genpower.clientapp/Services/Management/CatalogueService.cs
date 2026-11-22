@@ -12,6 +12,13 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
 {
     public async Task SaveGeneratorAsync(GeneratorViewModel m, string actor, CancellationToken ct)
     {
+        if ((m.Latitude.HasValue || m.Longitude.HasValue) && !Geography.ValidPoint(m.Latitude, m.Longitude))
+            throw new BusinessRuleException("Choose a valid generator delivery location.");
+        if (m.FuelLitres.HasValue && (!m.TankLitres.HasValue || m.FuelLitres > m.TankLitres))
+            throw new BusinessRuleException("Enter a tank capacity and a fuel level within that capacity.");
+        if (new[] { m.TankLitres, m.FuelLitres, m.BurnLitresPerHour }
+            .Any(value => value.HasValue && decimal.Round(value.Value, 3) != value))
+            throw new BusinessRuleException("Fuel measurements support up to three decimal places.");
         var manager = await new OwnershipRules(db).ResolveManagerAsync(m.ManagerId, ct);
         var areas = m.AreaIds.Distinct().ToList();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -40,6 +47,11 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         g.ManagerId = manager;
         g.Name = m.Name.Trim();
         g.Location = m.Location.Trim();
+        g.FuelLatitude = m.Latitude is double latitude ? Geography.Normalize(latitude) : null;
+        g.FuelLongitude = m.Longitude is double longitude ? Geography.Normalize(longitude) : null;
+        g.TankLitres = m.TankLitres;
+        g.FuelLitres = m.FuelLitres;
+        g.BurnLitresPerHour = m.BurnLitresPerHour;
         g.CapacityAmps = m.CapacityAmps;
         g.IsActive = m.IsActive;
         if (m.Id is null)

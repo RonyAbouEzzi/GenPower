@@ -6,7 +6,7 @@ public abstract record DieselEvent : IDieselEvent
 
 public sealed record DieselOrderPlaced(string OrderId,string GeneratorOwnerId,string CustomerName,string ContactNumber,
     decimal QuantityLiters,string DeliveryAddress,DateTime RequestedDate,DateTime Timestamp,string? Email=null,
-    double? Latitude=null,double? Longitude=null) : DieselEvent;
+    double? Latitude=null,double? Longitude=null,string? PriceId=null,string? GeneratorName=null) : DieselEvent;
 public sealed record DieselOrderCancellationRequested(string OrderId,string GeneratorOwnerId,string CancellationReason,DateTime Timestamp) : DieselEvent;
 public sealed record DieselPaymentRecorded(string OrderId,string GeneratorOwnerId,string InvoiceId,string PaymentId,
     decimal Amount,string PaymentMethod,DateTime Timestamp,string Outcome="Success") : DieselEvent;
@@ -23,7 +23,8 @@ public sealed record DieselOrderCancelled(string OrderId,string GeneratorOwnerId
 public sealed record DieselDeliveryProgressed(string OrderId,string GeneratorOwnerId,string DeliveryId,string DeliveryStatus,
     string Notes,DateTime Timestamp,long Version=1) : DieselEvent;
 public sealed record DieselPriceCatalogueUpdated(string SupplierName,string PriceId,decimal PricePerLiter,decimal DeliveryFee,
-    decimal UsdToLbp,DateTime EffectiveAt,long Version,bool OrderingAvailable=true) : DieselEvent;
+    decimal UsdToLbp,DateTime EffectiveAt,long Version,bool OrderingAvailable=true,
+    string? DispatchLocation=null,double? DispatchLatitude=null,double? DispatchLongitude=null,decimal PerKilometre=0) : DieselEvent;
 public sealed record DieselInvoiceUpdated(string OrderId,string GeneratorOwnerId,string InvoiceId,string InvoiceNumber,
     string DeliveryId,decimal QuantityLiters,decimal PricePerLiter,decimal DeliveryFee,decimal Total,decimal PaidAmount,
     decimal CreditedAmount,string Status,DateTime IssuedAt,DateTime DueAt,long Version=1,decimal UsdToLbp=0) : DieselEvent;

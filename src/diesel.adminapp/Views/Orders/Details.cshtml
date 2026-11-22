@@ -30,6 +30,15 @@
                 <div>
                     <dt>Delivery address</dt>
                     <dd>@order.DeliveryAddress</dd>
+                    @if (!string.IsNullOrEmpty(order.GeneratorName))
+                    {
+                        <dt>Generator</dt><dd>@order.GeneratorName</dd>
+                    }
+                    @if (order.DistanceKm is decimal distance)
+                    {
+                        <dt>Dispatch location</dt><dd>@order.DispatchLocation</dd>
+                        <dt>Straight-line distance</dt><dd>@distance.ToString("0.###") km</dd>
+                    }
                     @if (order.Latitude.HasValue && order.Longitude.HasValue)
                     {
                         <dd><a class="table-link" href="@Ui.MapUrl(order.Latitude.Value, order.Longitude.Value)" target="_blank" rel="noopener">Open map ↗</a></dd>

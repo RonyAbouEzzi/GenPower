@@ -17,7 +17,7 @@
         let tileNotice = false;
         tiles.on('tileerror', () => { if (!tileNotice) { tileNotice = true; status.textContent = 'The map background could not load. Check your internet connection and reload the page.'; } });
         function show() {
-            if (!valid()) { status.textContent = locked ? 'No location was recorded for this existing connection. Location changes remain locked.' : 'No location selected yet. Place a pin on the map.'; return; }
+            if (!valid()) { if (marker) { marker.remove(); marker = null; } status.textContent = locked ? 'No location was recorded for this existing connection. Location changes remain locked.' : 'No location selected yet. Place a pin on the map.'; return; }
             const point = [+latitude.value, +longitude.value];
             if (!marker) {
                 marker = L.marker(point, {icon,draggable:!locked,title:locked?'Recorded service location':'Drag to choose service location',keyboard:true}).addTo(map);
@@ -27,7 +27,7 @@
                 if (!circle) circle = L.circle(point, {radius:+radius.value,color:'#087F70',weight:2,fillColor:'#C7F53C',fillOpacity:.18}).addTo(map);
                 else circle.setLatLng(point).setRadius(+radius.value);
             }
-            status.textContent = `Selected location: ${point[0].toFixed(6)}, ${point[1].toFixed(6)}${radius ? ` · radius ${Number(radius.value).toLocaleString()} m` : ''}`;
+            status.textContent = root.dataset.mapPickedText || `Selected location: ${point[0].toFixed(6)}, ${point[1].toFixed(6)}${radius ? ` · radius ${Number(radius.value).toLocaleString()} m` : ''}`;
         }
         function select(point) {
             if (locked) return;
@@ -44,10 +44,14 @@
                 select(point);map.setView(point,17);
             }, () => { status.textContent = 'Location access was unavailable. You can still choose your location on the map.'; }, {enableHighAccuracy:true,timeout:12000,maximumAge:60000});
         });
+        root.addEventListener('location:prefill', () => {
+            show();
+            if (valid()) map.setView([+latitude.value, +longitude.value], 16);
+        });
         radius?.addEventListener('input', show);
         radius?.addEventListener('change', () => { if (circle && +radius.value >= 1 && +radius.value <= 100000) map.fitBounds(circle.getBounds(),{padding:[24,24],maxZoom:17}); });
         root.closest('form')?.addEventListener('submit', event => {
-            if (!locked && !valid()) { event.preventDefault(); status.textContent = 'Choose a point on the map before saving.'; canvas.focus(); }
+            if (!locked && root.dataset.mapOptional !== 'true' && !valid()) { event.preventDefault(); status.textContent = 'Choose a point on the map before saving.'; canvas.focus(); }
         });
         show();if (valid() && circle) map.fitBounds(circle.getBounds(),{padding:[24,24],maxZoom:17});
         new ResizeObserver(() => map.invalidateSize()).observe(canvas);

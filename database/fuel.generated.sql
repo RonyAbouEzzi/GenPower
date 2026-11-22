@@ -21,6 +21,10 @@ CREATE TABLE `fuel_message_logs` (
 CREATE TABLE `fuel_orders` (
     `Id` varchar(36) NOT NULL,
     `OwnerId` varchar(36) NOT NULL,
+    `GeneratorId` varchar(36) NULL,
+    `GeneratorName` varchar(255) NULL,
+    `DispatchLocation` varchar(255) NULL,
+    `DistanceKm` decimal(14,3) NULL,
     `Name` varchar(255) NOT NULL,
     `Phone` varchar(255) NOT NULL,
     `Address` varchar(600) NOT NULL,
@@ -62,6 +66,11 @@ CREATE TABLE `fuel_outbox` (
 CREATE TABLE `fuel_prices` (
     `Id` int NOT NULL AUTO_INCREMENT,
     `Supplier` varchar(255) NOT NULL,
+    `PriceId` varchar(36) NULL,
+    `DispatchLocation` varchar(255) NULL,
+    `DispatchLatitude` double NULL,
+    `DispatchLongitude` double NULL,
+    `PerKilometre` decimal(14,2) NOT NULL,
     `Price` decimal(14,4) NOT NULL,
     `Fee` decimal(14,2) NOT NULL,
     `UsdToLbp` decimal(14,2) NOT NULL,

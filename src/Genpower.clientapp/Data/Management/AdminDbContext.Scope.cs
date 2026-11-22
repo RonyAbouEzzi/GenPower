@@ -26,6 +26,11 @@ public partial class AdminDbContext
         model.Entity<GenPower.Admin.Models.Entities.PlanMonthlyPrice>().Property(x => x.Maintenance).HasPrecision(12, 2);
         model.Entity<GenPower.Admin.Models.Entities.Invoice>().Property(x => x.Maintenance).HasPrecision(12, 2);
         Owned<Generator>(model);
+        model.Entity<Generator>().Property(x => x.FuelLatitude).HasColumnType("double");
+        model.Entity<Generator>().Property(x => x.FuelLongitude).HasColumnType("double");
+        model.Entity<Generator>().Property(x => x.TankLitres).HasPrecision(14, 3);
+        model.Entity<Generator>().Property(x => x.FuelLitres).HasPrecision(14, 3);
+        model.Entity<Generator>().Property(x => x.BurnLitresPerHour).HasPrecision(14, 3);
         Owned<Plan>(model);
         model.Entity<Plan>().Property(x => x.ImageUrl).HasMaxLength(GenPower.Contracts.PlanImageUrls.MaxLength);
         Owned<Subscription>(model);

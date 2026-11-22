@@ -1,5 +1,5 @@
 @model GeneratorViewModel
-@{ViewData["Title"]="Generator details";}
+@{ViewData["Title"]="Generator details";ViewData["Map"]=true;}
 <div class="page-heading">
 <div>
 <div class="eyebrow">GenPower</div>
@@ -34,6 +34,16 @@
 <span asp-validation-for="CapacityAmps">
 </span>
 </div>
+<fieldset class="coverage-options">
+    <legend>Diesel tank</legend>
+    <div class="form-grid">
+        <div class="field"><label asp-for="TankLitres">Tank capacity (L)</label><input asp-for="TankLitres" type="number" min="0.001" step="0.001" /><span asp-validation-for="TankLitres"></span></div>
+        <div class="field"><label asp-for="FuelLitres">Current fuel (L)</label><input asp-for="FuelLitres" type="number" min="0" step="0.001" /><span asp-validation-for="FuelLitres"></span></div>
+        <div class="field"><label asp-for="BurnLitresPerHour">Fuel use (L/hour)</label><input asp-for="BurnLitresPerHour" type="number" min="0.001" step="0.001" /><span asp-validation-for="BurnLitresPerHour"></span></div>
+    </div>
+    <p class="muted small">GenPower uses the fuel level you record to estimate runtime and suggest a refill quantity.</p>
+    <partial name="_LocationPicker" model='new LocationPickerViewModel { Latitude = Model.Latitude, Longitude = Model.Longitude, Optional = true, Heading = "Diesel delivery location", Hint = "Set the default delivery pin for this generator." }' />
+</fieldset>
 <fieldset class="coverage-options" data-coverage-options><legend>Service areas</legend><p class="muted small">Residents inside these map coverage circles can apply to this generator.</p>
 @foreach(var area in (List<Area>)ViewBag.Areas){<label class="check" data-coverage-option data-area-owner="@area.ManagerId"><input type="checkbox" name="AreaIds" value="@area.Id" checked="@Model.AreaIds.Contains(area.Id)" />@area.Name (@area.RadiusMeters m)</label>}
 <p class="muted" data-no-owner-areas hidden>Choose a Manager with active service areas, or create a service area for that Manager first.</p>

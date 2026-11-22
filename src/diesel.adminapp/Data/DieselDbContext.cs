@@ -82,6 +82,7 @@ public sealed class DieselDbContext(DbContextOptions<DieselDbContext> options) :
         m.Entity<Notification>().Property(n=>n.Body).HasMaxLength(500);
         foreach(var type in new[]{typeof(Invoice),typeof(Payment),typeof(DieselOrder),typeof(DieselOrderItem)})
         foreach(var prop in m.Model.FindEntityType(type)!.GetProperties().Where(p=>p.ClrType==typeof(decimal)&&!p.Name.Contains("Litres")&&!p.Name.Contains("PerLitre")))prop.SetScale(2);
+        m.Entity<DieselPrice>().Property(p => p.PerKilometre).HasPrecision(14, 2);
     }
     private static EntityTypeBuilder<T> Configure<T>(ModelBuilder m,string table) where T:Entity
     { var e=m.Entity<T>();e.ToTable(table);e.HasKey(v=>v.Id);e.Property(v=>v.Version).IsConcurrencyToken();return e; }

@@ -18,4 +18,14 @@ public sealed class BusinessRuleTests
     [Fact]public void Delayed_partial_receipt_is_valid_after_a_later_delivery(){Assert.True(Quantities.Acknowledge(1000,0,600));Assert.False(Quantities.Acknowledge(1000,1000,600));}
     [Fact]public void Receipt_cannot_confirm_fuel_not_recorded_as_delivered()=>Assert.Throws<RuleException>(()=>Quantities.Acknowledge(600,0,1000));
     [Fact]public void Public_event_identifier_matches_the_durable_envelope(){var m=new DieselOrderPlaced(Guid.NewGuid().ToString(),"owner","Name","+96170123456",1000,"Beirut",DateTime.UtcNow,DateTime.UtcNow);var e=MessageEnvelope.Create(m);Assert.Equal(m.MessageId,e.MessageId);Assert.StartsWith("genpower.",MessageRoutes.For(e.MessageType));e.Validate();}
+
+    [Fact]
+    public void Delivery_pricing_uses_the_dispatch_pin_and_rounds_to_cents()
+    {
+        var distance = DieselDeliveryPricing.DistanceKilometres(33.9, 35.5, 34.0, 35.5);
+        Assert.Equal(11.120m, distance);
+        Assert.Equal(15.56m, DieselDeliveryPricing.Fee(10m, 0.50m, distance));
+        Assert.Equal(10m, DieselDeliveryPricing.Fee(10m, 0.50m, 0m));
+        Assert.Equal(10.01m, DieselDeliveryPricing.Fee(10m, 0.50m, 0.01m));
+    }
 }

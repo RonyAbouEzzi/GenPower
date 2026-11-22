@@ -9,7 +9,7 @@ using GenPower.Documents;
 namespace GenPower.Admin.Controllers;
 
 [Area("Management"), Authorize(Roles = "Admin,Manager")]
-public sealed class FuelController(FuelDbContext db, FuelService service, ManagerScope scope, UserManager<GenPower.Admin.Models.ApplicationUser> users, BusinessDocumentRenderer pdf) : OperationController
+public sealed class FuelController(FuelDbContext db, FuelService service, BusinessDocumentRenderer pdf) : OperationController
 {
     public async Task<IActionResult> Index(string? status, int page = 1, CancellationToken ct = default)
     {
@@ -22,10 +22,22 @@ public sealed class FuelController(FuelDbContext db, FuelService service, Manage
         return View(new FuelIndex(await db.Prices.AsNoTracking().SingleOrDefaultAsync(ct), await q.OrderByDescending(o => o.CreatedAt).Skip((page - 1) * 15).Take(15).ToListAsync(ct), page, total));
     }
     [HttpGet]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(string? generatorId, CancellationToken ct)
     {
-        await Owners();
-        return View(new FuelOrderForm());
+        var generators = await Populate(ct);
+        var generator = generatorId is null
+            ? (generators.Count == 1 ? generators[0] : null)
+            : generators.FirstOrDefault(g => g.Id == generatorId);
+        if (generatorId is not null && generator is null)
+            return NotFound();
+
+        return View(new FuelOrderForm
+        {
+            GeneratorId = generator?.Id ?? "", Address = generator?.Location ?? "",
+            Latitude = generator?.FuelLatitude, Longitude = generator?.FuelLongitude,
+            Quantity = generator?.RefillLitres ?? 1000,
+            QuotedPriceId = (ViewBag.Price as FuelPrice)?.PriceId
+        });
     }
     [HttpPost]
     public async Task<IActionResult> Create(FuelOrderForm f, CancellationToken ct)
@@ -39,12 +51,17 @@ public sealed class FuelController(FuelDbContext db, FuelService service, Manage
                 id
             });
         }
-        await Owners();
+        await Populate(ct);
+        f.QuotedPriceId = (ViewBag.Price as FuelPrice)?.PriceId;
+        ModelState.Remove(nameof(f.QuotedPriceId));
         return View(f);
     }
-    private async Task Owners()
+    private async Task<List<GenPower.Admin.Models.Entities.Generator>> Populate(CancellationToken ct)
     {
-        ViewBag.Owners = scope.IsAdmin ? await users.GetUsersInRoleAsync("Manager") : [];
+        var generators = await service.Generators.OrderBy(g => g.Name).ToListAsync(ct);
+        ViewBag.Generators = generators;
+        ViewBag.Price = await db.Prices.AsNoTracking().SingleOrDefaultAsync(ct);
+        return generators;
     }
     public async Task<IActionResult> Details(string id, CancellationToken ct)
     {

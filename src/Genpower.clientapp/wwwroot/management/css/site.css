@@ -281,6 +281,8 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 10px; }
 .filter-chip[aria-pressed="true"] { background: var(--teal-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary), transparent 60%); }
 .filter-chip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); margin-right: 5px; }
 .reading-review { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; }
+.fuel-order-form { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+@media (max-width: 1000px) { .fuel-order-form { grid-template-columns: minmax(0, 1fr); } }
 .scan-upload-card, .scan-batch { max-width: 1120px; }
 .scan-upload-card { max-width: 720px; }
 .scan-upload-card .scan-month { max-width: 245px; }
