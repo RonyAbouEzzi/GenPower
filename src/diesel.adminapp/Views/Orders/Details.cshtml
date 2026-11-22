@@ -10,7 +10,7 @@
 <div class="page-head">
     <div>
         <h1>@(review ? "Order review" : $"Order {order.Number}")</h1>
-        <p>@(review ? $"{order.Number} · " : "")@(order.Source == "GenPower" ? "GenPower order" : "Direct order") · Requested for @order.RequestedDate.ToString("dd MMM yyyy")</p>
+        <p>@(review ? $"{order.Number} · " : "")@Ui.SourceLabel(order.Source) order · Requested for @order.RequestedDate.ToString("dd MMM yyyy")</p>
     </div>
     <div class="actions">
         <span class="badge @Ui.Badge(order.Status)">@order.Status</span>

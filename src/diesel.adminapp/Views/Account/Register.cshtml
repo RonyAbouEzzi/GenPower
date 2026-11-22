@@ -5,6 +5,7 @@
     <h1>Create a customer account</h1>
     <p>Order diesel, track deliveries and view your invoices.</p>
     <form method="post">
+        <input asp-for="Litres" type="hidden" />
         <div asp-validation-summary="ModelOnly"></div>
         <div class="form-grid">
             <div class="field">
@@ -47,5 +48,5 @@
         </div>
         <button type="submit" class="button">Create account <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></button>
     </form>
-    <p class="account-switch">Already registered? <a asp-action="Login">Sign in</a></p>
+    <p class="account-switch">Already registered? <a asp-action="Login" asp-route-litres="@Model.Litres">Sign in</a></p>
 </section>

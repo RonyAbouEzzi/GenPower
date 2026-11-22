@@ -2,8 +2,19 @@ namespace DieselManagement.Web.Controllers;
 
 public sealed class HomeController(DieselDbContext db) : BusinessController(db)
 {
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(CancellationToken ct, int days = 1)
     {
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            var price = await Db.Set<DieselPrice>().AsNoTracking()
+                .Where(p => p.IsCurrent)
+                .Select(p => new PublicDieselPrice(p.PricePerLitre, p.DeliveryFee, p.UsdToLbp))
+                .SingleOrDefaultAsync(ct);
+            return View("Landing", price);
+        }
+
         var actor = await ActorAsync(ct);
         var orders = Orders(actor);
         var deliveries = Deliveries(actor);

@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using DieselManagement.Application.Abstractions;
 namespace DieselManagement.Web.Models;
-public class LoginForm{[Required,EmailAddress]public string Email{get;set;}="";[Required,DataType(DataType.Password)]public string Password{get;set;}="";public string? ReturnUrl{get;set;}}
+public class LoginForm{[Required,EmailAddress]public string Email{get;set;}="";[Required,DataType(DataType.Password)]public string Password{get;set;}="";public string? ReturnUrl{get;set;} public decimal? Litres{get;set;}}
 public sealed class RegisterForm:LoginForm{[Required,StringLength(100)]public string Name{get;set;}="";[Required,Phone,StringLength(30)]public string Phone{get;set;}="";[Required,StringLength(600)]public string Address{get;set;}="";[Required,Compare(nameof(Password)),DataType(DataType.Password)]public string ConfirmPassword{get;set;}="";}
 public sealed class ProfileForm{[Required,StringLength(100)]public string Name{get;set;}="";[Required,Phone,StringLength(30)]public string Phone{get;set;}="";[DataType(DataType.Password)]public string? CurrentPassword{get;set;}[DataType(DataType.Password)]public string? NewPassword{get;set;}[Compare(nameof(NewPassword)),DataType(DataType.Password)]public string? ConfirmPassword{get;set;}}
 public sealed class AddressForm{public string? Id{get;set;}public string? CustomerId{get;set;}[Required,StringLength(100)]public string Label{get;set;}="";[Required,StringLength(600)]public string Address{get;set;}="";public double? Latitude{get;set;}public double? Longitude{get;set;}public bool IsActive{get;set;}=true;public long Version{get;set;}}
@@ -42,4 +42,5 @@ public sealed record Dashboard(
     IReadOnlyList<decimal> HistoryValues,
     OperationsOverview? Operations);
 public sealed record ReportRow(string Date,string Reference,string Customer,string Status,decimal Litres,decimal Sales,decimal Payments,decimal Balance,decimal EstimatedCost);
+public sealed record PublicDieselPrice(decimal Rate, decimal Fee, decimal UsdToLbp);
 public sealed record ReportPage(DateTime From,DateTime To,string Kind,string? CustomerId,string? Status,IReadOnlyList<ReportRow> Rows,DemandForecast? Forecast=null);

@@ -13,8 +13,11 @@ public static class OrderStates
 }
 public static class Quantities
 {
+    public static bool IsValid(decimal quantity) =>
+        quantity is > 0 and <= 2_000_000 && decimal.Round(quantity, 3) == quantity;
+
     public static void Positive(decimal quantity)
-    { if(quantity<=0 || quantity>2_000_000 || decimal.Round(quantity,3)!=quantity) throw new RuleException("Enter a quantity greater than zero, up to 2,000,000 litres, with at most three decimal places."); }
+    { if(!IsValid(quantity)) throw new RuleException("Enter a quantity greater than zero, up to 2,000,000 litres, with at most three decimal places."); }
     public static void Reserve(decimal current,decimal reserved,decimal requested)
     { Positive(requested); if(requested>current-reserved) throw new RuleException("Insufficient available diesel. The requested quantity cannot be reserved."); }
     public static void Level(decimal capacity,decimal reserved,decimal measured)

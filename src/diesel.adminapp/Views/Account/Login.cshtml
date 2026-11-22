@@ -6,6 +6,7 @@
     <p>Use the email address linked to your account.</p>
     <form method="post">
         <input asp-for="ReturnUrl" type="hidden" />
+        <input asp-for="Litres" type="hidden" />
         <div asp-validation-summary="ModelOnly"></div>
         <div class="field">
             <label asp-for="Email">Email address</label>
@@ -22,5 +23,5 @@
         </div>
         <button type="submit" class="button">Sign in <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></button>
     </form>
-    <p class="account-switch">New customer? <a asp-action="Register">Create an account</a></p>
+    <p class="account-switch">New customer? <a asp-action="Register" asp-route-litres="@Model.Litres">Create an account</a></p>
 </section>

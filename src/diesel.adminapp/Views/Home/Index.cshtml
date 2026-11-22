@@ -141,7 +141,7 @@
                                     <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a></td>
                                     @if (op)
                                     {
-                                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@order.Source</small></td>
+                                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@Ui.SourceLabel(order.Source)</small></td>
                                     }
                                     else
                                     {

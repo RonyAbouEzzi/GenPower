@@ -1,7 +1,7 @@
 @model IReadOnlyList<DieselOrder>
 @if (Model.Count == 0)
 {
-    <div class="empty"><h3>No orders to show</h3><p>Orders appear here when they are placed or received from GenPower.</p></div>
+    <div class="empty"><h3>No orders to show</h3><p>Orders appear here once they are submitted.</p></div>
 }
 else
 {
@@ -13,7 +13,7 @@ else
                 {
                     <tr>
                         <td><a class="table-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Number</a></td>
-                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@order.Source</small></td>
+                        <td data-label="Customer"><strong>@order.CustomerName</strong><small>@Ui.SourceLabel(order.Source)</small></td>
                         <td data-label="Quantity">@Ui.Q(order.ApprovedLitres > 0 ? order.ApprovedLitres : order.RequestedLitres) L</td>
                         <td data-label="Requested date">@order.RequestedDate.ToString("dd MMM yyyy")</td>
                         <td data-label="Total">$@Ui.Money(order.Total)</td>

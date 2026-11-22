@@ -1,0 +1,177 @@
+@model PublicDieselPrice
+@{
+    Layout = null;
+    const int initialLitres = 1000;
+    var subtotal = Model is null ? "—" : "$" + Ui.Money(Quantities.Total(initialLitres, Model.Rate, 0));
+    var total = Model is null ? "—" : "$" + Ui.Money(Quantities.Total(initialLitres, Model.Rate, Model.Fee));
+    var rate = Model is null ? "—" : "$" + Ui.Rate(Model.Rate);
+    var fee = Model is null ? "—" : "$" + Ui.Money(Model.Fee);
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#112237" />
+    <meta name="description" content="Estimate a diesel order, arrange delivery and follow invoices in DieselFlow." />
+    <title>DieselFlow · Diesel delivery in Lebanon</title>
+    <link rel="icon" href="~/images/workspace-brand.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" href="~/fonts/InterVariable.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+    <script defer src="~/js/landing.js" asp-append-version="true"></script>
+</head>
+<body>
+    <partial name="_Icons" />
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="sitehead">
+        <div class="bound headrow">
+            <a class="logo" asp-action="Index" aria-label="DieselFlow home">
+                <img src="~/images/workspace-brand.svg" width="37" height="37" alt="" />
+                <span>Diesel<b>Flow</b></span>
+            </a>
+            <nav class="desk-nav" aria-label="Main navigation">
+                <a href="#how-it-works">How it works</a>
+                <a href="#fuel-estimate">Fuel estimate</a>
+                <a href="#questions">FAQs</a>
+            </nav>
+            <div class="accounts">
+                <a class="signin" asp-controller="Account" asp-action="Login">Sign in</a>
+                <a class="btn primary small" asp-controller="Account" asp-action="Register">Create account</a>
+                <button class="menu" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-nav">
+                    <svg aria-hidden="true"><use href="#i-menu" /></svg>
+                </button>
+            </div>
+        </div>
+        <nav id="mobile-nav" class="bound mobile-nav" aria-label="Mobile navigation" hidden>
+            <a href="#how-it-works">How it works</a>
+            <a href="#fuel-estimate">Fuel estimate</a>
+            <a href="#questions">FAQs</a>
+            <a asp-controller="Account" asp-action="Login">Sign in</a>
+        </nav>
+    </header>
+    <main id="main" tabindex="-1">
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="photo">
+                <img src="~/images/tanker-photo.webp" asp-append-version="true" fetchpriority="high" alt="A fuel tanker unloading through a delivery hose" />
+            </div>
+            <div class="shade" aria-hidden="true"></div>
+            <div class="bound hero-inner">
+                <div class="copy">
+                    <div class="eyebrow">Bulk diesel supply</div>
+                    <h1 id="hero-title">Diesel delivery<br /><em>across Lebanon.</em></h1>
+                    <p>Order diesel for your business or generator. Track your delivery and check the litres on your invoice.</p>
+                    <div class="hero-actions">
+                        <a class="btn primary" href="#fuel-estimate"><svg aria-hidden="true"><use href="#i-calculator" /></svg>Estimate a delivery</a>
+                        <a class="btn ghost" href="#how-it-works"><svg aria-hidden="true"><use href="#i-plan" /></svg>How it works</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="rates" aria-label="Diesel pricing">
+            <div class="bound rate-grid">
+                <div class="rate-intro">
+                    <span class="ico warm"><svg aria-hidden="true"><use href="#i-fuel" /></svg></span>
+                    <div><strong>Fuel pricing</strong><small>@(Model is null ? "Rates pending" : "Current published rates")</small></div>
+                </div>
+                <div class="rate"><small>Diesel price</small><strong><b>@rate</b> <span>/ L</span></strong></div>
+                <div class="rate"><small>Delivery fee</small><strong><b>@fee</b> <span>/ order</span></strong></div>
+                <div class="rate"><small>Billing currency</small><strong>USD @if (Model is { UsdToLbp: > 0 }) { <span>/ LBP equivalent</span> }</strong></div>
+            </div>
+        </section>
+        <section id="how-it-works" class="journey bound">
+            <div class="eyebrow dark">How it works</div>
+            <h2>From order to invoice.</h2>
+            <div class="steps">
+                <article>
+                    <span class="ico"><svg aria-hidden="true"><use href="#i-plan" /></svg></span>
+                    <h3>Place your order</h3>
+                    <p>Choose a saved address, enter the litres you need and review the price and delivery fee.</p>
+                </article>
+                <article>
+                    <span class="ico"><svg aria-hidden="true"><use href="#i-truck" /></svg></span>
+                    <h3>Follow your delivery</h3>
+                    <p>Check when your order is approved and when your delivery is scheduled, on the road or completed.</p>
+                </article>
+                <article>
+                    <span class="ico"><svg aria-hidden="true"><use href="#i-invoice" /></svg></span>
+                    <h3>Check your invoice</h3>
+                    <p>Review the litres actually delivered, download your invoice and check the balance after each payment.</p>
+                </article>
+            </div>
+        </section>
+        <section id="fuel-estimate" class="estimator">
+            <div class="bound estimate-layout">
+                <div class="est-info">
+                    <div class="eyebrow">Fuel estimate</div>
+                    <h2>Price your<br /> next delivery.</h2>
+                    <p>Enter a quantity to see your estimated cost in USD. Your invoice uses the litres you actually receive.</p>
+                    <img src="~/images/dispatch-tanker.svg" loading="lazy" alt="" width="604" height="213" />
+                </div>
+                <form id="quote-form" asp-controller="Account" asp-action="Register" method="get"
+                      data-rate="@(Model is null ? null : Ui.InputNumber(Model.Rate))"
+                      data-fee="@(Model is null ? null : Ui.InputNumber(Model.Fee))"
+                      data-fx="@(Model is null ? null : Ui.InputNumber(Model.UsdToLbp))">
+                    <h3>Delivery estimate</h3>
+                    <label for="qty">Requested quantity</label>
+                    <div class="number">
+                        <input id="qty" name="litres" type="number" inputmode="decimal" min="0.001" max="2000000"
+                               step="0.001" required value="@initialLitres" aria-describedby="quote-error" /><span>litres</span>
+                    </div>
+                    <p id="quote-error" hidden>Enter 0.001 to 2,000,000 litres, using up to three decimal places.</p>
+                    <div class="presets" aria-label="Common quantities">
+                        <button type="button" data-litres="500" aria-pressed="false">500 L</button>
+                        <button type="button" data-litres="1000" aria-pressed="true">1,000 L</button>
+                        <button type="button" data-litres="2500" aria-pressed="false">2,500 L</button>
+                    </div>
+                    <dl>
+                        <div><dt>Diesel @if (Model is not null) { <span>· @rate/L</span> }</dt><dd id="subtotal">@subtotal</dd></div>
+                        <div><dt>Delivery fee</dt><dd>@fee</dd></div>
+                    </dl>
+                    <div class="result" aria-live="polite" aria-atomic="true">
+                        <strong>Estimated total</strong>
+                        <div><b id="total">@total</b><small id="equiv"></small></div>
+                    </div>
+                    <button type="submit" class="btn primary" id="continue" disabled="@(Model is null)">Continue with this estimate</button>
+                    <p class="note">@(Model is null ? "The estimate will be available when the supplier publishes a rate." : "Review the current price when placing your order.")</p>
+                </form>
+            </div>
+        </section>
+        <section id="questions" class="bound faq">
+            <div><div class="eyebrow dark">Customer support</div><h2>Common questions.</h2></div>
+            <div class="faq-list">
+                <details>
+                    <summary>Who can order diesel?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+                    <p>Create a DieselFlow customer account to order directly and save your delivery addresses.</p>
+                </details>
+                <details>
+                    <summary>What if I receive fewer litres than I ordered?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+                    <p>The driver records the delivered quantity. Your invoice applies the agreed price to those litres and shows any delivery fee due.</p>
+                </details>
+                <details>
+                    <summary>Where can I find my payments?<svg aria-hidden="true"><use href="#i-plus" /></svg></summary>
+                    <p>Open Invoices &amp; payments in your workspace to see recorded payments and the balance due.</p>
+                </details>
+            </div>
+        </section>
+    </main>
+    <footer>
+        <div class="bound footer-row">
+            <a class="logo" asp-action="Index" aria-label="DieselFlow home">
+                <img src="~/images/workspace-brand.svg" width="31" height="31" alt="" />
+                <span>Diesel<b>Flow</b></span>
+            </a>
+            <span class="location"><svg aria-hidden="true"><use href="#i-pin" /></svg> Lebanon</span>
+            <div class="footlinks">
+                <a asp-controller="Account" asp-action="Login">Sign in</a>
+                <details class="credit">
+                    <summary>Photo credit</summary>
+                    <p>
+                        <a href="https://commons.wikimedia.org/wiki/File:Fuel_tank_truck_delievering_fuel_to_petrol_station_20180604.jpg">Fuel tanker photograph by Santeri Viinamäki</a>, taken in Finland.
+                        Resized and converted to WebP under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+                    </p>
+                </details>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

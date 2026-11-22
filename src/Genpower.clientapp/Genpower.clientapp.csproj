@@ -23,4 +23,11 @@
     <Content Remove="App_Data\**" />
     <None Remove="App_Data\**" />
   </ItemGroup>
+  <Target Name="SkipSkiaNativeDebugSymbols" AfterTargets="ResolveLockFileCopyLocalFiles">
+    <ItemGroup>
+      <!-- The native SkiaSharp libraries run without vendor debugging symbols. -->
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+          Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'libSkiaSharp.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>
