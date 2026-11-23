@@ -16,7 +16,8 @@ public sealed record ResolvedMeterScan(Subscription Subscription, string FileNam
 public sealed class MeterScanService(IAdminRepository repo, MeterPhotoStorage photos, IMeterOcrService ocr,
     IDataProtectionProvider protection)
 {
-    private readonly ITimeLimitedDataProtector protector = protection.CreateProtector("GenPower.MeterScan.v1").ToTimeLimitedDataProtector();
+    // Older reviews can contain suggestions that treated the red tenths digit as whole kWh.
+    private readonly ITimeLimitedDataProtector protector = protection.CreateProtector("GenPower.MeterScan.v2").ToTimeLimitedDataProtector();
     private sealed record ScanReceipt(string Actor, string FileName, string Period, string? MeterId,
         string? SubscriptionId, decimal? SuggestedValue, decimal? Confidence, string Status, string MatchMethod,
         IReadOnlyList<MeterCounterCandidate>? Counters = null, bool Staged = false, IReadOnlyList<string>? UnassignedMeterNumbers = null);

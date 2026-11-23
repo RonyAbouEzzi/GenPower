@@ -308,3 +308,4 @@ INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261122090555_GeneratorDeli
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261123065812_OwnerFuelWarehouses','10.0.14');
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261123073925_TankMaintenance','10.0.14');
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261123100000_GeneratorRuntimeTracking','10.0.14');
+INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261123101500_AutomaticGeneratorRuntime','10.0.14');

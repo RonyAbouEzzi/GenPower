@@ -46,8 +46,8 @@ var tracking = item.FuelTrackingSinceUtc.HasValue;
     }
     @if (runtimeHours is decimal hours)
     {
-        var minutes = (long)Math.Ceiling(hours * 60);
-        var duration = $"{minutes / 60} h {minutes % 60} min";
+        var seconds = (long)Math.Ceiling(hours * 3600);
+        var duration = $"{seconds / 3600} h {seconds / 60 % 60} m {seconds % 60} s";
         <div class="small">
             About
             @if (tracking)
@@ -59,7 +59,6 @@ var tracking = item.FuelTrackingSinceUtc.HasValue;
                 <strong>@duration</strong>
             }
             remaining
-            <span class="muted">· @(tracking ? "Tracking on" : "Tracking paused")</span>
         </div>
     }
 }
@@ -72,14 +71,6 @@ else { <span class="muted">Tank details pending</span> }
 @if (item.IsActive && item.ManagerId is not null && item.RefillLitres is > 0)
 {
     <a asp-controller="FuelStorage" asp-action="Index" asp-route-generatorId="@item.Id">Refuel</a>
-}
-@if (tracking || (item.IsActive && runtimeHours > 0))
-{
-    <form asp-action="SetFuelTracking" method="post">
-        <input name="id" value="@item.Id" type="hidden" />
-        <input name="version" value="@item.Version" type="hidden" />
-        <button class="button secondary" type="submit" name="start" value="@(tracking ? "false" : "true")">@(tracking ? "Pause tracking" : "Start tracking")</button>
-    </form>
 }
 <form asp-action="Delete" method="post">
 <input name="id" value="@item.Id" type="hidden"/>

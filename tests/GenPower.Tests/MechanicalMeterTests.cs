@@ -8,11 +8,12 @@ public sealed class MechanicalMeterTests
 {
     private static MeterOcrLine Line(string text, double x, double y, double width, double height,
         params MeterOcrWord[] words) => new(text, words.Length == 0 ? [new(text, .98m, new(x, y, width, height))] : words, new(x, y, width, height));
-    private static MeterOcrResult Photo(bool split = false, bool missingRed = false, bool splitSerial = false)
+    private static MeterOcrResult Photo(bool split = false, bool missingRed = false, bool splitSerial = false, string digits = "012345")
     {
-        var words = split ? "012345".Select((c, i) => new MeterOcrWord(c.ToString(), .98m, new(50 + i * 50, 100, 45, 60))).ToArray()
-            : new[] { new MeterOcrWord(missingRed ? "01234" : "012345", .98m, new(50, 100, missingRed ? 240 : 295, 60)) };
-        var lines = new List<MeterOcrLine> { Line(missingRed ? "01234" : split ? "0 1 2 3 4 5" : "012345", 50, 100, 295, 60, words),
+        var text = missingRed ? digits[..^1] : digits;
+        var words = split ? text.Select((c, i) => new MeterOcrWord(c.ToString(), .98m, new(50 + i * 50, 100, 45, 60))).ToArray()
+            : new[] { new MeterOcrWord(text, .98m, new(50, 100, missingRed ? 240 : 295, 60)) };
+        var lines = new List<MeterOcrLine> { Line(split ? string.Join(" ", words.Select(w => w.Text)) : text, 50, 100, 295, 60, words),
             Line("kWh", 360, 105, 60, 40), Line("10000 1000 100 10 1 0.1", 50, 170, 295, 20) };
         if (splitSerial)
         {
@@ -23,15 +24,18 @@ public sealed class MechanicalMeterTests
             lines.Add(Line("No.98765001", 50, 210, 190, 25));
         return new(null, null, "", lines, 800, 400);
     }
-    private static byte[] Image(bool second = false)
+    private static byte[] Image(bool second = false, bool redWheel = true)
     {
         using var bitmap = new SKBitmap(second ? 1000 : 800, 400);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
         using var paint = new SKPaint { Color = SKColors.Black };
         canvas.DrawRect(45, 95, 310, 70, paint);
-        paint.Color = SKColors.Red;
-        canvas.DrawRect(300, 100, 50, 60, paint);
+        if (redWheel)
+        {
+            paint.Color = SKColors.Red;
+            canvas.DrawRect(300, 100, 50, 60, paint);
+        }
         if (second)
         {
             paint.Color = SKColors.Black;
@@ -43,27 +47,42 @@ public sealed class MechanicalMeterTests
         return data.ToArray();
     }
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task Black_and_red_digits_are_whole_numbers_and_scale_weights_are_ignored(bool split, bool splitSerial)
+    [InlineData("199914", false, false, 19991)]
+    [InlineData("199915", true, false, 19992)]
+    [InlineData("012345", true, true, 1235)]
+    [InlineData("195953", false, false, 19595)]
+    [InlineData("19991.4", false, false, 19991)]
+    [InlineData("19991.5", false, false, 19992)]
+    public async Task The_red_digit_is_tenths_and_scale_weights_are_ignored(string digits, bool split, bool splitSerial, int expected)
     {
-        var result = await MechanicalMeterReader.EnhanceAsync(Image(), Photo(split, splitSerial: splitSerial),
+        var result = await MechanicalMeterReader.EnhanceAsync(Image(), Photo(split, splitSerial: splitSerial, digits: digits),
             (_, _) => throw new InvalidOperationException("Clear digits need no extra OCR request."), default);
         var meter = MeterImageAnalyzer.Analyze(result, [new("m", "98765001")]);
         Assert.Equal("m", meter.MeterId);
-        Assert.Equal(12345m, meter.Value);
+        Assert.Equal((decimal)expected, meter.Value);
     }
+
     [Fact]
-    public async Task A_missing_red_digit_is_recovered_from_its_own_crop()
+    public async Task An_explicit_decimal_reading_without_a_red_wheel_keeps_its_fraction()
+    {
+        var result = await MechanicalMeterReader.EnhanceAsync(Image(redWheel: false), Photo(digits: "19991.4"),
+            (_, _) => throw new InvalidOperationException("A digital display needs no extra OCR request."), default);
+        var meter = MeterImageAnalyzer.Analyze(result, [new("m", "98765001")]);
+        Assert.Equal(19991.4m, meter.Value);
+    }
+
+    [Theory]
+    [InlineData("4", 1234)]
+    [InlineData("5", 1235)]
+    public async Task A_missing_red_digit_is_recovered_and_rounded_from_its_own_crop(string digit, int expected)
     {
         var calls = 0;
         var result = await MechanicalMeterReader.EnhanceAsync(Image(), Photo(missingRed: true), (_, _) =>
         {
             calls++;
-            return Task.FromResult(new MeterOcrResult(5, .99m, "", [Line("5", 10, 10, 50, 70)]));
+            return Task.FromResult(new MeterOcrResult(null, null, "", [Line(digit, 10, 10, 50, 70)]));
         }, default);
-        Assert.Equal(12345m, Assert.Single(result.Counters!).Value);
+        Assert.Equal((decimal)expected, Assert.Single(result.Counters!).Value);
         Assert.Equal(1, calls);
     }
     [Fact]
@@ -111,8 +130,8 @@ public sealed class MechanicalMeterTests
         },
             (_, _) => throw new InvalidOperationException("Clear counters need no extra call."), default);
         Assert.Equal(2, result.Counters!.Count);
-        Assert.Equal(12345m, result.Counters.Single(c => c.MeterNumber == "98765001").Value);
-        Assert.Equal(67890m, result.Counters.Single(c => c.MeterNumber == "98765002").Value);
+        Assert.Equal(1235m, result.Counters.Single(c => c.MeterNumber == "98765001").Value);
+        Assert.Equal(6789m, result.Counters.Single(c => c.MeterNumber == "98765002").Value);
         Assert.Null(result.SuggestedValue);
     }
 

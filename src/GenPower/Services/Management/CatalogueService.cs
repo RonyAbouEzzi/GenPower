@@ -43,13 +43,11 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         if (!m.IsActive && g.AllocatedAmps > 0)
             throw new BusinessRuleException("An allocated generator cannot be archived.");
         var now = DateTime.UtcNow;
-        var ownerChanged = g.ManagerId != manager;
-        if (m.RecordFuelReading || g.FuelLitres != m.FuelLitres || ownerChanged)
+        if (m.RecordFuelReading || g.FuelLitres != m.FuelLitres)
             g.RuntimeFuelLitres = null;
         else if (g.FuelTrackingSinceUtc.HasValue && g.EstimatedFuelAt(now) is decimal fuel)
             g.RuntimeFuelLitres = decimal.Round(fuel, 6);
-        if (g.FuelTrackingSinceUtc.HasValue)
-            g.FuelTrackingSinceUtc = m.IsActive && !ownerChanged && m.FuelLitres > 0 && m.BurnLitresPerHour > 0 ? now : null;
+        g.FuelTrackingSinceUtc = m.IsActive && m.FuelLitres.HasValue && m.BurnLitresPerHour > 0 ? now : null;
 
         g.ManagerId = manager;
         g.Name = m.Name.Trim();
@@ -80,29 +78,6 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         Audit(actor, "GeneratorSaved", g.Id, g.Name);
         await repo.SaveAsync(ct);
         await PublishCatalogueAsync(ct);
-        await repo.SaveAsync(ct);
-        await tx.CommitAsync(ct);
-    }
-
-    public async Task SetFuelTrackingAsync(string id, long version, bool start, string actor, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var generator = await repo.LockGeneratorAsync(id, ct);
-        if (generator.FuelTrackingSinceUtc.HasValue == start)
-            return;
-        if (generator.Version != version)
-            throw new BusinessRuleException("This generator changed. Reload and try again.");
-
-        var now = DateTime.UtcNow;
-        var fuel = generator.EstimatedFuelAt(now);
-        if (start && (!generator.IsActive || fuel is not > 0 || generator.BurnLitresPerHour is not > 0))
-            throw new BusinessRuleException("Record a fuel level and hourly fuel use for an active generator before starting tracking.");
-        if (!start && fuel is decimal remaining)
-            generator.RuntimeFuelLitres = decimal.Round(remaining, 6);
-
-        generator.FuelTrackingSinceUtc = start ? now : null;
-        generator.Version++;
-        Audit(actor, start ? "GeneratorFuelTrackingStarted" : "GeneratorFuelTrackingPaused", id, generator.Name);
         await repo.SaveAsync(ct);
         await tx.CommitAsync(ct);
     }

@@ -60,7 +60,7 @@
                             <input asp-for="Value" asp-format="{0:0.###}" type="number" min="0" max="99999999999" step="0.001" required
                                    data-new-reading data-previous="@meter.LastReading.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-describedby="scan-value-help" />
                             <span asp-validation-for="Value"></span>
-                            <small id="scan-value-help">For mechanical counters, enter all black and red digits as one whole number.</small>
+                            <small id="scan-value-help">For a mechanical counter, the red digit is tenths of a kWh. Enter the black digits as shown for red 0–4. Add 1 kWh for red 5–9.</small>
                         </div>
                         <p class="muted small">Confirming records the reading and queues the update for the resident.</p>
                         <div class="actions">

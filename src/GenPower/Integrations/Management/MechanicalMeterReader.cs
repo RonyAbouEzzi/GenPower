@@ -5,12 +5,13 @@ using SkiaSharp;
 
 namespace GenPower.Admin.Integrations;
 
-/// <summary>Joins black and red counter digits as whole kWh, using the project's billing convention.</summary>
+/// <summary>Rounds mechanical counter readings with a red tenths wheel to whole kWh.</summary>
 public static class MechanicalMeterReader
 {
-    private const string Review = "Verify all black and red digits as one whole-number kWh reading before confirmation.";
-    private const string Unclear = "A counter digit is unclear. Enter all black and red digits as one whole-number kWh reading from the photo.";
+    private const string Review = "Verify the rounded reading against the photo. The red digit is tenths of a kWh.";
+    private const string Unclear = "A counter digit is unclear. Read it from the photo and enter the rounded whole-kWh value.";
     private static readonly Regex Digits = new(@"^\d{1,11}$", RegexOptions.CultureInvariant);
+    private static readonly Regex CounterText = new(@"^(?:\d{1,11}|\d{1,10}\.\d)$", RegexOptions.CultureInvariant);
     private static readonly Regex Serial = new(@"^\s*No\.?\s*[:#]?\s*(?<number>\d(?:[\d\s-]*\d)?)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex Label = new(@"^\s*No\.?\s*[:#]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     public sealed record CounterWindow(MeterOcrBox Box, IReadOnlyList<MeterOcrWord> Words);
@@ -24,9 +25,11 @@ public static class MechanicalMeterReader
         {
             var text = Regex.Replace(line.Text, @"\s*kWh\s*$", "", RegexOptions.IgnoreCase);
             var compact = string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
-            if (!Digits.IsMatch(compact) || compact.Length < 4)
+            if (!CounterText.IsMatch(compact) || compact.Count(char.IsDigit) < 4)
                 continue;
-            var words = line.Words.Where(w => w.Box is not null && Digits.IsMatch(w.Text)).OrderBy(w => w.Box!.X).ToList();
+            var words = line.Words.Where(w => w.Box is not null && (CounterText.IsMatch(w.Text)
+                || w.Text == "." || (w.Text.Length == 2 && w.Text[0] == '.' && char.IsAsciiDigit(w.Text[1]))))
+                .OrderBy(w => w.Box!.X).ToList();
             if (words.Count == 0)
                 continue;
             var box = Union(words.Select(w => w.Box!).ToList());
@@ -103,8 +106,9 @@ public static class MechanicalMeterReader
             var red = RedWheel(image, rect);
             if (red is null)
             {
-                // No colour evidence: preserve the conservative digital-display parser.
-                values.Add((window, null, null));
+                // Preserve explicit decimal readings when the photo gives no evidence of a red wheel.
+                if (!window.Words.Any(word => word.Text.Contains('.')))
+                    values.Add((window, null, null));
                 continue;
             }
             var words = window.Words;
@@ -112,7 +116,7 @@ public static class MechanicalMeterReader
             var reachesRed = last.Box!.Right >= red.Right - red.Width * .65;
             if (reachesRed && words.All(w => w.Confidence >= .60m))
             {
-                var whole = Whole(words);
+                var whole = RoundCounter(string.Concat(words.Select(w => w.Text)));
                 values.Add((window, whole, whole is null ? null : words.Min(w => w.Confidence)));
                 continue;
             }
@@ -160,15 +164,15 @@ public static class MechanicalMeterReader
                 if (redWords.Count == 1)
                     digit = redWords[0];
             }
-            decimal? value = null;
-            if (prefix is not null && digit is not null && prefix.Length is >= 4 and <= 10
-                && decimal.TryParse(prefix + digit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
-            {
-                value = parsed;
+            var value = prefix is not null && digit is not null && prefix.TrimEnd('.').Length is >= 4 and <= 10
+                ? RoundCounter(prefix + digit.Text)
+                : null;
+            if (value is not null && digit is not null)
                 confidence = Math.Min(confidence ?? 0, digit.Confidence);
-            }
             values.Add((window, value, value is null ? null : confidence));
         }
+        if (values.Count == 0)
+            return result;
         var serials = FindSerials(result);
         var counters = new List<MeterCounterCandidate>();
         foreach (var entry in values)
@@ -215,8 +219,14 @@ public static class MechanicalMeterReader
         var box = new MeterOcrBox(xs.Min(), ys.Min(), xs.Max() - xs.Min() + 1, ys.Max() - ys.Min() + 1);
         return box.Width >= rect.Height * .35 && box.CenterX > rect.X + rect.Width * .7 ? box : null;
     }
-    private static decimal? Whole(IEnumerable<MeterOcrWord> words) => decimal.TryParse(string.Concat(words.Select(w => w.Text)),
-        NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value <= 99999999999m ? value : null;
+    private static decimal? RoundCounter(string text)
+    {
+        if (!CounterText.IsMatch(text) || !decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
+            return null;
+
+        var kwh = text.Contains('.') ? value : value / 10m;
+        return decimal.Round(kwh, 0, MidpointRounding.AwayFromZero);
+    }
     private static MeterOcrWord? SingleDigit(MeterOcrResult result)
     {
         var words = (result.Lines ?? []).SelectMany(l => l.Words).Where(w => w.Text.Length == 1

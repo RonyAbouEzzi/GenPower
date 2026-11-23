@@ -22,7 +22,7 @@ In DieselFlow Pricing, publish the base fee, per-kilometre rate, and the OpenStr
 
 The GenPower migrations `OwnerFuelWarehouses` and `TankMaintenance` add owner warehouses, storage tanks and tank history. In **Warehouses**, set the delivery address and pin, then add or edit each tank's capacity and current stock. Empty tanks can be removed once enough space remains for open deliveries. Supplier delivery updates add actual delivered litres to active tanks in tank number order. Record refuelling from the warehouse to update tank and generator balances together. Historical generator orders and onboard fuel levels carry over.
 
-The GenPower `GeneratorRuntimeTracking` migration adds the estimated fuel balance and tracking start time. Existing generators start with tracking paused. In **Generators**, select **Start tracking** while a generator is running and **Pause tracking** when it stops. Enter a fresh tank reading to recalibrate the estimate.
+The GenPower `GeneratorRuntimeTracking` and `AutomaticGeneratorRuntime` migrations persist the runtime estimate and initialize it for active generators with a fuel reading and hourly burn rate. GenPower estimates continuous fuel use at that rate while the generator is active. Enter a fresh tank reading to recalibrate the estimate.
 
 ## Collector assignments and monthly collections
 

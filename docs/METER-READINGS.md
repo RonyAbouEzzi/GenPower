@@ -53,7 +53,7 @@ The readings list defaults to the current month in Beirut and accepts another bi
 
 ## Mechanical counters: whole-number convention
 
-For this project, concatenate all black and red display digits into one whole-number cumulative reading. For example, **012366 becomes 12366 kWh**. The red wheel is included as an ordinary digit; the application does not divide the result by ten. Existing readings and invoices are not rescaled. Explicit decimal readings on other digital displays retain their existing parsing behavior.
+The red wheel represents tenths of a kWh. Round the result to the nearest whole kWh. A red digit of 0–4 keeps the black digits as shown, and a red digit of 5–9 adds 1 kWh. For example, **19991.4 becomes 19991 kWh** and **19991.5 becomes 19992 kWh**. Digital displays keep their explicit decimal readings. Reupload photos from a review opened before the rounding update to get the corrected suggestions.
 
 The geometry-aware reader joins split counter words beside the kWh unit and pairs each counter with its nearby complete NO. serial label. It ignores electrical ratings and the 10000/1000/100/10/1/0.1 scale printed below the wheels. Clipped serial labels at an image edge do not identify a resident. Multiple assigned meters require explicit exact-number selection; the protected review receipt preserves a separate suggestion for each authorized meter.
 

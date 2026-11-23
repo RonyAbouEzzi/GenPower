@@ -40,15 +40,6 @@ public sealed class GeneratorsController(IAdminRepository repo, CatalogueService
         return RedirectToAction(nameof(Index));
     }
     [HttpPost]
-    public async Task<IActionResult> SetFuelTracking(string id, long version, bool start, CancellationToken ct)
-    {
-        if (ModelState.IsValid && await ExecuteAsync(() => service.SetFuelTrackingAsync(id, version, start, ActorId, ct)))
-            TempData["Success"] = start ? "Diesel runtime tracking started." : "Diesel runtime tracking paused.";
-        else
-            FlashErrors();
-        return RedirectToAction(nameof(Index));
-    }
-    [HttpPost]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         if (await ExecuteAsync(() => service.DeleteGeneratorAsync(id, ActorId, ct)))

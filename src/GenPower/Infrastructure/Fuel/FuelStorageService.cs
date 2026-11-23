@@ -234,7 +234,7 @@ public sealed class FuelStorageService(FuelDbContext db, AdminDbContext adminDb,
             throw new BusinessRuleException("There is not enough fuel in the selected storage.");
 
         var now = DateTime.UtcNow;
-        var trackingSince = generator.FuelTrackingSinceUtc.HasValue ? now : (DateTime?)null;
+        var trackingSince = generator.BurnLitresPerHour > 0 ? now : (DateTime?)null;
         var estimatedFuel = generator.EstimatedFuelAt(now);
         var updatedEstimate = (trackingSince.HasValue || generator.RuntimeFuelLitres.HasValue) && estimatedFuel is decimal estimate
             ? decimal.Round(estimate + form.Litres, 6)

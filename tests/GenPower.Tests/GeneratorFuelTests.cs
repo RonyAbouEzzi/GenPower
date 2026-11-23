@@ -7,7 +7,7 @@ public sealed class GeneratorFuelTests
     private static readonly DateTime StartedAt = new(2026, 11, 23, 8, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Existing_generator_uses_recorded_fuel_until_tracking_starts()
+    public void Generator_without_a_runtime_baseline_uses_recorded_fuel()
     {
         var generator = new Generator { TankLitres = 300, FuelLitres = 270, BurnLitresPerHour = 22.5m };
 
@@ -25,13 +25,14 @@ public sealed class GeneratorFuelTests
     }
 
     [Fact]
-    public void Paused_estimate_is_stable_and_resumes_from_the_saved_balance()
+    public void Inactive_generator_keeps_its_balance_until_reactivated()
     {
         var generator = new Generator { FuelLitres = 270, BurnLitresPerHour = 22.5m, RuntimeFuelLitres = 225 };
         var resumedAt = StartedAt.AddHours(5);
 
         Assert.Equal(10m, generator.EstimatedRunHoursAt(resumedAt));
 
+        generator.IsActive = true;
         generator.FuelTrackingSinceUtc = resumedAt;
         Assert.Equal(9m, generator.EstimatedRunHoursAt(resumedAt.AddHours(1)));
     }
