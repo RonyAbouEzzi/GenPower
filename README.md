@@ -4,14 +4,28 @@ Two independent ASP.NET Core MVC applications for electricity subscriptions and 
 
 | Application | Responsibilities | Local address | Database |
 | --- | --- | --- | --- |
-| **Genpower.clientapp** | Existing resident portal and generator-owner operations in one web host | http://localhost:5101 | GenPowerDb |
-| **diesel.adminapp (DieselFlow)** | Independent supplier: direct customers, inventory, orders, dispatch, drivers, invoices, payments and reports | http://localhost:5102 | DieselSupplyDb |
+| **GenPower** | Resident portal and generator-owner operations | http://localhost:5101 | GenPowerDb |
+| **DieselFlow** | Supplier portal for customers, inventory, orders, deliveries, invoicing and reports | http://localhost:5102 | DieselSupplyDb |
 
-GenPower's existing management pages are under **`/Management`**, with management sign-in at **`/Management/Account/Login`**. Resident addresses remain unchanged. `src/Genpower.clientapp` is one MVC project containing both resident and management controllers, data, services, models and views. Management controllers sit under `Controllers/Management`; their views use the standard `Areas/Management/Views` layout. The supplier is one MVC project under `src/diesel.adminapp`, with its data, business services and models included in that project. Each app has one `.csproj` and one `Program.cs`.
+GenPower's management pages are under **`/Management`**, with management sign-in at **`/Management/Account/Login`**. The management controllers, view models, and views are grouped under `src/GenPower/Areas/Management`.
+
+```text
+src/
+├── GenPower/                      Genpower.clientapp.csproj
+├── DieselFlow/                    diesel.adminapp.csproj
+└── Shared/
+    ├── Contracts/                 RabbitMQ messages and common value rules
+    ├── Documents/                 PDF and spreadsheet exports
+    └── Messaging/                 RabbitMQ transport and hosted services
+```
+
+Each app has one MVC project and one `Program.cs`. See the [architecture guide](docs/ARCHITECTURE.md) for the responsibilities of each layer.
 
 The existing `GenPower.Contracts`, `GenPower.Documents` and `GenPower.Messaging` folders contain shared libraries used by the two apps.
 
-Resident and management accounts retain separate identity tables and sign-in cookies inside GenPower. This preserves existing IDs, password hashes and accounts even when the same email exists in both old portals.
+Resident and management accounts retain separate identity tables inside GenPower. Both apps issue signed JWTs in their HttpOnly sign-in cookies. GenPower validates separate audiences for the resident portal and the management workspace, and each app enforces roles and record ownership on the server. This preserves existing IDs, password hashes and accounts even when the same email exists in both old portals.
+
+GenPower keeps its JWT implementation under `Security/Jwt`. DieselFlow keeps its JWT implementation under `Infrastructure/Authentication`. Each app stores its signing key under its own `App_Data/Keys` alongside its Data Protection keys. Keep those directories private and persistent.
 
 ![Architecture](docs/architecture.svg)
 
@@ -23,7 +37,7 @@ Requirements: .NET 10 SDK, MySQL 8.0+, MySQL Workbench, and RabbitMQ with its ma
 2. Create private `appsettings.Local.json` files beside the two web projects. Examples are in [SETUP.md](docs/SETUP.md). Existing Stripe and OCR settings stay private.
 3. Set the supplier bootstrap administrator email/password locally. On a fresh GenPower database, set its management bootstrap administrator too. Bootstrap creates an administrator only when none exists.
 4. Run `dotnet restore GenPower.sln` and `dotnet build GenPower.sln -m:1`.
-5. Select **GenPower + DieselFlow** in Visual Studio or VS Code. Alternatively run `scripts/Start-Local.ps1 -App GenPower` and `scripts/Start-Local.ps1 -App DieselFlow` in separate terminals.
+5. In VS Code, open the repository root, select **GenPower + DieselFlow** in **Run and Debug**, and press **F5**. For one app, select **GenPower** or **DieselFlow**. In Visual Studio, select the **GenPower + DieselFlow** solution launch profile. You can also run `scripts/Start-Local.ps1 -App GenPower` and `scripts/Start-Local.ps1 -App DieselFlow` in separate terminals.
 
 Stop running app instances before rebuilding to avoid Windows locking the output DLLs. Application data is not cleared by rebuilding.
 

@@ -176,10 +176,10 @@ try:
  (fixture/'test-counts.json').write_text(json.dumps(totals,indent=2))
  appenv=dict(env);appenv.update({'ASPNETCORE_ENVIRONMENT':'Development','Stripe__SecretKey':'','Stripe__WebhookSecret':'','Ocr__Endpoint':'','Ocr__ApiKey':'','Forecast__ApiKey':'','RabbitMQ__HostName':'127.0.0.1','RabbitMQ__Port':os.environ.get('PLATFORM_TEST_RABBIT_PORT','5672'),'RabbitMQ__UserName':'genpower','RabbitMQ__Password':broker,'RabbitMQ__VirtualHost':vhost,'RabbitMQ__Enabled':'true'})
  def app(name):
-  if name=='genpower':folder='Genpower.clientapp';database='GenPowerDb';http_port=5117;extra={'Demo__Enabled':'true','Demo__Password':testpassword}
-  else:folder='diesel.adminapp';database='DieselSupplyDb';http_port=5118;extra={'Bootstrap__AdminEmail':'admin@dieselflow.test','Bootstrap__AdminPassword':testpassword}
+  if name=='genpower':folder='GenPower';assembly='Genpower.clientapp';database='GenPowerDb';http_port=5117;extra={'Demo__Enabled':'true','Demo__Password':testpassword}
+  else:folder='DieselFlow';assembly='diesel.adminapp';database='DieselSupplyDb';http_port=5118;extra={'Bootstrap__AdminEmail':'admin@dieselflow.test','Bootstrap__AdminPassword':testpassword}
   content=fixture/'apps'/name;content.mkdir(parents=True,exist_ok=True);shutil.copy2(source/f'src/{folder}/appsettings.json',content/'appsettings.json');shutil.copytree(source/f'src/{folder}/wwwroot',content/'wwwroot',dirs_exist_ok=True)
-  e=dict(appenv);e.update({'ASPNETCORE_URLS':f'http://127.0.0.1:{http_port}','ASPNETCORE_CONTENTROOT':str(content),'ConnectionStrings__DefaultConnection':dbstring(database),**extra});start(['dotnet',str(source/f'src/{folder}/bin/Debug/net10.0/{folder}.dll')],name,cwd=source/f'src/{folder}',env=e);wait(lambda:Browser(http_port).get('/health/live')[0]==200)
+  e=dict(appenv);e.update({'ASPNETCORE_URLS':f'http://127.0.0.1:{http_port}','ASPNETCORE_CONTENTROOT':str(content),'ConnectionStrings__DefaultConnection':dbstring(database),**extra});start(['dotnet',str(source/f'src/{folder}/bin/Debug/net10.0/{assembly}.dll')],name,cwd=source/f'src/{folder}',env=e);wait(lambda:Browser(http_port).get('/health/live')[0]==200)
  app('genpower');app('diesel')
  wait(lambda:sql(f"SELECT FullName FROM GenPowerDb.customers WHERE Id='{resident_id}';")=='Legacy Updated');check('Retained legacy event is processed by the local dispatcher',True)
  legacy=Browser(5117,'/Management').login('legacy@genpower.test');legacy_resident=Browser(5117).login('legacy@genpower.test','Resident!Preserved2026')

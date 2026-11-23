@@ -1,9 +1,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG APP_DIRECTORY=GenPower
 ARG PROJECT=Genpower.clientapp
 WORKDIR /source
 COPY . .
-RUN dotnet restore src/${PROJECT}/${PROJECT}.csproj
-RUN dotnet publish src/${PROJECT}/${PROJECT}.csproj -c Release --no-restore -o /publish /p:UseAppHost=false
+RUN dotnet restore src/${APP_DIRECTORY}/${PROJECT}.csproj
+RUN dotnet publish src/${APP_DIRECTORY}/${PROJECT}.csproj -c Release --no-restore -o /publish /p:UseAppHost=false
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG PROJECT=Genpower.clientapp
 ENV PLATFORM_PROJECT=${PROJECT}

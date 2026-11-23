@@ -1,0 +1,33 @@
+@model GenPower.Admin.Fuel.FuelWarehouseForm
+@{
+    ViewData["Title"] = Model.Id is null ? "Add warehouse" : "Edit warehouse";
+    ViewData["Map"] = true;
+}
+<div class="page-heading">
+    <div><h1>@ViewData["Title"]</h1><p>Set the address and map pin for deliveries to these tanks.</p></div>
+</div>
+<section class="panel form-panel">
+    <form method="post">
+        <div asp-validation-summary="All"></div>
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="Version" type="hidden" />
+        @if (Model.Id is null && User.IsInRole("Admin"))
+        {
+            <div class="field">
+                <label asp-for="OwnerId">Generator owner</label>
+                <select asp-for="OwnerId" required>
+                    <option value="">Choose an owner</option>
+                    @foreach (var owner in (IList<ApplicationUser>)ViewBag.Owners)
+                    {
+                        <option value="@owner.Id">@(owner.DisplayName ?? owner.UserName)</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="field"><label asp-for="Name">Warehouse name</label><input asp-for="Name" /></div>
+        <div class="field"><label asp-for="Address">Delivery address</label><textarea asp-for="Address" rows="2"></textarea></div>
+        <partial name="_LocationPicker" model='new LocationPickerViewModel { Latitude = Model.Latitude, Longitude = Model.Longitude, Heading = "Warehouse delivery pin", Hint = "Pin the exact spot where the truck should deliver." }' />
+        <div class="actions"><button class="button">Save warehouse</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+    </form>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

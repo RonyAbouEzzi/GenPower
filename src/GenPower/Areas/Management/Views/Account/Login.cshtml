@@ -1,0 +1,40 @@
+@model LoginViewModel
+@{
+    Layout = "~/Views/Shared/_PublicLayout.cshtml";
+    ViewData["Title"] = "Management sign in";
+    ViewData["SignInPortal"] = "management";
+}
+<div class="gp-sign-in">
+    <section class="gp-login-panel" aria-labelledby="sign-in-heading">
+        <nav class="gp-login-tabs" aria-label="Choose sign-in type">
+            <a asp-area="" asp-controller="Account" asp-action="Login">Resident</a>
+            <a asp-area="Management" asp-controller="Account" asp-action="Login" aria-current="page">Management</a>
+        </nav>
+        <h1 id="sign-in-heading">Management sign in</h1>
+        <p class="gp-form-intro">Sign in with the account issued by your generator team.</p>
+        <form asp-area="Management" asp-controller="Account" asp-action="Login" method="post">
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <input asp-for="ReturnUrl" type="hidden" />
+            <div class="field">
+                <label asp-for="Email">Email address</label>
+                <input asp-for="Email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="email-error" />
+                <span asp-validation-for="Email" id="email-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Password"></label>
+                <div class="gp-password">
+                    <input asp-for="Password" autocomplete="current-password" aria-describedby="password-error" />
+                    <button type="button" hidden data-password-toggle aria-controls="Password" aria-label="Show password">Show</button>
+                </div>
+                <span asp-validation-for="Password" id="password-error"></span>
+            </div>
+            <label class="check"><input asp-for="RememberMe" /> Keep me signed in</label>
+            <button class="gp-primary gp-login-submit" type="submit">Sign in to management <gp-icon name="arrow" /></button>
+        </form>
+        <p class="gp-login-help">Need access? Contact your administrator or manager.</p>
+    </section>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/sign-in.js" asp-append-version="true"></script>
+}

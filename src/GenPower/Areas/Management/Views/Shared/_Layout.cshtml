@@ -1,0 +1,139 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var accountName = User.Identity?.Name ?? "";
+    var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "G";
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Manager");
+    var canBill = canManage || User.IsInRole("Staff");
+    var isCollector = !canBill && User.IsInRole("Collector");
+    var accountId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var sectionList = action == "Index" || (controller == "Account" && action == "Team");
+}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#F5F9F6" />
+    <title>@ViewData["Title"] · GenPower</title>
+    <script src="~/management/js/theme.js" asp-append-version="true"></script>
+    <link rel="icon" href="~/management/images/brand-mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/management/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sidebar-notifications.css" asp-append-version="true" />
+@if(ViewData["Map"] is true){<link rel="stylesheet" href="~/management/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/management/css/location-map.css" asp-append-version="true" />}
+    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+</head>
+<body data-portal="management" class="@(controller=="Account" && (action=="Login" || action=="Register") ? "auth-page" : "")">
+<partial name="_Icons" />
+<a class="skip-link" href="#live-region">Skip to content</a>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="shell" data-authenticated>
+        <aside class="sidebar" id="app-navigation" aria-label="Main navigation">
+            <a class="brand" asp-controller="Dashboard" asp-action="Index">
+                <img src="~/management/images/brand-mark.svg" alt="" width="34" height="46" />
+                <span><span class="brand-name">Gen<span>Power</span></span><span class="brand-tagline">Energy & generator management</span></span>
+            </a>
+            <div class="portal-label">Operations workspace</div>
+            <nav data-sidebar-notifications="@Url.Action("Index", "SidebarNotifications", new { area = "Management" })"
+                 data-notification-account="@accountId" data-notification-list="@(sectionList ? "true" : "false")">
+@if (!isCollector)
+{
+    <a class="nav-link @((controller == "Dashboard") ? "active" : "")" asp-controller="Dashboard" asp-action="Index" aria-current="@((controller == "Dashboard") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span>Overview</span><partial name="_SidebarBadge" model='@("overview")' /></a>
+}
+@if (canManage || isCollector)
+{
+    <a class="nav-link @(controller == "Collections" ? "active" : "")" asp-controller="Collections" asp-action="Index" aria-current="@(controller == "Collections" ? "page" : null)"><gp-icon name="users" /> <span>Collections</span></a>
+}
+@if (canManage)
+{
+    <a class="nav-link @((controller == "Generators") ? "active" : "")" asp-controller="Generators" asp-action="Index" aria-current="@((controller == "Generators") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Generators</span><partial name="_SidebarBadge" model='@("generators")' /></a>
+}
+@if (canManage)
+{
+    <a class="nav-link @((controller == "Subscriptions") ? "active" : "")" asp-controller="Subscriptions" asp-action="Index" aria-current="@((controller == "Subscriptions") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>Subscribers</span><partial name="_SidebarBadge" model='@("subscribers")' /></a>
+}
+<a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>Meter readings</span><partial name="_SidebarBadge" model='@("readings")' /></a>
+@if (canBill)
+{
+    <a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing</span><partial name="_SidebarBadge" model='@("billing")' /></a>
+}
+@if (canManage)
+{
+    <a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>Plan requests</span><partial name="_SidebarBadge" model='@("requests")' /></a>
+}
+@if (canManage)
+{
+    <a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><span>Plan catalogue</span><partial name="_SidebarBadge" model='@("catalogue")' /></a>
+}
+@if (canBill)
+{
+    <a class="nav-link @((controller == "Reports") ? "active" : "")" asp-controller="Reports" asp-action="Index" aria-current="@((controller == "Reports") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Reports</span><partial name="_SidebarBadge" model='@("reports")' /></a>
+}
+@if (User.IsInRole("Admin"))
+{
+    <a class="nav-link @((controller == "Diagnostics") ? "active" : "")" asp-controller="Diagnostics" asp-action="Index" aria-current="@((controller == "Diagnostics") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-activity" /></svg><span>Message activity</span><partial name="_SidebarBadge" model='@("messages")' /></a>
+}
+@if (canManage)
+{
+    <a class="nav-link @(controller == "Account" && (action is "CreateStaff" or "Team" or "CollectorAreas") ? "active" : "")" asp-controller="Account" asp-action="Team" aria-current="@(controller == "Account" && (action is "CreateStaff" or "Team" or "CollectorAreas") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span>Team accounts</span><partial name="_SidebarBadge" model='@("team")' /></a>
+}
+@if(canManage){<a class="nav-link @(controller=="Areas"?"active":"")" asp-controller="Areas" asp-action="Index" aria-current="@(controller == "Areas" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-location" /></svg><span>Service areas</span><partial name="_SidebarBadge" model='@("areas")' /></a>}
+@if (canManage)
+{
+    <a class="nav-link @(controller == "FuelStorage" ? "active" : "")" asp-controller="FuelStorage" asp-action="Index" aria-current="@(controller == "FuelStorage" ? "page" : null)"><gp-icon name="warehouse" /><span>Warehouses</span></a>
+    <a class="nav-link @(controller == "Fuel" ? "active" : "")" asp-controller="Fuel" asp-action="Index" aria-current="@(controller == "Fuel" ? "page" : null)"><gp-icon name="generator" /><span>Diesel supply</span><partial name="_SidebarBadge" model='@("fuel")' /></a>
+}
+            </nav>
+            <div class="sidebar-bottom">
+                <img class="sidebar-scene" src="~/management/images/generator-scene.svg" alt="" />
+                <div class="sidebar-note"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><strong>Reliable power.<br />Smarter management.</strong><p>Monitor connections and keep every billing decision in view.</p><span>Made for Lebanon</span></div>
+            </div>
+        </aside>
+        <div class="workspace">
+            <header class="topbar">
+                <button class="icon-button menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="app-navigation" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
+                <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="@(controller == "Collections" ? "Search subscriber name…" : "Search this page…")" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                <div class="topbar-tools">
+                    <div id="live-status" class="live" role="status">Connecting…</div>
+                    <div class="theme-switch" role="group" aria-label="Color theme">
+                        <button type="button" data-set-theme="light" aria-label="Use light mode" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sun" /></svg></button>
+                        <button type="button" data-set-theme="dark" aria-label="Use dark mode" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg></button>
+                    </div>
+                    <details class="account-menu">
+                        <summary><span class="avatar">@initial</span><span class="account-text"><strong>@accountName.Split('@')[0]</strong><small>@(User.IsInRole("Admin") ? "Administrator" : User.IsInRole("Manager") ? "Manager" : User.IsInRole("Staff") ? "Staff" : "Collector")</small></span><span class="chevron">⌄</span></summary>
+                        <div class="account-popover"><span class="account-email">@accountName</span>
+
+                            <a asp-area="" asp-controller="Home" asp-action="Index"><gp-icon name="home" /> GenPower home</a>
+                            <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout" /></svg> Sign out</button></form>
+                        </div>
+                    </details>
+                </div>
+            </header>
+            <div class="content">
+                <div id="update-notice" class="alert info notice-update" role="status">An update is available. Finish your changes, then <a href="@Context.Request.Path@Context.Request.QueryString">refresh this page</a>.</div>
+                @if (TempData["Success"] is string success) { <div class="alert success" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>@success</div> }
+                @if (TempData["Error"] is string error) { <div class="alert error" role="alert">@error</div> }
+                <div id="search-status" class="search-status" role="status" hidden></div>
+                <main id="live-region" data-live="@(ViewData["Live"] is true ? "true" : "false")">@RenderBody()</main>
+                <footer class="workspace-footer"><span>GenPower · Lebanon</span><span>Energy, clearly connected.</span></footer>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <partial name="~/Views/Shared/_PublicHeader.cshtml" />
+    <main class="public-content" id="live-region">@RenderBody()</main>
+}
+<script src="~/management/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/management/lib/signalr/signalr.min.js"></script>
+<script src="~/management/lib/chartjs/chart.umd.js"></script>
+<script src="~/management/js/ui.js" asp-append-version="true"></script>
+<script src="~/management/js/plan-images.js" asp-append-version="true"></script>
+<script src="~/js/sidebar-notifications.js" asp-append-version="true"></script>
+<script src="~/management/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+@if(ViewData["Map"] is true){<script src="~/management/lib/leaflet/leaflet.js" asp-append-version="true"></script><script src="~/management/js/location-map.js" asp-append-version="true"></script>}
+</body>
+</html>

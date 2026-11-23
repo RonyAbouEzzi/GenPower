@@ -1,0 +1,33 @@
+@model GenPower.Admin.Fuel.FuelTankPage
+@{
+    var tank = Model.Tank!;
+    ViewData["Title"] = $"Remove tank {tank.Position}";
+}
+<div class="page-heading">
+    <div><h1>Remove tank @tank.Position</h1><p>@Model.Warehouse.Name</p></div>
+</div>
+<section class="panel form-panel">
+    <div asp-validation-summary="All"></div>
+    <dl class="definition">
+        <div><dt>Capacity</dt><dd>@tank.CapacityLitres.ToString("#,##0.###") L</dd></div>
+        <div><dt>Fuel stored</dt><dd>@tank.StoredLitres.ToString("#,##0.###") L</dd></div>
+    </dl>
+    @if (tank.StoredLitres > 0)
+    {
+        <p class="alert info">Empty the tank before removing it.</p>
+    }
+    else
+    {
+        <p>Remove this empty tank from the warehouse's active storage? Its stock movement history stays available.</p>
+    }
+    <div class="actions">
+        @if (tank.StoredLitres == 0)
+        {
+            <form asp-action="RemoveTank" asp-route-id="@tank.Id" asp-route-warehouseId="@Model.Warehouse.Id" asp-route-generatorId="@Model.GeneratorId" method="post">
+                <input name="version" type="hidden" value="@tank.Version" />
+                <button type="submit" class="button danger">Remove tank</button>
+            </form>
+        }
+        <a class="button secondary" asp-action="Details" asp-route-id="@Model.Warehouse.Id" asp-route-generatorId="@Model.GeneratorId">Back to warehouse</a>
+    </div>
+</section>

@@ -6,7 +6,7 @@ Download PDF calls the authenticated `GET /Invoices/Download/{id}` action and re
 
 Each app's `InvoiceDocumentService` maps local data into `GenPower.Documents.InvoiceDocument`. Financial fields, readings, plan name and Maintenance always come from the issued invoice, not the current plan catalogue. Contact details come from the current local resident profile. On Client, generator labels are shown only when a local subscription with the invoice's subscription ID is available. Older invoice amounts remain exportable after the resident changes connections.
 
-`GenPower.Documents` is a class library, not another application or database. It uses [QuestPDF 2026.9.1](https://www.nuget.org/packages/QuestPDF/2026.9.1) with the [Community license for this learning project](https://www.questpdf.com/license/guide.html). It embeds an OFL-licensed Noto Sans Arabic font alongside QuestPDF's bundled Latin font, so Arabic names do not depend on installed Windows fonts. The font license is in `src/GenPower.Documents/Fonts/OFL.txt`. No API key, browser automation, external PDF service, or invoice database migration is needed.
+`GenPower.Documents` is a class library, not another application or database. It uses [QuestPDF 2026.9.1](https://www.nuget.org/packages/QuestPDF/2026.9.1) with the [Community license for this learning project](https://www.questpdf.com/license/guide.html). It embeds an OFL-licensed Noto Sans Arabic font alongside QuestPDF's bundled Latin font, so Arabic names do not depend on installed Windows fonts. The font license is in `src/Shared/Documents/Fonts/OFL.txt`. No API key, browser automation, external PDF service, or invoice database migration is needed.
 
 # Direct plan submission
 

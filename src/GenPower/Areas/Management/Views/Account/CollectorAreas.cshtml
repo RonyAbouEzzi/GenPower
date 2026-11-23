@@ -1,0 +1,27 @@
+@model CollectorAreasViewModel
+@{ ViewData["Title"] = "Collector service areas"; }
+<div class="page-heading">
+    <div><h1>Collector service areas</h1><p>Choose the areas @Model.CollectorName covers.</p></div>
+    <a class="button secondary" asp-action="Team">Team accounts</a>
+</div>
+<section class="panel form-panel">
+    <form asp-action="CollectorAreas" asp-route-id="@Model.CollectorId" method="post">
+        <div asp-validation-summary="All"></div>
+        @if (Model.Areas.Count == 0)
+        {
+            <p class="alert info">Add an active service area for this manager before assigning a collector.</p>
+        }
+        else
+        {
+            <fieldset>
+                <legend>Assigned areas</legend>
+                @foreach (var area in Model.Areas)
+                {
+                    <label class="check"><input name="areaIds" type="checkbox" value="@area.Id" checked="@Model.AreaIds.Contains(area.Id)" /> @area.Name</label>
+                }
+            </fieldset>
+        }
+        <p class="muted small">Collectors can open subscriber records and collect payments in the selected areas.</p>
+        <button class="button" type="submit">Save service areas</button>
+    </form>
+</section>

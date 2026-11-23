@@ -1,0 +1,26 @@
+@{
+    var signingIn = ViewData["SignInPortal"] is not null;
+}
+<header class="gp-header">
+    <div class="gp-header-inner">
+        <a class="brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="GenPower home">
+            <img src="~/images/brand-mark.svg" alt="" width="31" height="41" />
+            <span class="brand-name">Gen<span>Power</span></span>
+        </a>
+        <nav class="gp-public-nav" aria-label="Public navigation">
+            @if (signingIn)
+            {
+                <a asp-area="" asp-controller="Home" asp-action="Index">Back to home</a>
+            }
+            else
+            {
+                <a class="gp-service-nav" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="resident-services">Resident services</a>
+                <a class="gp-team-nav" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+            }
+        </nav>
+        <div class="theme-switch" role="group" aria-label="Color theme">
+            <button type="button" data-set-theme="light" aria-label="Use light mode"><gp-icon name="sun" /></button>
+            <button type="button" data-set-theme="dark" aria-label="Use dark mode"><gp-icon name="moon" /></button>
+        </div>
+    </div>
+</header>

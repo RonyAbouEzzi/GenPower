@@ -7,12 +7,12 @@ param(
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($ConnectionString)) { throw 'Set GENPOWER_SCAFFOLD_CONNECTION to the database connection string for this application.' }
 $solutionRoot = Split-Path $PSScriptRoot -Parent
-$projectPath = Join-Path $solutionRoot 'src\Genpower.clientapp\Genpower.clientapp.csproj'
-$startupPath=Join-Path $solutionRoot 'src\Genpower.clientapp\Genpower.clientapp.csproj'
+$projectPath = Join-Path $solutionRoot 'src\GenPower\Genpower.clientapp.csproj'
+$startupPath=Join-Path $solutionRoot 'src\GenPower\Genpower.clientapp.csproj'
 $modelPrefix = if($App -eq 'Admin'){'Management/'}else{''}
 $contextDirectory = "Data/$($modelPrefix)Generated"
 $entityDirectory = "Models/$($modelPrefix)Entities"
-$contextPath = Join-Path $solutionRoot "src/Genpower.clientapp/$contextDirectory/$($App)DbContext.cs"
+$contextPath = Join-Path $solutionRoot "src/GenPower/$contextDirectory/$($App)DbContext.cs"
 $tableMap = Get-Content (Join-Path $solutionRoot 'database\tables.json') -Raw | ConvertFrom-Json
 Push-Location $solutionRoot
 try {

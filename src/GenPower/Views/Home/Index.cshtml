@@ -1,0 +1,52 @@
+@{
+    Layout = "~/Views/Shared/_PublicLayout.cshtml";
+    ViewData["Title"] = "Generator services in Lebanon";
+}
+<section class="gp-home-hero" aria-labelledby="home-heading">
+    <div class="gp-bound gp-home-grid">
+        <div class="gp-intro">
+            <p class="gp-service-label">Generator service in Lebanon</p>
+            <h1 id="home-heading">Manage your<br /> <span>generator account.</span></h1>
+            <p class="gp-lead">Find a plan for your address, see what you used, and pay your monthly bill.</p>
+            <div class="gp-actions">
+                <a class="gp-primary" asp-controller="Account" asp-action="Login">Resident sign in <gp-icon name="arrow" /></a>
+                <a class="gp-secondary" asp-controller="Account" asp-action="Register">Create account</a>
+            </div>
+        </div>
+        <section id="resident-services" class="gp-services" aria-labelledby="services-heading">
+            <h2 id="services-heading">Resident services</h2>
+            <ul class="gp-service-links">
+                <li><a asp-controller="Readings" asp-action="Index"><gp-icon name="meter" /><span>Meter readings</span><gp-icon name="arrow" /></a></li>
+                <li><a asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /><span>Billing &amp; payments</span><gp-icon name="arrow" /></a></li>
+                <li><a asp-controller="Plans" asp-action="Index"><gp-icon name="bolt" /><span>Plans in your area</span><gp-icon name="arrow" /></a></li>
+            </ul>
+        </section>
+    </div>
+</section>
+<section id="generator-teams" class="gp-team" aria-labelledby="team-heading">
+    <div class="gp-bound gp-team-inner">
+        <span class="gp-team-icon"><gp-icon name="generator" /></span>
+        <div>
+            <h2 id="team-heading">For generator teams</h2>
+            <p>Manage subscriptions, record meter readings and issue invoices.</p>
+        </div>
+        <a class="gp-outline" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+    </div>
+</section>
+<section class="gp-bound gp-help" aria-labelledby="help-heading">
+    <h2 id="help-heading">Common questions</h2>
+    <div class="gp-help-list">
+        <details>
+            <summary>How do I find a generator for my address?<gp-icon name="plus" /></summary>
+            <p>Create a resident account and set your service location on the map. The Plans page shows offers from generators that cover your location.</p>
+        </details>
+        <details>
+            <summary>When does my plan start?<gp-icon name="plus" /></summary>
+            <p>Your generator team reviews your request. Check My plan for its status.</p>
+        </details>
+        <details>
+            <summary>Where can I see my invoices?<gp-icon name="plus" /></summary>
+            <p>Sign in as a resident and open Billing &amp; payments to see your invoices and balance.</p>
+        </details>
+    </div>
+</section>

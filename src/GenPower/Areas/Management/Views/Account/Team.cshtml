@@ -1,0 +1,16 @@
+@model List<TeamMember>
+@{
+    ViewData["Title"] = "Team accounts";
+    var owners = Model.Where(m => m.Role == "Manager").ToDictionary(m => m.Id, m => m.Name);
+    var areas = (ILookup<string, string>)ViewBag.CollectorAreas;
+}
+<div class="page-heading"><div><h1>Team accounts</h1><p>Managers own their workspace. Staff and collectors work within their assigned manager's team.</p></div><a class="button" asp-action="CreateStaff">Add account</a></div>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Manager</th><th>Service areas</th></tr></thead><tbody>
+@foreach(var member in Model){
+    <tr><td><strong>@member.Name</strong></td><td>@member.Email</td><td><span class="badge">@member.Role</span></td><td>@(member.Role == "Manager" ? "Own workspace" : member.Role == "Admin" ? "All workspaces" : member.ManagerId is { } manager ? owners.GetValueOrDefault(manager, "Unassigned") : "Unassigned")</td>
+    <td>@if (member.Role == "Collector" && member.ManagerId is not null) {
+        <span>@(areas.Contains(member.Id) ? string.Join(", ", areas[member.Id]) : "Unassigned")</span>
+        <small class="sub"><a asp-action="CollectorAreas" asp-route-id="@member.Id">Assign areas</a></small>
+    }</td></tr>
+}
+</tbody></table></div></section>

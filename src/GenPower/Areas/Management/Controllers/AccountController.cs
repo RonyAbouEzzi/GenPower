@@ -1,0 +1,141 @@
+using GenPower.Admin.Models;
+using GenPower.Admin.Data;
+using GenPower.Admin.Security;
+using Microsoft.EntityFrameworkCore;
+using GenPower.Admin.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+namespace GenPower.Admin.Controllers;
+
+[Authorize]
+[Area("Management")]
+public sealed class AccountController(SignInManager<ApplicationUser> signIn, UserManager<ApplicationUser> users, AdminDbContext db, ManagerScope scope) : OperationController
+{
+    [AllowAnonymous, HttpGet] public IActionResult Login(string? returnUrl = null) => User.Identity?.IsAuthenticated == true ? RedirectToAction("Index", "Dashboard") : View(new LoginViewModel { ReturnUrl = returnUrl });
+    [AllowAnonymous, HttpPost]
+    public async Task<IActionResult> Login(LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+        var result = await signIn.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: true);
+        if (result.Succeeded)
+            return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl!) : RedirectToAction("Index", "Dashboard");
+        ModelState.AddModelError("", result.IsLockedOut ? "Too many attempts. Please try again later." : "Email or password is incorrect.");
+        return View(model);
+    }
+    [HttpPost]
+    public async Task<IActionResult> Logout()
+    {
+        await signIn.SignOutAsync();
+        return RedirectToAction("Index", "Home", new { area = "" });
+    }
+
+    [Authorize(Roles = "Admin,Manager"), HttpGet]
+    public async Task<IActionResult> Team(CancellationToken ct)
+    {
+        var members = await (from u in db.Users
+                             join ur in db.UserRoles on u.Id equals ur.UserId
+                             join r in db.Roles on ur.RoleId equals r.Id
+                             where r.Name == "Admin" || r.Name == "Manager" || r.Name == "Staff" || r.Name == "Collector"
+                             select new TeamMember(u.Id, u.DisplayName ?? u.Email ?? "", u.Email ?? "", r.Name!, u.ManagerId)).ToListAsync(ct);
+        var visible = members.Where(u => scope.IsAdmin || u.Id == scope.ManagerId || u.ManagerId == scope.ManagerId).ToList();
+        var collectorIds = visible.Where(u => u.Role == "Collector").Select(u => u.Id).ToArray();
+        var assignments = await (from assignment in db.CollectorAreas
+                                 join area in db.Areas on assignment.AreaId equals area.Id
+                                 where area.IsActive && collectorIds.Contains(assignment.CollectorId)
+                                 orderby area.Name
+                                 select new { assignment.CollectorId, area.Name }).ToListAsync(ct);
+        ViewBag.CollectorAreas = assignments.ToLookup(a => a.CollectorId, a => a.Name);
+        return View(visible);
+    }
+
+    [Authorize(Roles = "Admin,Manager"), HttpGet]
+    public async Task<IActionResult> CollectorAreas(string id, CancellationToken ct)
+    {
+        var collector = await users.FindByIdAsync(id);
+        if (!await CanAssignCollectorAsync(collector))
+            return NotFound();
+        var selected = await db.CollectorAreas.AsNoTracking().Where(a => a.CollectorId == id).Select(a => a.AreaId).ToArrayAsync(ct);
+        return View(await CollectorAreaOptionsAsync(collector!, selected, ct));
+    }
+
+    [Authorize(Roles = "Admin,Manager"), HttpPost]
+    public async Task<IActionResult> CollectorAreas(string id, string[] areaIds, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var collector = (await db.Users.FromSqlInterpolated($"SELECT * FROM management_asp_net_users WHERE Id={id} FOR UPDATE")
+            .ToListAsync(ct)).SingleOrDefault();
+        if (!await CanAssignCollectorAsync(collector))
+            return NotFound();
+        areaIds = areaIds.Distinct().ToArray();
+        var model = await CollectorAreaOptionsAsync(collector!, areaIds, ct);
+        if (areaIds.Except(model.Areas.Select(a => a.Id)).Any())
+        {
+            ModelState.AddModelError("", "Choose active service areas owned by the collector's manager.");
+            return View(model);
+        }
+        await db.CollectorAreas.Where(a => a.CollectorId == id).ExecuteDeleteAsync(ct);
+        db.CollectorAreas.AddRange(areaIds.Select(areaId => new GenPower.Admin.Models.Entities.CollectorArea { CollectorId = id, AreaId = areaId }));
+        db.AuditLogs.Add(new() { Actor = ActorId, Action = "CollectorAreasSaved", EntityId = id,
+            Detail = $"{areaIds.Length} assigned area(s).", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        TempData["Success"] = $"Service areas saved for {model.CollectorName}.";
+        return RedirectToAction(nameof(Team));
+    }
+
+    private async Task<bool> CanAssignCollectorAsync(ApplicationUser? collector) =>
+        collector?.ManagerId is not null && (scope.IsAdmin || collector.ManagerId == scope.ManagerId) &&
+        await users.IsInRoleAsync(collector, "Collector") && !await users.IsInRoleAsync(collector, "Admin") &&
+        !await users.IsInRoleAsync(collector, "Manager") && !await users.IsInRoleAsync(collector, "Staff");
+
+    private async Task<CollectorAreasViewModel> CollectorAreaOptionsAsync(ApplicationUser collector, string[] selected, CancellationToken ct) =>
+        new() { CollectorId = collector.Id, CollectorName = collector.DisplayName ?? collector.Email ?? "",
+            AreaIds = selected, Areas = await db.Areas.AsNoTracking().Where(a => a.IsActive && a.ManagerId == collector.ManagerId)
+                .OrderBy(a => a.Name).ToListAsync(ct) };
+    [Authorize(Roles = "Admin,Manager"), HttpGet]
+    public async Task<IActionResult> CreateStaff(CancellationToken ct)
+    {
+        ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
+        return View(new StaffViewModel { ManagerId = scope.ManagerId });
+    }
+    [Authorize(Roles = "Admin,Manager"), HttpPost]
+    public async Task<IActionResult> CreateStaff(StaffViewModel model, CancellationToken ct)
+    {
+        ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
+        if (!scope.IsAdmin && model.Role is not ("Staff" or "Collector"))
+            return Forbid();
+        if (!scope.IsAdmin && !string.IsNullOrWhiteSpace(model.ManagerId) && model.ManagerId != scope.ManagerId)
+            ModelState.AddModelError(nameof(model.ManagerId), "You can create team accounts only for your own Manager workspace.");
+        var manager = scope.IsAdmin ? model.ManagerId : scope.ManagerId;
+        if (model.Role is "Staff" or "Collector")
+        {
+            var owner = manager is null ? null : await users.FindByIdAsync(manager);
+            if (owner is null || !await users.IsInRoleAsync(owner, "Manager"))
+                ModelState.AddModelError(nameof(model.ManagerId), "Choose the team member's manager.");
+        }
+        if (!ModelState.IsValid)
+            return View(model);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var user = new ApplicationUser { Id = Guid.NewGuid().ToString(), Email = model.Email.Trim(), UserName = model.Email.Trim(), DisplayName = model.DisplayName.Trim(), ManagerId = model.Role is "Staff" or "Collector" ? manager : null };
+        var result = await users.CreateAsync(user, model.Password);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError("", error.Description);
+            return View(model);
+        }
+        var assigned = await users.AddToRoleAsync(user, model.Role);
+        if (!assigned.Succeeded)
+        {
+            ModelState.AddModelError("", "Could not assign the role.");
+            return View(model);
+        }
+        db.AuditLogs.Add(new() { Actor = ActorId, Action = "TeamAccountCreated", EntityId = user.Id, Detail = model.Role, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        TempData["Success"] = "Account created with its assigned access.";
+        return RedirectToAction(nameof(Team));
+    }
+}

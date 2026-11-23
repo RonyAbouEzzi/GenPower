@@ -1,0 +1,95 @@
+@model List<Generator>
+@{
+    ViewData["Title"] = "Generators";
+    ViewData["Live"] = true;
+    var now = DateTime.UtcNow;
+}
+<div class="page-heading">
+<div>
+<div class="eyebrow">GenPower</div>
+<h1>Generators</h1>
+<p>Manage connection capacity and diesel tank readings.</p>
+</div>
+<a class="button" asp-action="Edit">Add generator</a>
+</div>
+<section class="panel">
+<div class="table-wrap">@if(Model.Count==0){<div class="empty">
+<strong>Nothing here yet</strong>New records will appear here automatically.</div>}else{<table>
+<thead>
+<tr>
+<th>Generator</th>
+<th>Location</th>
+<th>Allocated</th>
+<th>Capacity</th>
+<th>Diesel</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>@foreach(var item in Model){
+var runtimeHours = item.EstimatedRunHoursAt(now);
+var tracking = item.FuelTrackingSinceUtc.HasValue;
+<tr>
+<td>
+<strong>@item.Name</strong>
+</td>
+<td>@item.Location</td>
+<td>@item.AllocatedAmps A</td>
+<td>@item.CapacityAmps A</td>
+<td>
+@if (item.TankLitres is decimal tank)
+{
+    <strong>@(item.FuelLitres?.ToString("0.###") ?? "—") / @tank.ToString("0.###") L recorded</strong>
+    @if (item.RefillLitres is decimal refill)
+    {
+        <div class="muted small">Room for @refill.ToString("0.###") L based on recorded fuel</div>
+    }
+    @if (runtimeHours is decimal hours)
+    {
+        var minutes = (long)Math.Ceiling(hours * 60);
+        var duration = $"{minutes / 60} h {minutes % 60} min";
+        <div class="small">
+            About
+            @if (tracking)
+            {
+                <strong data-fuel-runtime-seconds="@((hours * 3600).ToString(System.Globalization.CultureInfo.InvariantCulture))">@duration</strong>
+            }
+            else
+            {
+                <strong>@duration</strong>
+            }
+            remaining
+            <span class="muted">· @(tracking ? "Tracking on" : "Tracking paused")</span>
+        </div>
+    }
+}
+else { <span class="muted">Tank details pending</span> }
+</td>
+<td>@(item.IsActive?"Active":"Inactive")</td>
+<td>
+<div class="actions">
+<a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+@if (item.IsActive && item.ManagerId is not null && item.RefillLitres is > 0)
+{
+    <a asp-controller="FuelStorage" asp-action="Index" asp-route-generatorId="@item.Id">Refuel</a>
+}
+@if (tracking || (item.IsActive && runtimeHours > 0))
+{
+    <form asp-action="SetFuelTracking" method="post">
+        <input name="id" value="@item.Id" type="hidden" />
+        <input name="version" value="@item.Version" type="hidden" />
+        <button class="button secondary" type="submit" name="start" value="@(tracking ? "false" : "true")">@(tracking ? "Pause tracking" : "Start tracking")</button>
+    </form>
+}
+<form asp-action="Delete" method="post">
+<input name="id" value="@item.Id" type="hidden"/>
+<button class="button danger">Delete</button>
+</form>
+</div>
+</td>
+</tr>}</tbody>
+</table>}</div>
+</section>
+@section Scripts {
+    <script src="~/management/js/generator-runtime.js" asp-append-version="true"></script>
+}

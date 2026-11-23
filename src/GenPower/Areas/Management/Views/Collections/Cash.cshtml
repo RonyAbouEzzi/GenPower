@@ -1,0 +1,22 @@
+@model CashConfirmationViewModel
+@using GenPower.Documents
+@{ ViewData["Title"] = "Confirm cash payment"; }
+<div class="page-heading">
+    <div><h1>Confirm cash payment</h1><p>@Model.Invoice.CustomerName · @Model.Invoice.PeriodLabel</p></div>
+    <a class="button secondary" asp-action="Index" asp-route-period="@Model.Invoice.Period">Back to collections</a>
+</div>
+<section class="panel form-panel">
+    <div class="reading-figure"><small>Amount to collect</small><strong>@InvoiceDocument.Money(Model.Invoice.BalanceDue) <span>@Model.Invoice.Currency</span></strong></div>
+    @if (Model.OnlinePending)
+    {
+        <p class="alert info">An online payment is active or awaiting confirmation for this invoice. Check its status before accepting cash.</p>
+    }
+    else
+    {
+        <form asp-action="Cash" asp-route-id="@Model.Invoice.Id" method="post">
+            <input type="hidden" name="version" value="@Model.Version" />
+            <label class="check"><input type="checkbox" name="cashReceived" value="true" required /> I received the full balance in cash.</label>
+            <button class="button" type="submit"><gp-icon name="check" /> Confirm payment</button>
+        </form>
+    }
+</section>

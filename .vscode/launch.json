@@ -2,24 +2,28 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "GenPower",
+      "name": "GenPower (web)",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "build platform",
-      "program": "${workspaceFolder}/src/Genpower.clientapp/bin/Debug/net10.0/Genpower.clientapp.dll",
-      "cwd": "${workspaceFolder}/src/Genpower.clientapp",
+      "presentation": {
+        "hidden": true
+      },
+      "program": "${workspaceFolder}/src/GenPower/bin/Debug/net10.0/Genpower.clientapp.dll",
+      "cwd": "${workspaceFolder}/src/GenPower",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "http://localhost:5101"
       }
     },
     {
-      "name": "DieselFlow",
+      "name": "DieselFlow (web)",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "build platform",
-      "program": "${workspaceFolder}/src/diesel.adminapp/bin/Debug/net10.0/diesel.adminapp.dll",
-      "cwd": "${workspaceFolder}/src/diesel.adminapp",
+      "presentation": {
+        "hidden": true
+      },
+      "program": "${workspaceFolder}/src/DieselFlow/bin/Debug/net10.0/diesel.adminapp.dll",
+      "cwd": "${workspaceFolder}/src/DieselFlow",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "http://localhost:5102"
@@ -28,10 +32,21 @@
   ],
   "compounds": [
     {
+      "name": "GenPower",
+      "preLaunchTask": "build platform",
+      "configurations": ["GenPower (web)"]
+    },
+    {
+      "name": "DieselFlow",
+      "preLaunchTask": "build platform",
+      "configurations": ["DieselFlow (web)"]
+    },
+    {
       "name": "GenPower + DieselFlow",
+      "preLaunchTask": "build platform",
       "configurations": [
-        "GenPower",
-        "DieselFlow"
+        "GenPower (web)",
+        "DieselFlow (web)"
       ],
       "stopAll": true
     }

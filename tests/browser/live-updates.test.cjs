@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../../src/Genpower.clientapp/wwwroot/js/site.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../src/GenPower/wwwroot/js/site.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function harness(live) {

@@ -2,7 +2,7 @@
 
 ## Private settings
 
-Create `src/Genpower.clientapp/appsettings.Local.json` for GenPower and `src/diesel.adminapp/appsettings.Local.json` for DieselFlow. These files, `.env`, `.local`, App_Data and runtime logs are ignored by Git. Never place credentials in shared settings or source control.
+Create `src/GenPower/appsettings.Local.json` for GenPower and `src/DieselFlow/appsettings.Local.json` for DieselFlow. These files, `.env`, `.local`, App_Data and runtime logs are ignored by Git. Never place credentials in shared settings or source control.
 
 GenPower example (replace placeholders locally):
 

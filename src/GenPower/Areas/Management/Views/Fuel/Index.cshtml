@@ -1,0 +1,21 @@
+@model GenPower.Admin.Fuel.FuelIndex
+@{ViewData["Title"]="Diesel supply";}
+<div class="page-heading">
+    <div><h1>Diesel supply</h1><p>Order diesel for your warehouses and track deliveries and payments.</p></div>
+    <div class="actions"><a class="button secondary" asp-controller="FuelStorage" asp-action="Index">Warehouses</a><a class="button" asp-action="Create">Order diesel</a></div>
+</div>
+@if(Model.Price is null){<div class="alert info">Waiting for the diesel supplier to publish its price catalogue. Existing GenPower features continue to work independently.</div>}else{<section class="card"><div class="stat-grid"><div><small>Supplier</small><strong>@Model.Price.Supplier</strong></div><div><small>Current price</small><strong>@Model.Price.Price.ToString("0.####") USD / litre</strong></div><div><small>Delivery pricing</small><strong>@Model.Price.Fee.ToString("N2") USD + @Model.Price.PerKilometre.ToString("N2") USD/km</strong></div><div><small>Published</small><strong>@Model.Price.EffectiveAt.ToString("dd MMM yyyy HH:mm") UTC</strong></div></div><p class="muted">An order is saved here first and sent through RabbitMQ. The supplier confirms the agreed price and available quantity.</p></section>}
+<form asp-action="Index" method="get" class="filter-bar" aria-label="Filter diesel orders">
+    <div class="field">
+        <label for="fuelStatus">Status</label>
+        <select name="status" id="fuelStatus">
+            <option value="">All orders</option>
+            @foreach (var status in new[] { "Queued", "Approved", "Scheduled", "In Transit", "Arrived", "Delivered", "Rejected", "Cancelled" })
+            {
+                <option value="@status" selected="@(Context.Request.Query["status"] == status)">@status</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="button secondary">Filter</button>
+</form>
+<section class="card"><div class="table-wrap"><table><thead><tr><th>Order / date</th><th>Customer</th><th>Destination</th><th>Litres requested</th><th>Delivered</th><th>Value USD</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var o in Model.Orders){<tr><td>@o.Id[..8]<small>@o.CreatedAt.ToString("dd MMM yyyy")</small></td><td>@o.Name</td><td>@(o.WarehouseName ?? o.GeneratorName ?? o.Address)</td><td>@o.RequestedLitres.ToString("#,##0.###")</td><td>@o.DeliveredLitres.ToString("#,##0.###")</td><td>@o.Total.ToString("N2")</td><td><span class="badge">@o.Status</span></td><td><a asp-action="Details" asp-route-id="@o.Id">View →</a></td></tr>}</tbody></table></div>@if(Model.Orders.Count==0){<p>No diesel orders match this filter.</p>}<div class="actions"><span>@Model.Total orders</span>@if(Model.Page>1){<a class="button secondary" asp-route-page="@(Model.Page-1)" asp-route-status="@Context.Request.Query["status"]">Previous</a>}@if(Model.Page*15<Model.Total){<a class="button secondary" asp-route-page="@(Model.Page+1)" asp-route-status="@Context.Request.Query["status"]">Next</a>}</div></section>

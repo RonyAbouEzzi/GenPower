@@ -1,0 +1,86 @@
+@model GenPower.Admin.Fuel.FuelOrderForm
+@using System.Globalization
+@using GenPower.Admin.Fuel
+@using GenPower.Contracts
+@{
+    ViewData["Title"] = "Order diesel";
+    ViewData["Map"] = true;
+    var price = ViewBag.Price as FuelPrice;
+    var ready = price is { Available: true, PriceId: not null, DispatchLocation: not null } &&
+        Geography.ValidPoint(price.DispatchLatitude, price.DispatchLongitude);
+    var warehouses = (IReadOnlyList<FuelWarehouseQuote>)ViewBag.Warehouses;
+    var selected = warehouses.FirstOrDefault(w => w.Warehouse.Id == Model.WarehouseId);
+    var available = selected?.AvailableLitres ?? 0;
+}
+<div class="page-heading">
+    <div><h1>Order diesel</h1><p>Choose a warehouse and review the estimated cost before sending your order.</p></div>
+    <a class="button secondary" asp-controller="FuelStorage" asp-action="Index">Manage warehouses</a>
+</div>
+<form method="post" class="fuel-order-form" data-fuel-order>
+    <section class="panel">
+        <div asp-validation-summary="All"></div>
+        <input asp-for="QuotedPriceId" type="hidden" />
+        <input asp-for="WarehouseVersion" type="hidden" />
+        <div class="field">
+            <label asp-for="WarehouseId">Warehouse</label>
+            <select asp-for="WarehouseId" required data-fuel-warehouse>
+                <option value="">Choose a warehouse</option>
+                @foreach (var option in warehouses)
+                {
+                    var warehouse = option.Warehouse;
+                    var label = User.IsInRole("Admin") ? $"{warehouse.Name} · {option.OwnerName}" : warehouse.Name;
+                    <option value="@warehouse.Id" data-address="@warehouse.Address"
+                            data-lat="@warehouse.Latitude.ToString("R", CultureInfo.InvariantCulture)"
+                            data-lng="@warehouse.Longitude.ToString("R", CultureInfo.InvariantCulture)"
+                            data-version="@warehouse.Version"
+                            data-available="@option.AvailableLitres.ToString(CultureInfo.InvariantCulture)">@label</option>
+                }
+            </select>
+        </div>
+        @if (warehouses.Count == 0)
+        {
+            <p class="alert info">Add a warehouse and at least one tank before ordering.</p>
+        }
+        <div data-fuel-destination hidden="@(selected is null)">
+            <p><strong data-warehouse-address>@selected?.Warehouse.Address</strong></p>
+            <p class="muted" data-warehouse-capacity aria-live="polite">@(available > 0 ? $"{available:#,##0.###} L available to order" : "No space available for a new order.")</p>
+            <partial name="_LocationPicker" model='new LocationPickerViewModel { Latitude = selected?.Warehouse.Latitude, Longitude = selected?.Warehouse.Longitude, Locked = true, Heading = "Warehouse delivery pin", Hint = "The supplier will use this saved pin for the delivery." }' />
+        </div>
+        <div class="form-grid">
+            <div class="field"><label asp-for="Name">Customer or business name</label><input asp-for="Name" autocomplete="organization" /></div>
+            <div class="field"><label asp-for="Phone">Contact number</label><input asp-for="Phone" autocomplete="tel" /></div>
+        </div>
+        <div class="form-grid">
+            <div class="field"><label asp-for="Quantity">Quantity (litres)</label><input asp-for="Quantity" type="number" min="0.001" max="@Math.Min(2_000_000, available).ToString(CultureInfo.InvariantCulture)" step="0.001" required /></div>
+            <div class="field"><label asp-for="RequestedDate">Requested delivery date</label><input asp-for="RequestedDate" /></div>
+        </div>
+    </section>
+    <aside class="panel">
+        <h2>Delivery estimate</h2>
+        @if (ready)
+        {
+            <p><strong>@price!.Supplier</strong> · @price.DispatchLocation</p>
+            <div data-fuel-quote data-rate="@price.Price.ToString(CultureInfo.InvariantCulture)"
+                 data-base="@price.Fee.ToString(CultureInfo.InvariantCulture)" data-km="@price.PerKilometre.ToString(CultureInfo.InvariantCulture)"
+                 data-lat="@price.DispatchLatitude!.Value.ToString("R", CultureInfo.InvariantCulture)"
+                 data-lng="@price.DispatchLongitude!.Value.ToString("R", CultureInfo.InvariantCulture)">
+                <dl class="definition" aria-live="polite">
+                    <div><dt>Diesel rate</dt><dd>@price.Price.ToString("0.####") USD/L</dd></div>
+                    <div><dt>Straight-line distance</dt><dd data-distance>—</dd></div>
+                    <div><dt>Delivery fee</dt><dd data-fee>—</dd></div>
+                    <div><dt>Estimated total</dt><dd data-total>—</dd></div>
+                </dl>
+            </div>
+            <p class="muted small">Delivery is @price.Fee.ToString("0.00") USD plus @price.PerKilometre.ToString("0.00") USD per kilometre from the supplier’s dispatch location.</p>
+        }
+        else
+        {
+            <p class="alert info">Ordering opens once the supplier publishes a price and dispatch location.</p>
+        }
+        <div class="actions"><button class="button" type="submit" disabled="@(!ready || available <= 0)">Send diesel order</button><a class="button secondary" asp-action="Index">Cancel</a></div>
+    </aside>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/management/js/fuel-order.js" asp-append-version="true" defer></script>
+}

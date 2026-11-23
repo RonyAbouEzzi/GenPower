@@ -32,13 +32,13 @@ Avoid reusing an already paid invoice or already confirmed monthly reading when 
 
 ## Code to open during questions
 
-- `Genpower.clientapp/Services/ResidentService.cs`: request submission and payment transaction.
-- `Genpower.clientapp/Services/Management/SubscriptionService.cs`: lock/check/allocate/decide.
-- `Genpower.clientapp/Services/Management/BillingRules.cs`: the two independent billing formulas.
-- `Genpower.clientapp/Services/Management/MeterReadingService.cs`: human verification and monotonic readings.
+- `src/GenPower/Services/ResidentService.cs` handles resident registration and profile updates.
+- `src/GenPower/Services/Management/SubscriptionService.cs` handles subscription assignments and decisions.
+- `src/GenPower/Services/Management/BillingRules.cs` defines the fixed and metered billing formulas.
+- `src/GenPower/Services/Management/MeterReadingService.cs` validates and confirms readings.
 - `GenPower.Messaging/HostedServices/InboxConsumer.cs`: retries and acknowledgment placement.
-- `Genpower.clientapp/Messaging/EfMessageStore.cs`: processed-message key and transaction.
-- `Genpower.clientapp/Integrations/Management/AzureMeterOcrService.cs`: external HTTP call and parsing.
+- `src/GenPower/Messaging/EfMessageStore.cs` records processed message IDs in the same transaction as each update.
+- `src/GenPower/Integrations/Management/AzureMeterOcrService.cs` calls the OCR service and parses its response.
 - `GenPower.Contracts/Messages.cs`: eight message records.
 
 Read these files and explain them in your own words. The assignment explicitly gives substantial weight to that understanding.

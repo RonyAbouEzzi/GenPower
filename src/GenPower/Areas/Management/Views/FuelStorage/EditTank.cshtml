@@ -1,0 +1,39 @@
+@model GenPower.Admin.Fuel.FuelTankPage
+@{
+    var title = Model.Tank is null ? "Add tank" : $"Edit tank {Model.Tank.Position}";
+    ViewData["Title"] = title;
+}
+<div class="page-heading">
+    <div><h1>@title</h1><p>@Model.Warehouse.Name</p></div>
+</div>
+<section class="panel form-panel">
+    <form asp-action="EditTank" asp-route-id="@Model.Form.Id" asp-route-generatorId="@Model.GeneratorId" method="post">
+        <div asp-validation-summary="All"></div>
+        <input asp-for="Form.WarehouseId" type="hidden" />
+        <input asp-for="Form.Id" type="hidden" />
+        <input asp-for="Form.Version" type="hidden" />
+        <div class="field">
+            <label asp-for="Form.CapacityLitres">Capacity (L)</label>
+            <input asp-for="Form.CapacityLitres" type="number" min="0.001" max="2000000" step="0.001" required />
+            <span asp-validation-for="Form.CapacityLitres"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Form.StoredLitres">@(Model.Tank is null ? "Starting fuel (L)" : "Current fuel (L)")</label>
+            <input asp-for="Form.StoredLitres" type="number" min="0" max="2000000" step="0.001" required />
+            <span asp-validation-for="Form.StoredLitres"></span>
+        </div>
+        @if (Model.Tank is not null)
+        {
+            <p class="muted small">Use the measured fuel level. Changes to fuel level appear in the stock movements.</p>
+        }
+        @if (Model.Warehouse.UnallocatedLitres > 0)
+        {
+            <p class="alert info">Some delivered fuel is awaiting storage and may use the new space.</p>
+        }
+        <div class="actions">
+            <button type="submit" class="button">@(Model.Tank is null ? "Add tank" : "Save tank")</button>
+            <a class="button secondary" asp-action="Details" asp-route-id="@Model.Warehouse.Id" asp-route-generatorId="@Model.GeneratorId">Cancel</a>
+        </div>
+    </form>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

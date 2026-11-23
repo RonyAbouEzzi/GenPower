@@ -1,0 +1,120 @@
+@model GenPower.Admin.Fuel.FuelWarehouseDetails
+@{
+    var warehouse = Model.Warehouse;
+    var available = Math.Max(0, warehouse.FreeLitres - Model.ReservedLitres);
+    var generatorId = Model.TransferForm.GeneratorId;
+    ViewData["Title"] = warehouse.Name;
+}
+<div class="page-heading">
+    <div><h1>@warehouse.Name</h1><p>@warehouse.Address</p></div>
+    <div class="actions">
+        <a class="button secondary" asp-action="Index">All warehouses</a>
+        <a class="button secondary" asp-action="Edit" asp-route-id="@warehouse.Id">Edit warehouse</a>
+        @if (available > 0) { <a class="button" asp-controller="Fuel" asp-action="Create" asp-route-warehouseId="@warehouse.Id">Order diesel</a> }
+    </div>
+</div>
+<div asp-validation-summary="All"></div>
+@if (warehouse.UnallocatedLitres > 0)
+{
+    <p class="alert info">@warehouse.UnallocatedLitres.ToString("#,##0.###") L of delivered fuel is awaiting tank space. Add a tank or make more space in an existing tank to allocate it.</p>
+}
+<div class="fuel-order-form">
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Storage tanks</h2>
+            <a class="button secondary" asp-action="EditTank" asp-route-warehouseId="@warehouse.Id" asp-route-generatorId="@generatorId"><gp-icon name="plus" /> Add tank</a>
+        </div>
+        <dl class="definition">
+            <div><dt>In tanks</dt><dd>@warehouse.StoredLitres.ToString("#,##0.###") L</dd></div>
+            <div><dt>Tank capacity</dt><dd>@warehouse.CapacityLitres.ToString("#,##0.###") L</dd></div>
+            <div><dt>Space reserved for open deliveries</dt><dd>@Model.ReservedLitres.ToString("#,##0.###") L</dd></div>
+            <div><dt>Space available to order</dt><dd>@available.ToString("#,##0.###") L</dd></div>
+        </dl>
+        @if (warehouse.Tanks.Count == 0) { <p class="muted">Add storage tanks before placing an order.</p> }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Tank</th><th>Stored</th><th>Capacity</th><th>Free space</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    @foreach (var tank in warehouse.Tanks.OrderBy(t => t.Position))
+                    {
+                        <tr>
+                            <td><strong>Tank @tank.Position</strong></td>
+                            <td>@tank.StoredLitres.ToString("#,##0.###") L</td>
+                            <td>@tank.CapacityLitres.ToString("#,##0.###") L</td>
+                            <td>@((tank.CapacityLitres - tank.StoredLitres).ToString("#,##0.###")) L</td>
+                            <td><div class="actions">
+                                <a class="button secondary small" asp-action="EditTank" asp-route-id="@tank.Id" asp-route-warehouseId="@warehouse.Id" asp-route-generatorId="@generatorId" aria-label="Edit tank @tank.Position">Edit</a>
+                                <a class="button danger small" asp-action="RemoveTank" asp-route-id="@tank.Id" asp-route-warehouseId="@warehouse.Id" asp-route-generatorId="@generatorId" aria-label="Remove tank @tank.Position">Remove</a>
+                            </div></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="panel">
+            <h2>Refuel a generator</h2>
+            @if (Model.Generators.Count == 0)
+            {
+                <p class="muted">Record a fuel level and tank capacity for this owner's generator before transferring fuel.</p>
+            }
+            else
+            {
+                <form asp-action="Transfer" method="post">
+                    <input asp-for="TransferForm.WarehouseId" type="hidden" />
+                    <input asp-for="TransferForm.TransferId" type="hidden" />
+                    <div class="field">
+                        <label asp-for="TransferForm.TankPosition">Source tank</label>
+                        <select asp-for="TransferForm.TankPosition">
+                            <option value="">Use tanks in number order</option>
+                            @foreach (var tank in warehouse.Tanks.Where(t => t.StoredLitres > 0).OrderBy(t => t.Position))
+                            {
+                                <option value="@tank.Position">Tank @tank.Position · @tank.StoredLitres.ToString("#,##0.###") L</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label asp-for="TransferForm.GeneratorId">Generator</label>
+                        <select asp-for="TransferForm.GeneratorId" required>
+                            <option value="">Choose a generator</option>
+                            @foreach (var generator in Model.Generators)
+                            {
+                                <option value="@generator.Id">@generator.Name · room for @generator.RefillLitres?.ToString("#,##0.###") L</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field"><label asp-for="TransferForm.Litres">Transfer quantity (L)</label><input asp-for="TransferForm.Litres" type="number" min="0.001" max="2000000" step="0.001" required /></div>
+                    <button class="button" disabled="@(warehouse.StoredLitres == 0)">Record transfer</button>
+                </form>
+            }
+    </section>
+</div>
+@if (Model.Movements.Count > 0)
+{
+    <section class="panel">
+        <h2>Recent stock movements</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Date (UTC)</th><th>Movement</th><th>Tank</th><th>Quantity</th><th>Reference</th></tr></thead>
+                <tbody>
+                @foreach (var movement in Model.Movements)
+                {
+                    <tr>
+                        <td>@movement.CreatedAt.ToString("dd MMM yyyy HH:mm")</td><td>@movement.Kind</td>
+                        <td>@(movement.TankPosition is int position ? $"Tank {position}" : "—")</td>
+                        <td>@movement.Litres.ToString("#,##0.###") L</td>
+                        <td>
+                            @if (movement.OrderId is string orderId) { <a asp-controller="Fuel" asp-action="Details" asp-route-id="@orderId">Order @orderId[..8]</a> }
+                            else { @movement.GeneratorName }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

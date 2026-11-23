@@ -1,0 +1,9 @@
+@model GenPower.Documents.InvoiceDocument
+@{ ViewData["Title"] = "Invoice " + Model.Number; }
+<div class="invoice-page">
+    <a class="invoice-back" asp-action="Index" asp-route-period="@Model.Period">← Back to collections</a>
+    <div class="invoice-toolbar"><h1>@(Model.Status == "Paid" ? "Paid invoice" : "Invoice")</h1>
+        <a class="button" asp-action="Download" asp-route-id="@Model.Id"><gp-icon name="download" /> Download PDF</a>
+    </div>
+    <partial name="~/Areas/Management/Views/Invoices/_InvoicePaper.cshtml" model="Model" />
+</div>

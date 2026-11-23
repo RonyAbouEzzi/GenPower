@@ -14,8 +14,16 @@ For an existing installation, apply the new EF migrations to each database. Set 
 
 ```powershell
 dotnet tool restore
-dotnet ef database update --project src/Genpower.clientapp --context FuelDbContext
-dotnet ef database update --project src/diesel.adminapp --context DieselDbContext
+dotnet ef database update --project src/GenPower --context FuelDbContext
+dotnet ef database update --project src/DieselFlow --context DieselDbContext
 ```
 
-In DieselFlow Pricing, publish the base fee, per-kilometre rate, and the OpenStreetMap link for the supplier's dispatch point. GenPower receives the catalogue through RabbitMQ. Fuel levels in GenPower are manual readings, and delivery fees for new integrated orders use straight-line distance. Existing orders retain their stored fees. Direct DieselFlow orders use the published base delivery fee.
+In DieselFlow Pricing, publish the base fee, per-kilometre rate, and the OpenStreetMap link for the supplier's dispatch point. GenPower receives the catalogue through RabbitMQ. Delivery fees for new integrated orders use straight-line distance from that point to the owner's warehouse. Existing orders retain their stored fees. Direct DieselFlow orders use the published base delivery fee.
+
+The GenPower migrations `OwnerFuelWarehouses` and `TankMaintenance` add owner warehouses, storage tanks and tank history. In **Warehouses**, set the delivery address and pin, then add or edit each tank's capacity and current stock. Empty tanks can be removed once enough space remains for open deliveries. Supplier delivery updates add actual delivered litres to active tanks in tank number order. Record refuelling from the warehouse to update tank and generator balances together. Historical generator orders and onboard fuel levels carry over.
+
+The GenPower `GeneratorRuntimeTracking` migration adds the estimated fuel balance and tracking start time. Existing generators start with tracking paused. In **Generators**, select **Start tracking** while a generator is running and **Pause tracking** when it stops. Enter a fresh tank reading to recalibrate the estimate.
+
+## Collector assignments and monthly collections
+
+For an existing GenPower database, select `GenPowerDb` in Workbench and run `migrations/20261123_collector_workflow.sql` before starting the updated app. Fresh setups include this schema. Managers assign collectors to active service areas in **Team accounts**. Collector access follows the subscriber pin, the generator's coverage and the collector's assignments. A legacy subscriber without a pin can still appear if their saved area matches, with directions available once a pin is saved.

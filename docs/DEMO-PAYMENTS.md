@@ -2,7 +2,7 @@
 
 ## Local setup
 
-The Client uses Stripe-hosted Checkout through the pinned official Stripe.net SDK. Put a full test secret key beginning with `sk_test_` into `src/Genpower.clientapp/appsettings.Stripe.local.json`, under `Stripe.SecretKey`. Use the supplied `.example.json` for a fresh clone. Keep `Stripe.PublicBaseUrl` set to the Client origin, normally `http://localhost:5101`. This local file is excluded from Git and publishing; no secret belongs in the README or browser. The hosted flow does not need a publishable key.
+The Client uses Stripe-hosted Checkout through the pinned official Stripe.net SDK. Put a full test secret key beginning with `sk_test_` into `src/GenPower/appsettings.Stripe.local.json`, under `Stripe.SecretKey`. Use the supplied `.example.json` for a fresh clone. Keep `Stripe.PublicBaseUrl` set to the Client origin, normally `http://localhost:5101`. This local file is excluded from Git and publishing; no secret belongs in the README or browser. The hosted flow does not need a publishable key.
 
 For the current local installation, the user's private test key has been configured and authenticated against Stripe. Do not copy this key to shared configuration. The integration rejects live keys and live events, so it remains a university test checkout.
 

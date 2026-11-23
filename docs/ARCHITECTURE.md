@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  R[Residents] --> G[Genpower.clientapp: one MVC app]
+  R[Residents] --> G[GenPower MVC app]
   O[Generator owners and staff] --> G
   G --> GD[(GenPowerDb)]
   G <-->|Durable business events| Q[RabbitMQ topic exchange]
@@ -12,11 +12,19 @@ flowchart LR
   S[Supplier employees and drivers] --> D
 ```
 
-GenPower includes its resident portal at root routes and the existing management module in the `Management` MVC area. These are two role-specific sections of one application. Both sections compile directly into `Genpower.clientapp.csproj`, with one startup file. Management code is grouped within the same MVC folders and its views use an MVC area; assets are served from `wwwroot/management`. `diesel.adminapp.csproj` directly includes its controllers, data, services, interfaces and models. There are no separate management, domain, application or infrastructure projects for these apps. Two preserved Identity stores share the GenPower database with distinct table prefixes and cookies; route selection determines which account is authenticated. IDs and password hashes are not remapped.
+## Source layout
+
+| Folder | Responsibility |
+| --- | --- |
+| `src/GenPower` | Resident MVC controllers and views for root routes, plus management controllers, view models and views under `Areas/Management`. The `Services`, `Repositories` and `Data` folders hold business logic and persistence for both sections. |
+| `src/DieselFlow` | Supplier MVC controllers, models and views. `Application` holds use cases and their interfaces. `Domain` holds entities and business rules. `Infrastructure` implements persistence, messaging, identity, authentication and forecasting. |
+| `src/Shared` | Contracts defines the messages. Messaging publishes and consumes them through RabbitMQ. Documents renders PDFs and spreadsheets. |
+
+Two Identity stores share the GenPower database with distinct table prefixes, cookies and JWT audiences. GenPower implements JWT sessions in `Security/Jwt` and DieselFlow in `Infrastructure/Authentication`. Each app signs and validates sessions using its own key directory. The apps use RabbitMQ when they exchange business data.
 
 GenPower's legacy eight internal events now pass through a durable local dispatcher. Writes remain in the same database transactions as the originating business changes. The existing handlers maintain resident views and notifications without using RabbitMQ. Diesel integration has a separate outbox/inbox and owner-scoped local projections.
 
-DieselFlow keeps its entities, business services, database access and MVC screens within the single `diesel.adminapp` project. It has its own Identity users, five roles, customer addresses, warehouses, tanks, reservations, trucks, deliveries, invoices, payment ledger, notifications and audit records. Customer records linked from GenPower use `(Source, ExternalOwnerId)` rather than email. They have no supplier login.
+DieselFlow keeps its entities, services, persistence and MVC screens within `diesel.adminapp.csproj`. It has its own Identity users, five roles, customer addresses, warehouses, tanks, reservations, trucks, deliveries, invoices, payment ledger, notifications and audit records. GenPower orders identify their customer by `(Source, ExternalOwnerId)`.
 
 ## State and money
 

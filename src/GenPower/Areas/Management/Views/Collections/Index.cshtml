@@ -1,0 +1,107 @@
+@model CollectionsViewModel
+@using GenPower.Contracts
+@{
+    ViewData["Title"] = "Collections";
+    ViewData["Live"] = true;
+    var collector = User.IsInRole("Collector") && !User.IsInRole("Admin") && !User.IsInRole("Manager") && !User.IsInRole("Staff");
+    var needsPhoto = Model.Rows.Count(r => r.NeedsPhoto);
+    var collected = Model.Rows.Count(r => r.NeedsPhoto && r.PhotoCollected);
+}
+<div class="page-heading">
+    <div>
+        <h1>Collections</h1>
+        @if (collector && Model.AreaNames.Count > 0) { <p>@string.Join(" · ", Model.AreaNames)</p> }
+        else { <p>Track meter photos and payments by billing month.</p> }
+    </div>
+    <a class="button" asp-controller="Readings" asp-action="Scan" asp-route-period="@Model.Period"><gp-icon name="eye" /> Read photos</a>
+</div>
+<section class="panel">
+    <form method="get" asp-action="Index" class="billing-filter">
+        <div asp-validation-summary="All"></div>
+        <div class="field"><label for="collection-period">Billing month</label><input type="month" id="collection-period" name="period" value="@Model.Period" required /></div>
+        <button class="button secondary" type="submit">Apply month</button>
+    </form>
+    @if (collector && Model.AreaNames.Count == 0) { <p class="alert info">Ask your manager to assign your service areas.</p> }
+</section>
+<section class="panel">
+    <div class="panel-head">
+        <div><h2>Monthly checklist</h2><p class="panel-subtitle">@collected of @needsPhoto meter photos collected</p></div>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><strong>No subscribers to show</strong><p>Active subscribers appear here when they are in your workspace.</p></div>
+    }
+    else
+    {
+        <div class="record-toolbar" role="group" aria-label="Filter by photo collection">
+            <button class="filter-chip" type="button" data-status-filter="all" aria-pressed="true">All (@Model.Rows.Count)</button>
+            <button class="filter-chip" type="button" data-status-filter="Missing" aria-pressed="false">Photos missing (@(needsPhoto - collected))</button>
+            <button class="filter-chip" type="button" data-status-filter="Collected" aria-pressed="false">Photos collected (@collected)</button>
+        </div>
+        <div class="table-wrap">
+            <table class="collection-records" role="table">
+                <thead role="rowgroup"><tr role="row"><th role="columnheader">Subscriber / location</th><th role="columnheader">Meter photo</th><th role="columnheader">Invoice</th><th role="columnheader">Payment</th><th role="columnheader">Actions</th></tr></thead>
+                <tbody role="rowgroup">
+                @foreach (var row in Model.Rows)
+                {
+                    var s = row.Subscription;
+                    var customer = s.Customer;
+                    var invoice = row.Invoice;
+                    var photoStatus = row.NeedsPhoto ? (row.PhotoCollected ? "Collected" : "Missing") : "NotRequired";
+                    <tr role="row" data-status="@photoStatus">
+                        <td role="cell" class="collection-subscriber">
+                            <strong>@customer.FullName</strong><small class="sub">@customer.Address</small>
+                            @if (Geography.ValidPoint(customer.Latitude, customer.Longitude))
+                            {
+                                var destination = FormattableString.Invariant($"{customer.Latitude!.Value:R},{customer.Longitude!.Value:R}");
+                                <a href="https://www.google.com/maps/dir/?api=1&amp;destination=@destination" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><gp-icon name="location" /> Directions</a>
+                            }
+                            else { <small class="sub">No service pin</small> }
+                        </td>
+                        <td role="cell" class="collection-photo">
+                            @if (row.NeedsPhoto)
+                            {
+                                <small class="sub">@s.Meter!.MeterNumber</small>
+                                @if (row.PhotoCollected)
+                                {
+                                    <span class="badge Confirmed"><gp-icon name="check" /> Collected</span>
+                                    @if (row.CollectedBy is not null) { <small class="sub">@row.CollectedBy</small> }
+                                    @if (row.Reading?.PhotoFileName is not null) { <small class="sub"><a asp-controller="Readings" asp-action="Details" asp-route-id="@row.Reading.Id">View uploaded reading</a></small> }
+                                }
+                                else if (collector)
+                                {
+                                    <form asp-action="MarkPhoto" asp-route-id="@s.Id" method="post">
+                                        <input name="period" type="hidden" value="@Model.Period" />
+                                        <button class="button secondary small" type="submit" aria-label="Check photo collected for @customer.FullName"><gp-icon name="check" /> Check collected</button>
+                                    </form>
+                                }
+                                else { <span class="badge Pending">Missing</span> }
+                            }
+                            else { <span class="muted">@(s.BillingType == "Metered" ? "Meter unassigned" : "No photo required")</span> }
+                        </td>
+                        <td role="cell">
+                            <span class="collection-mobile-label" aria-hidden="true">Invoice</span>
+                            @if (invoice is not null) { <strong>@invoice.Total.ToString("N2") @invoice.Currency</strong> }
+                            else { <span class="muted">Not issued</span> }
+                        </td>
+                        <td role="cell">
+                            <span class="collection-mobile-label" aria-hidden="true">Payment</span>
+                            @if (invoice?.Status == "Paid") { <span class="badge Paid">@(row.PaymentMethod is null ? "Paid" : $"Paid · {row.PaymentMethod}")</span> }
+                            else if (row.OnlinePending) { <span class="badge Pending">Online payment pending</span> }
+                            else if (invoice is not null) { <span class="badge Unpaid">@((invoice.Total - invoice.PaidAmount).ToString("N2")) @invoice.Currency due</span> }
+                            else { <span>—</span> }
+                        </td>
+                        <td role="cell" class="collection-actions">
+                            @if (collector && invoice is { Status: "Issued" } && !row.OnlinePending && invoice.Total > invoice.PaidAmount)
+                            { <a class="button small" asp-action="Cash" asp-route-id="@invoice.Id" aria-label="Mark paid in cash for @customer.FullName">Mark paid in cash</a> }
+                            else if (invoice is not null)
+                            { <a class="button secondary small" asp-action="Receipt" asp-route-id="@invoice.Id">View invoice</a> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="table-summary">A photo check tracks collection. Billing uses the confirmed meter reading.</p>
+    }
+</section>

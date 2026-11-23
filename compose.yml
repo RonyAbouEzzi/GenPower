@@ -32,7 +32,7 @@ services:
   genpower:
     build:
       context: .
-      args: { PROJECT: Genpower.clientapp }
+      args: { APP_DIRECTORY: GenPower, PROJECT: Genpower.clientapp }
     ports: ["127.0.0.1:5101:8080"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -53,7 +53,7 @@ services:
   dieselflow:
     build:
       context: .
-      args: { PROJECT: diesel.adminapp }
+      args: { APP_DIRECTORY: DieselFlow, PROJECT: diesel.adminapp }
     ports: ["127.0.0.1:5102:8080"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development

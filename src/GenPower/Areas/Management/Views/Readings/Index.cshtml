@@ -1,0 +1,101 @@
+@model ReadingListViewModel
+@{
+    ViewData["Title"] = "Meter readings";
+    ViewData["Live"] = true;
+    var rows = Model.Rows;
+    var missing = rows.Count(row => row.Status == ReadingListRow.Missing);
+    var notRequired = rows.Count(row => row.Status == ReadingListRow.NotRequired);
+    var drafts = rows.Count(row => row.Status == "Draft");
+    var confirmed = rows.Count(row => row.Status == "Confirmed");
+    var readings = rows.Select(row => row.Reading).OfType<MeterReading>().ToList();
+    var consumption = readings.Where(r => r.Status == "Confirmed").Sum(r => r.Value - (r.PreviousValue ?? r.Value));
+    var confidence = readings.Where(r => r.OcrConfidence.HasValue).Select(r => r.OcrConfidence!.Value).ToList();
+}
+<div class="page-heading"><div><h1>Meter readings</h1><p>Track which subscribers still need a reading for the billing month.</p></div><div class="actions"><a class="button secondary" asp-action="Edit" asp-route-period="@Model.Period"><gp-icon name="plan" /> Enter manually</a><a class="button" asp-action="Scan" asp-route-period="@Model.Period"><gp-icon name="eye" /> Read photos</a></div></div>
+<section class="panel"><form method="get" asp-action="Index" class="billing-filter"><div asp-validation-summary="All"></div><div class="field"><label for="reading-month">Billing month</label><input id="reading-month" name="period" type="month" value="@Model.Period" required /></div><button class="button secondary">Apply month</button></form><p class="muted small">Showing @Model.Period. The current month is selected by default.</p></section>
+<div class="cards">
+    <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="plan" /></span><div><div class="label">Awaiting confirmation</div><div class="value">@drafts</div><div class="foot">Reading drafts to review</div></div></div>
+    <div class="card stat-card"><span class="stat-icon"><gp-icon name="check" /></span><div><div class="label">Confirmed readings</div><div class="value">@confirmed</div><div class="foot">Confirmed for the selected month</div></div></div>
+    <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed consumption</div><div class="value">@consumption.ToString("#,##0.###")</div><div class="foot">kWh · recorded billing month</div></div></div>
+    <div class="card stat-card"><span class="stat-icon amber"><gp-icon name="eye" /></span><div><div class="label">Average OCR confidence</div><div class="value">@(confidence.Count > 0 ? confidence.Average().ToString("P0") : "—")</div><div class="foot">Human verification is required</div></div></div>
+</div>
+<div class="record-toolbar" role="group" aria-label="Filter readings by status">
+    <button class="filter-chip" type="button" data-status-filter="all" aria-pressed="true">All (@rows.Count)</button>
+    <button class="filter-chip" type="button" data-status-filter="@ReadingListRow.Missing" aria-pressed="false">Missing (@missing)</button>
+    <button class="filter-chip" type="button" data-status-filter="Draft" aria-pressed="false">Drafts (@drafts)</button>
+    <button class="filter-chip" type="button" data-status-filter="Confirmed" aria-pressed="false">Confirmed (@confirmed)</button>
+    @if (notRequired > 0)
+    {
+        <button class="filter-chip" type="button" data-status-filter="@ReadingListRow.NotRequired" aria-pressed="false">Not required (@notRequired)</button>
+    }
+</div>
+<section class="panel">
+    @if (rows.Count == 0)
+    {
+        <div class="empty"><strong>No subscribers or readings to show</strong>Active subscribers and readings for this month appear here.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Subscriber / meter</th><th>Month</th><th>Previous (kWh)</th><th>Entered (kWh)</th><th>Usage (kWh)</th><th>OCR confidence</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                @foreach (var row in rows)
+                {
+                    var item = row.Reading;
+                    var isMissing = row.Status == ReadingListRow.Missing;
+                    var isFixed = row.Status == ReadingListRow.NotRequired;
+                    var meter = row.Subscription?.Meter;
+                    <tr data-status="@row.Status">
+                        <td><div class="table-person"><span class="meter-icon"><gp-icon name="meter" /></span><span><strong>@row.SubscriberName</strong><small class="sub">@(isFixed ? "Fixed-rate plan" : row.MeterNumber ?? "No meter assigned")</small></span></div></td>
+                        <td>@Model.Period</td>
+                        <td>@(item?.PreviousValue?.ToString("#,##0.###") ?? "—")</td>
+                        <td>@(item?.Value.ToString("#,##0.###") ?? "—")</td>
+                        <td><strong>@(item?.PreviousValue is decimal previous ? (item.Value - previous).ToString("#,##0.###") : "—")</strong></td>
+                        <td>
+                            @if (item is not null) { <span class="badge" title="@item.OcrStatus">@(item.OcrConfidence?.ToString("P0") ?? "Unavailable")</span> }
+                            else { <span>—</span> }
+                        </td>
+                        <td>
+                            @if (isMissing)
+                            {
+                                <span class="badge Pending"><gp-icon name="clock" />@(meter is null ? "Meter unassigned" : "Missing reading")</span>
+                            }
+                            else if (isFixed)
+                            {
+                                <span class="badge">No reading required</span>
+                            }
+                            else
+                            {
+                                <span class="badge @row.Status"><gp-icon name="@(row.Status == "Confirmed" ? "check" : "clock")" />@row.Status</span>
+                            }
+                        </td>
+                        <td>
+                            @if (item is not null)
+                            {
+                                <div class="actions">
+                                    <a class="icon-button" asp-action="Details" asp-route-id="@item.Id" aria-label="Review @row.MeterNumber for @item.Period"><gp-icon name="eye" /></a>
+                                    @if (Model.EditableIds.Contains(item.Id)) { <a class="button secondary small" asp-action="Edit" asp-route-id="@item.Id">Edit</a> }
+                                </div>
+                            }
+                            else if (isMissing && meter is not null)
+                            {
+                                if (string.CompareOrdinal(meter.LastReadingPeriod, Model.Period) < 0)
+                                {
+                                    <a class="button secondary small" asp-action="Edit" asp-route-subscriptionId="@row.Subscription!.Id" asp-route-period="@Model.Period" aria-label="Enter reading for @row.SubscriberName">Enter reading</a>
+                                }
+                                else { <span class="muted small">Check meter history</span> }
+                            }
+                            else if (!isMissing && !isFixed)
+                            {
+                                <span class="muted small">Recorded by previous provider</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="table-summary">Missing readings are based on active subscriptions. Drafts still need confirmation.</p>
+    }
+</section>

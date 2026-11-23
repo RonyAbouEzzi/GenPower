@@ -1,0 +1,53 @@
+@model GenPower.Admin.Fuel.FuelWarehouseList
+@{
+    ViewData["Title"] = "Diesel warehouses";
+    var generatorId = ViewBag.GeneratorId as string;
+}
+<div class="page-heading">
+    <div>
+        <h1>Diesel warehouses</h1>
+        <p>@(generatorId is null ? "Manage storage tanks, deliveries and generator refuelling." : $"Choose a warehouse to refuel {ViewBag.GeneratorName}.")</p>
+    </div>
+    <div class="actions">
+        <a class="button secondary" asp-controller="Fuel" asp-action="Index">Diesel orders</a>
+        <a class="button" asp-action="Edit">Add warehouse</a>
+    </div>
+</div>
+@if (Model.Warehouses.Count == 0)
+{
+    <section class="panel empty"><strong>No warehouses yet</strong><p>Add a delivery location with one or more storage tanks.</p></section>
+}
+else
+{
+    <section class="panel">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Warehouse</th>@if (User.IsInRole("Admin")) { <th>Owner</th> }<th>Tanks</th><th>Stored / capacity</th><th>Actions</th></tr></thead>
+                <tbody>
+                @foreach (var warehouse in Model.Warehouses)
+                {
+                    <tr>
+                        <td><strong>@warehouse.Name</strong><small>@warehouse.Address</small></td>
+                        @if (User.IsInRole("Admin")) { <td>@Model.Owners.GetValueOrDefault(warehouse.OwnerId, "—")</td> }
+                        <td>@warehouse.Tanks.Count</td>
+                        <td>
+                            @warehouse.StoredLitres.ToString("#,##0.###") / @warehouse.CapacityLitres.ToString("#,##0.###") L
+                            @if (warehouse.UnallocatedLitres > 0)
+                            {
+                                <small>@warehouse.UnallocatedLitres.ToString("#,##0.###") L awaiting tank space</small>
+                            }
+                        </td>
+                        <td class="actions">
+                            <a asp-action="Details" asp-route-id="@warehouse.Id" asp-route-generatorId="@generatorId">@(generatorId is null ? "View tanks" : "Refuel here")</a>
+                            @if (warehouse.Tanks.Count > 0 && generatorId is null)
+                            {
+                                <a asp-controller="Fuel" asp-action="Create" asp-route-warehouseId="@warehouse.Id">Order diesel</a>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

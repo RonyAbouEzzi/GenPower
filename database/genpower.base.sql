@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS management_message_logs (Id bigint AUTO_INCREMENT PRI
 CREATE TABLE IF NOT EXISTS catalogue_states (Id int PRIMARY KEY, Version bigint NOT NULL) ENGINE=InnoDB;
 INSERT IGNORE INTO catalogue_states (Id,Version) VALUES (1,0);
 CREATE TABLE IF NOT EXISTS customers (Latitude double NULL, Longitude double NULL, AreaId varchar(36), Id varchar(255) PRIMARY KEY, FullName varchar(120) NOT NULL, Email varchar(256) NOT NULL, Phone varchar(30) NOT NULL, Address varchar(400) NOT NULL, Version bigint NOT NULL) ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS generators (ManagerId varchar(255), FuelLatitude double NULL, FuelLongitude double NULL, TankLitres decimal(14,3) NULL, FuelLitres decimal(14,3) NULL, BurnLitresPerHour decimal(14,3) NULL, Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, Location varchar(200) NOT NULL, CapacityAmps int NOT NULL, AllocatedAmps int NOT NULL, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL, CHECK(CapacityAmps>0 AND AllocatedAmps>=0 AND AllocatedAmps<=CapacityAmps)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS generators (ManagerId varchar(255), FuelLatitude double NULL, FuelLongitude double NULL, TankLitres decimal(14,3) NULL, FuelLitres decimal(14,3) NULL, BurnLitresPerHour decimal(14,3) NULL, RuntimeFuelLitres decimal(17,6) NULL, FuelTrackingSinceUtc datetime(6) NULL, Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, Location varchar(200) NOT NULL, CapacityAmps int NOT NULL, AllocatedAmps int NOT NULL, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL, CHECK(CapacityAmps>0 AND AllocatedAmps>=0 AND AllocatedAmps<=CapacityAmps)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS plans (ImageUrl varchar(2048) NULL,Maintenance decimal(12,2) NOT NULL DEFAULT 0 CHECK(Maintenance>=0), Version bigint NOT NULL DEFAULT 1, ManagerId varchar(255), Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, BillingType varchar(16) NOT NULL, Amps int NOT NULL, PricePerKwh decimal(12,4), FixedMonthlyAmount decimal(12,2), IsActive tinyint(1) NOT NULL, CONSTRAINT ck_schema_Plans_Price CHECK ((BillingType='Metered' AND PricePerKwh>0 AND FixedMonthlyAmount IS NULL) OR (BillingType='Fixed' AND FixedMonthlyAmount>0 AND PricePerKwh IS NULL)), CONSTRAINT ck_schema_Plans_Amps CHECK(Amps>0)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS plan_monthly_prices (Maintenance decimal(12,2) NOT NULL DEFAULT 0 CHECK(Maintenance>=0), ManagerId varchar(255), PlanId varchar(36) NOT NULL, Period varchar(7) NOT NULL, BillingType varchar(16) NOT NULL, PricePerKwh decimal(12,4), FixedMonthlyAmount decimal(12,2), Version bigint NOT NULL, PRIMARY KEY(PlanId,Period), FOREIGN KEY(PlanId) REFERENCES plans(Id), CONSTRAINT ck_monthly_price CHECK ((BillingType='Metered' AND PricePerKwh>0 AND FixedMonthlyAmount IS NULL) OR (BillingType='Fixed' AND FixedMonthlyAmount>0 AND PricePerKwh IS NULL))) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS subscriptions (ManagerId varchar(255), Id varchar(36) PRIMARY KEY, CustomerId varchar(255) NOT NULL UNIQUE, GeneratorId varchar(36) NOT NULL, PlanId varchar(36) NOT NULL, Amps int NOT NULL, BillingType varchar(16) NOT NULL, Status varchar(20) NOT NULL, Version bigint NOT NULL, FOREIGN KEY(CustomerId) REFERENCES customers(Id), FOREIGN KEY(GeneratorId) REFERENCES generators(Id), FOREIGN KEY(PlanId) REFERENCES plans(Id)) ENGINE=InnoDB;
@@ -30,6 +30,43 @@ CREATE TABLE IF NOT EXISTS audit_logs (Id bigint AUTO_INCREMENT PRIMARY KEY, Act
 
 CREATE TABLE IF NOT EXISTS areas (Latitude double NULL, Longitude double NULL, RadiusMeters int NULL, ManagerId varchar(255), Id varchar(36) PRIMARY KEY, Name varchar(100) NOT NULL, IsActive tinyint(1) NOT NULL, Version bigint NOT NULL, UNIQUE KEY UX_Areas_ManagerName(ManagerId,Name)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS generator_coverage (GeneratorId varchar(36) NOT NULL, AreaId varchar(36) NOT NULL, PRIMARY KEY(GeneratorId,AreaId), FOREIGN KEY(GeneratorId) REFERENCES generators(Id) ON DELETE CASCADE, FOREIGN KEY(AreaId) REFERENCES areas(Id)) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS collector_areas (
+    CollectorId varchar(255) NOT NULL,
+    AreaId varchar(36) NOT NULL,
+    PRIMARY KEY (CollectorId, AreaId),
+    FOREIGN KEY (CollectorId) REFERENCES management_asp_net_users(Id) ON DELETE CASCADE,
+    FOREIGN KEY (AreaId) REFERENCES areas(Id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS collector_meter_visits (
+    SubscriptionId varchar(36) NOT NULL,
+    Period varchar(7) NOT NULL,
+    ManagerId varchar(255) NOT NULL,
+    CollectorId varchar(255) NOT NULL,
+    CollectedAt datetime(6) NOT NULL,
+    PRIMARY KEY (SubscriptionId, Period, ManagerId),
+    FOREIGN KEY (SubscriptionId) REFERENCES subscriptions(Id) ON DELETE CASCADE,
+    KEY IX_collector_meter_visits_period (Period)
+) ENGINE=InnoDB;
+
+-- Use the same spherical radius as GenPower's coverage rules.
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW collector_subscribers AS
+SELECT ca.CollectorId, s.Id AS SubscriptionId, s.CustomerId, a.Id AS AreaId
+FROM collector_areas ca
+JOIN management_asp_net_users u ON u.Id = ca.CollectorId
+JOIN areas a ON a.Id = ca.AreaId AND a.ManagerId = u.ManagerId AND a.IsActive = 1
+JOIN generator_coverage gc ON gc.AreaId = a.Id
+JOIN subscriptions s ON s.GeneratorId = gc.GeneratorId AND s.ManagerId = a.ManagerId AND s.Status = 'Active'
+JOIN customers c ON c.Id = s.CustomerId
+WHERE CASE
+    WHEN c.Latitude BETWEEN -90 AND 90 AND c.Longitude BETWEEN -180 AND 180
+        AND a.Latitude BETWEEN -90 AND 90 AND a.Longitude BETWEEN -180 AND 180
+        AND a.RadiusMeters BETWEEN 1 AND 100000
+    THEN ST_Distance_Sphere(POINT(IF(c.Longitude = -180, 180, c.Longitude), c.Latitude),
+             POINT(IF(a.Longitude = -180, 180, a.Longitude), a.Latitude), 6371008.8) <= a.RadiusMeters + 0.01
+    ELSE c.Latitude IS NULL AND c.Longitude IS NULL AND c.AreaId = a.Id
+END;
 
 -- GenPower Client: execute this file in MySQL Workbench against MySQL 8.0+.
 -- Schema-first source. Re-run safely on an empty/current installation; no data is dropped.
