@@ -42,10 +42,10 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
                              where (r.Name == "Admin" || r.Name == "Manager" || r.Name == "Staff" || r.Name == "Collector") &&
                                  (scope.IsAdmin || scope.ManagerId != null && (u.Id == scope.ManagerId || u.ManagerId == scope.ManagerId))
                              orderby u.DisplayName ?? u.Email, u.Id, r.Name
-                             select new TeamMember(u.Id, u.DisplayName ?? u.Email ?? "", u.Email ?? "", r.Name!, u.ManagerId)).ToListAsync(ct);
-        var owners = members.Where(m => m.Role == "Manager").ToDictionary(m => m.Id, m => m.Name);
-        var filtered = members.Where(m => ListSearch.Matches(term, m.Name, m.Email, m.Role,
-            m.ManagerId is { } owner ? owners.GetValueOrDefault(owner) : null)).ToList();
+                             select new TeamMember(u.Id, u.DisplayName ?? u.Email ?? "", u.Email ?? "", r.Name!, u.ManagerId, u.BusinessName)).ToListAsync(ct);
+        var owners = members.Where(m => m.Role == "Manager").ToDictionary(m => m.Id);
+        var filtered = members.Where(m => ListSearch.Matches(term, m.Name, m.Email, m.Role, m.BusinessName,
+            m.ManagerId is { } owner ? owners.GetValueOrDefault(owner)?.BusinessName ?? owners.GetValueOrDefault(owner)?.Name : null)).ToList();
         var listing = PageResult<TeamMember>.Slice(filtered, page);
         var collectorIds = listing.Items.Where(u => u.Role == "Collector").Select(u => u.Id).ToArray();
         var assignments = await (from assignment in db.CollectorAreas
@@ -106,17 +106,20 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
     [Authorize(Roles = "Admin,Manager"), HttpGet]
     public async Task<IActionResult> CreateStaff(CancellationToken ct)
     {
-        ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
-        return View(new StaffViewModel { ManagerId = scope.ManagerId });
+        var model = new StaffViewModel { ManagerId = scope.IsAdmin ? null : scope.ManagerId };
+        await PopulateStaffAsync(model, ct);
+        return View(model);
     }
     [Authorize(Roles = "Admin,Manager"), HttpPost]
     public async Task<IActionResult> CreateStaff(StaffViewModel model, CancellationToken ct)
     {
-        ViewBag.Managers = scope.IsAdmin ? await OwnerOptions.ManagersAsync(db, ct) : [];
+        await PopulateStaffAsync(model, ct);
         if (!scope.IsAdmin && model.Role is not ("Staff" or "Collector"))
             return Forbid();
         if (!scope.IsAdmin && !string.IsNullOrWhiteSpace(model.ManagerId) && model.ManagerId != scope.ManagerId)
             ModelState.AddModelError(nameof(model.ManagerId), "You can create team accounts only for your own Manager workspace.");
+        if (model.Role == "Manager" && string.IsNullOrWhiteSpace(model.BusinessName))
+            ModelState.AddModelError(nameof(model.BusinessName), "Enter the generator owner's business name.");
         var manager = scope.IsAdmin ? model.ManagerId : scope.ManagerId;
         if (model.Role is "Staff" or "Collector")
         {
@@ -127,7 +130,12 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         if (!ModelState.IsValid)
             return View(model);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var user = new ApplicationUser { Id = Guid.NewGuid().ToString(), Email = model.Email.Trim(), UserName = model.Email.Trim(), DisplayName = model.DisplayName.Trim(), ManagerId = model.Role is "Staff" or "Collector" ? manager : null };
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid().ToString(), Email = model.Email.Trim(), UserName = model.Email.Trim(), DisplayName = model.DisplayName.Trim(),
+            BusinessName = model.Role == "Manager" ? model.BusinessName!.Trim() : null,
+            ManagerId = model.Role is "Staff" or "Collector" ? manager : null
+        };
         var result = await users.CreateAsync(user, model.Password);
         if (!result.Succeeded)
         {
@@ -146,5 +154,14 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
         await tx.CommitAsync(ct);
         TempData["Success"] = "Account created with its assigned access.";
         return RedirectToAction(nameof(Team));
+    }
+
+    private async Task PopulateStaffAsync(StaffViewModel model, CancellationToken ct)
+    {
+        if (scope.IsAdmin)
+            ViewBag.Managers = await OwnerOptions.ManagersAsync(db, ct);
+        else if (scope.ManagerId is { } owner)
+            model.AssignedBusinessName = await db.Users.AsNoTracking().Where(u => u.Id == owner)
+                .Select(u => u.BusinessName ?? u.DisplayName ?? u.Email).SingleOrDefaultAsync(ct);
     }
 }

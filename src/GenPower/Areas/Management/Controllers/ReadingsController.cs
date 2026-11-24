@@ -67,7 +67,7 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         MeterScanReviewViewModel? preview = null;
         if (!ModelState.IsValid || !await ExecuteAsync(async () =>
             preview = await scans.ScanAsync(model.Photo!, model.Period, ActorId, ct)))
-            return batch ? ScanFailure() : View(model);
+            return batch ? ValidationFailure() : View(model);
         ModelState.Clear();
         return await ScanReviewAsync(preview!, batch, ct);
     }
@@ -84,7 +84,7 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         }
         if (!await ExecuteAsync(async () => preview = await scans.PreviewAsync(model.Token, ActorId, ct)))
         {
-            if (batch) return ScanFailure();
+            if (batch) return ValidationFailure();
             FlashErrors();
             return RedirectToAction(nameof(Scan));
         }
@@ -113,7 +113,7 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
             preview!.Value = model.Value;
             return await ScanReviewAsync(preview, batch, ct);
         }
-        if (batch) return ScanFailure();
+        if (batch) return ValidationFailure();
         FlashErrors();
         return RedirectToAction(nameof(Scan));
     }
@@ -126,7 +126,7 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         return batch ? PartialView("_MeterScanReview", preview) : View("ScanReview", preview);
     }
 
-    private IActionResult ScanFailure() => UnprocessableEntity(new
+    private IActionResult ValidationFailure() => UnprocessableEntity(new
     {
         message = string.Join(" ", ModelState.Values.SelectMany(state => state.Errors).Select(error => error.ErrorMessage))
     });
@@ -211,19 +211,29 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         return View(m);
     }
     [HttpPost, RequestSizeLimit(6 * 1024 * 1024)]
-    public async Task<IActionResult> Edit(ReadingViewModel model, CancellationToken ct)
+    public async Task<IActionResult> Edit(ReadingViewModel model, CancellationToken ct, string? intent = null)
     {
         string? id = null;
-        if (!ModelState.IsValid || !await ExecuteAsync(async () => id = await service.SaveAsync(model, ActorId, CanManageOthers, ct)))
+        var confirm = intent == "confirm";
+        if (!ModelState.IsValid || !await ExecuteAsync(async () => id = await service.SaveAsync(model, ActorId, CanManageOthers, ct, confirm)))
         {
             await Populate(model, ct);
             return View(model);
         }
-        TempData["Success"] = "Reading saved. Draft readings must be verified and confirmed before invoicing.";
+        TempData["Success"] = confirm ? "Reading confirmed and queued for the resident." : "Reading saved.";
         return RedirectToAction(nameof(Details), new
         {
             id
         });
+    }
+
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ManualMeterOptions(string? period, CancellationToken ct)
+    {
+        List<ManualMeterOption>? options = null;
+        if (!await ExecuteAsync(async () => options = await service.ManualMeterOptionsAsync(period ?? "", ct)))
+            return ValidationFailure();
+        return Json(options);
     }
     [HttpPost]
     public async Task<IActionResult> Confirm(string id, long version, bool verified, CancellationToken ct)
@@ -258,13 +268,22 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
     }
     private async Task Populate(ReadingViewModel m, CancellationToken ct)
     {
-        m.Subscriptions = (await repo.SubscriptionsAsync(ct)).Where(s =>
-            s.BillingType == "Metered" && (m.Id is not null || s.Status == "Active" && s.Meter is not null)).ToList();
-        if (m.Id is not null)
+        if (m.Id is null)
         {
-            var row = (await repo.ReadingsAsync(ct)).SingleOrDefault(r => r.Id == m.Id);
-            m.IsConfirmed = row?.Status == "Confirmed";
-            m.PreviousValue = row?.PreviousValue;
+            if (!ModelState.TryGetValue(nameof(m.Period), out var periodState) || periodState.Errors.Count == 0)
+                await ExecuteAsync(async () => m.MeterOptions = await service.ManualMeterOptionsAsync(m.Period, ct));
+            return;
         }
+
+        var row = await repo.ReadingRecords().SingleOrDefaultAsync(r => r.Id == m.Id, ct);
+        if (row is null || row.CreatedBy != ActorId && !CanManageOthers)
+            return;
+        var subscription = await repo.SubscriptionRecords().SingleOrDefaultAsync(s => s.Id == row.SubscriptionId, ct);
+        if (subscription is null)
+            return;
+        m.IsConfirmed = row.Status == "Confirmed";
+        m.SubscriptionId = row.SubscriptionId;
+        m.MeterOptions = [new(row.SubscriptionId, row.CustomerName ?? subscription.Customer.FullName,
+            row.MeterNumber ?? row.Meter.MeterNumber, m.IsConfirmed ? row.PreviousValue : row.Meter.LastReading)];
     }
 }

@@ -114,8 +114,13 @@ def run_genpower_regressions(owner,resident_id,subscription_id,invoice_id,owner_
  area=sql(f"SELECT Id FROM GenPowerDb.areas WHERE ManagerId='{owner_id}' AND Name='Hamra, Beirut';")
  collector_email=f'collector-{run}@genpower.test'
  unassigned_email=f'unassigned-{run}@genpower.test'
+ code,body,_=owner.get('/Account/CreateStaff')
+ check('Manager sees a read-only copy of their business name on the team form',code==200 and
+       'id="assigned-business" value="Hamra Energy" readonly' in body and 'name="BusinessName"' not in body)
  for email in (collector_email,unassigned_email):
   owner.submit('/Account/CreateStaff',{'DisplayName':'Test Collector','Email':email,'Password':testpassword,'Role':'Collector'})
+ code,body,_=owner.get('/Account/Team?q=Test+Collector')
+ check('Team accounts display the personal name and inherited business',code==200 and 'Test Collector' in body and 'Hamra Energy' in body)
  collector_id=sql(f"SELECT Id FROM GenPowerDb.management_asp_net_users WHERE Email='{collector_email}';")
  assignment='/Account/CollectorAreas/'+collector_id
  owner.submit(assignment,{'id':collector_id,'areaIds':area})
@@ -156,7 +161,7 @@ def run_genpower_regressions(owner,resident_id,subscription_id,invoice_id,owner_
  wait(lambda:sql(f"SELECT PublishedAt IS NOT NULL AND DeadLetteredAt IS NULL FROM GenPowerDb.genpower_local_outbox WHERE Id='{invalid_id}';")=='1')
  check('Repaired messages can be retried from Message activity',True)
 
-def run_pagination_checks(owner,resident,admin,resident_id):
+def run_pagination_checks(owner,resident,admin,resident_id,other_owner):
  owner_id=sql("SELECT Id FROM GenPowerDb.management_asp_net_users WHERE Email='manager@genpower.test';")
  generator=sql(f"SELECT Id FROM GenPowerDb.generators WHERE ManagerId='{owner_id}' AND Name='Hamra station';")
  plan=sql(f"SELECT Id FROM GenPowerDb.plans WHERE ManagerId='{owner_id}' AND BillingType='Metered' LIMIT 1;")
@@ -211,6 +216,59 @@ def run_pagination_checks(owner,resident,admin,resident_id):
  follow_next(resident,'/Invoices/Payments?q=pagination-payment',{'q':['pagination-payment']},'pagination-payment-01','pagination-payment-23')
  code,body,_=admin.get('/Diagnostics?'+urlencode({'messageId':trace_id,'logPage':2}))
  check('Message activity can page within a traced message',code==200 and 'pagination-log-01' in body and 'pagination-log-23' not in body)
+
+ # Use the same metered residents to exercise paid, partially paid, and other-month options.
+ sql(f"""UPDATE GenPowerDb.invoices SET PaidAmount=Total,Status='Paid' WHERE Id='{invoice}';
+ UPDATE GenPowerDb.invoices SET PaidAmount=5 WHERE CustomerName='Pager resident 22' AND Period='{period}';""")
+ edit='/Readings/Edit?'+urlencode({'period':period})
+ code,body,_=owner.get(edit)
+ check('Manual reading form excludes paid meters and retains partially paid meters',code==200 and
+       'role="combobox"' in body and 'PAGER-23' not in body and 'PAGER-22' in body)
+ options='/Readings/ManualMeterOptions?'
+ code,body,_=owner.get(options+urlencode({'period':period}))
+ check('Month-specific meter options exclude a fully paid invoice',code==200 and 'PAGER-23' not in body and 'PAGER-22' in body)
+ code,body,_=owner.get(options+urlencode({'period':'2026-09'}))
+ check('A paid meter is available in another month with no paid invoice',code==200 and 'PAGER-23' in body)
+ code,body,_=other_owner.get(options+urlencode({'period':'2026-09'}))
+ check('Another manager cannot list these meter options',code==200 and 'PAGER-23' not in body and 'PAGER-22' not in body)
+ code,body,_=owner.post('/Readings/Edit',{'SubscriptionId':subscription,'Period':period,'Value':11},form=edit)
+ check('Manual reading submission rechecks whether the invoice is paid',code==200 and 'invoice for the selected billing month is already paid' in body)
+ direct_subscription=sql("SELECT SubscriptionId FROM GenPowerDb.meters WHERE MeterNumber='PAGER-21';")
+ direct_period='2026-09'
+ edit='/Readings/Edit?period='+direct_period
+ code,body,_=owner.get(edit)
+ check('The manual form offers both save draft and confirm',code==200 and 'value="draft"' in body and 'value="confirm"' in body)
+ r=owner.submit('/Readings/Edit',{'SubscriptionId':direct_subscription,'Period':direct_period,'Value':20,'intent':'confirm'},form=edit)
+ reading=urlsplit(r[2]).path.rsplit('/',1)[-1]
+ check('Direct confirmation records the manual reading in one submission',
+       sql(f"SELECT CONCAT(Status,':',PreviousValue,':',Value) FROM GenPowerDb.meter_readings WHERE Id='{reading}';")=='Confirmed:0.000:20.000')
+ wait(lambda:sql(f"SELECT Value FROM GenPowerDb.meter_reading_copies WHERE Id='{reading}';")=='20.000')
+ check('Direct confirmation publishes the reading to the resident portal',True)
+
+def check_plan_upload(owner):
+ code,body,_=owner.get('/Plans/Edit')
+ token=Inputs(body).values['__RequestVerificationToken']
+ check('Plan form offers device upload and camera capture',code==200 and 'name="ImageUpload"' in body and
+       'name="CameraPhoto"' in body and 'capture="environment"' in body)
+ png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQXVMPAAJKAVEMTrvFAAAAAElFTkSuQmCC')
+ boundary='genpower-'+uuid.uuid4().hex
+ fields={'__RequestVerificationToken':token,'Name':'Uploaded plan image','BillingType':'Fixed','Amps':5,
+         'FixedMonthlyAmount':20,'Maintenance':0,'IsActive':'true','Version':0}
+ parts=[f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode() for name,value in fields.items()]
+ parts.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="ImageUpload"; filename="plan.png"\r\nContent-Type: image/png\r\n\r\n'.encode(),
+               png,f'\r\n--{boundary}--\r\n'.encode()])
+ request=Request(owner.base+owner.prefix+'/Plans/Edit',data=b''.join(parts),headers={'Content-Type':f'multipart/form-data; boundary={boundary}'})
+ with owner.http.open(request,timeout=40) as response:
+  html=response.read().decode()
+  if 'validation-summary-errors' in html:
+   (fixture/'last-http-error.html').write_text(html,encoding='utf-8')
+  check('Plan image saves successfully through the multipart form',urlsplit(response.url).path=='/Management/Plans')
+ image=sql("SELECT ImageUrl FROM GenPowerDb.plans WHERE Name='Uploaded plan image';")
+ check('Plan stores a URL to the uploaded file',image.startswith('/plan-images/') and image.endswith('.png'))
+ code,data,_=Browser(5117).get(image,True)
+ check('The plan image URL serves the original upload',code==200 and data==png)
+ wait(lambda:sql("SELECT ImageUrl FROM GenPowerDb.plan_copies WHERE Name='Uploaded plan image';")==image)
+ check('Resident catalogue receives the same plan image URL',True)
 
 class PageLinks(HTMLParser):
  def __init__(self,html):
@@ -304,7 +362,16 @@ try:
  check('Management cookie cannot authenticate the resident portal','/Account/Login' in management_cookie_probe.get('/Dashboard')[2])
  check('Management static assets are served by the combined MVC app',Browser(5117).get('/management/css/site.css')[0]==200)
  owner=Browser(5117,'/Management').login('manager@genpower.test');admin=Browser(5118).login('admin@dieselflow.test')
- legacy.submit('/Account/CreateStaff',{'DisplayName':'Other generator owner','Email':'otherowner@genpower.test','Password':testpassword,'Role':'Manager'})
+ manager_fields={'DisplayName':'Other generator owner','Email':'otherowner@genpower.test','Password':testpassword,'Role':'Manager'}
+ code,body,_=legacy.post('/Account/CreateStaff',manager_fields)
+ check('Admin must provide a separate business name for a manager',code==200 and 'Enter the generator owner' in body)
+ legacy.submit('/Account/CreateStaff',{**manager_fields,'BusinessName':'Other fixture business'})
+ check('Admin creates a manager with separate personal and business names',
+       sql("SELECT CONCAT(DisplayName,':',BusinessName) FROM GenPowerDb.management_asp_net_users WHERE Email='otherowner@genpower.test';")==
+       'Other generator owner:Other fixture business')
+ code,body,_=legacy.get('/Generators/Edit')
+ check('Generator owner picker includes searchable business and personal names',code==200 and
+       'id="generator-owner-search"' in body and 'Other fixture business' in body and 'Other generator owner' in body)
  otherowner=Browser(5117,'/Management').login('otherowner@genpower.test')
  # Persistent supplier setup through the real forms.
  admin.submit('/Inventory/Warehouse',{'Name':'Beirut warehouse','Address':'Port of Beirut','IsActive':'true','Version':0});warehouse=sql("SELECT Id FROM DieselSupplyDb.warehouses WHERE Name='Beirut warehouse';")
@@ -431,7 +498,8 @@ try:
  for path in ['/Dashboard','/Plans','/Requests','/Readings','/Invoices','/Profile/Edit']:check('GenPower resident page renders '+path,legacy_resident.get(path)[0]==200)
  check('Supplier forecast screen handles insufficient history honestly','Insufficient history' in manager.get('/Reports?kind=Demand+forecast')[1])
  run_extra_checks()
- run_pagination_checks(owner,legacy_resident,legacy,resident_id)
+ run_pagination_checks(owner,legacy_resident,legacy,resident_id,otherowner)
+ check_plan_upload(owner)
  # Keep this isolated run available for visual checks when explicitly requested via environment.
  state.update({'fuelOrder':fuel,'supplierOrder':order,'invoice':invoice,'tank':tank,'warehouse':warehouse,'truck':truck,'driver':driverid,'checks':len(results)});(root/'TestResults/platform-state.json').write_text(json.dumps(state,indent=2));(fixture/'results.json').write_text(json.dumps(results,indent=2));print(f'ALL {len(results)} PLATFORM CHECKS PASSED',flush=True)
  if os.environ.get('PLATFORM_TEST_HOLD')=='1':

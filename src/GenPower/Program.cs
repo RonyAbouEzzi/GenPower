@@ -73,6 +73,7 @@ builder.Services.AddScoped<GenPower.Admin.Services.ReportService>();
 builder.Services.AddScoped<GenPower.Admin.Services.DiagnosticsService>();
 builder.Services.AddScoped<GenPower.Admin.Services.InvoiceDocumentService>();
 builder.Services.AddScoped<GenPower.Admin.Services.MeterPhotoStorage>();
+builder.Services.AddScoped<GenPower.Admin.Services.PlanImageStorage>();
 builder.Services.AddHttpClient<GenPower.Admin.Integrations.IMeterOcrService, GenPower.Admin.Integrations.AzureMeterOcrService>(http => http.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddHealthChecks().AddCheck<DependencyHealthCheck>("dependencies", tags: ["ready"]);
 builder.Services.PostConfigure<GenPower.Messaging.Configuration.RabbitOptions>(o=>o.AppName="GenPower");

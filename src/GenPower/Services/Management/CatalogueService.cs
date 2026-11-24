@@ -96,9 +96,9 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         await repo.SaveAsync(ct);
         await tx.CommitAsync(ct);
     }
-    public async Task SavePlanAsync(PlanViewModel m, string actor, CancellationToken ct)
+    public async Task SavePlanAsync(PlanViewModel m, string actor, CancellationToken ct, string? uploadedUrl = null)
     {
-        if (!PlanImageUrls.IsAllowed(m.ImageUrl))
+        if (!PlanImageUrls.IsExternalAllowed(m.ImageUrl))
             throw new BusinessRuleException("Enter a full HTTPS image URL without a username or password, or leave it blank.");
         var manager = await new OwnershipRules(db).ResolveManagerAsync(m.ManagerId, ct);
         if (m.BillingType == "Metered" && (m.PricePerKwh is null || m.PricePerKwh <= 0 || m.FixedMonthlyAmount is not null) || m.BillingType == "Fixed" && (m.FixedMonthlyAmount is null || m.FixedMonthlyAmount <= 0 || m.PricePerKwh is not null))
@@ -114,7 +114,7 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
             throw new BusinessRuleException("Create a new plan to change the owner, amperage or billing type of a referenced plan.");
         p.ManagerId = manager;
         p.Name = m.Name.Trim();
-        p.ImageUrl = PlanImageUrls.Normalize(m.ImageUrl);
+        p.ImageUrl = uploadedUrl ?? (m.RemoveImage ? null : PlanImageUrls.Normalize(m.ImageUrl) ?? p.ImageUrl);
         p.Amps = m.Amps;
         p.BillingType = m.BillingType;
         p.PricePerKwh = m.PricePerKwh;
@@ -162,7 +162,7 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         var areas = await db.Areas.IgnoreQueryFilters().AsNoTracking().Where(a => a.ManagerId != null).OrderBy(a => a.Name).ToListAsync(ct);
         var generators = await db.Generators.IgnoreQueryFilters().AsNoTracking().OrderBy(g => g.Name).ToListAsync(ct);
         var coverage = await db.GeneratorCoverages.AsNoTracking().ToListAsync(ct);
-        var owners = await db.Users.AsNoTracking().Select(u => new { u.Id, u.DisplayName }).ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? "Generator owner", ct);
+        var owners = await db.Users.AsNoTracking().Select(u => new { u.Id, Name = u.BusinessName ?? u.DisplayName }).ToDictionaryAsync(u => u.Id, u => u.Name ?? "Generator owner", ct);
         outbox.Add(new PlanCatalogueUpdated(state.Version, plans.Select(SnapshotFactory.Plan).ToArray(), areas.Select(a => new AreaSnapshot(a.Id, a.Name, a.IsActive, a.Latitude, a.Longitude, a.RadiusMeters)).ToArray(), generators.Select(g => new GeneratorSnapshot(g.Id, g.Name, g.Location, g.ManagerId, g.ManagerId is null ? "Unassigned" : owners.GetValueOrDefault(g.ManagerId, "Generator owner"), g.CapacityAmps, g.CapacityAmps - g.AllocatedAmps, g.IsActive, coverage.Where(c => c.GeneratorId == g.Id).Select(c => c.AreaId).ToArray())).ToArray()));
     }
     private void Audit(string actor, string action, string id, string detail) => db.AuditLogs.Add(new() { Actor = actor, Action = action, EntityId = id, Detail = detail, CreatedAt = DateTime.UtcNow });

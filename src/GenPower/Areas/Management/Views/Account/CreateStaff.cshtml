@@ -1,18 +1,56 @@
 @model StaffViewModel
-@{ViewData["Title"]="Create staff account";}
+@{
+    ViewData["Title"] = "Add team account";
+    var admin = User.IsInRole("Admin");
+    var managerRole = Model.Role == "Manager";
+    var requiresOwner = Model.Role is "Staff" or "Collector";
+}
 <div class="page-heading">
 <div>
 <div class="eyebrow">GenPower</div>
 <h1>Add team account</h1>
-<p>
-</p>
 </div>
 </div>
 <section class="panel form-panel">
 <form method="post" >
 <div asp-validation-summary="All">
 </div>
-<div class="field"><label asp-for="DisplayName">Name / business name</label><input asp-for="DisplayName" /><span asp-validation-for="DisplayName"></span></div>
+<div class="field">
+    <label asp-for="Role">Access role</label>
+    <select asp-for="Role" data-team-role>
+        <option>Staff</option>
+        <option>Collector</option>
+        @if (admin) { <option>Manager</option><option>Admin</option> }
+    </select>
+    <small>Staff manage subscribers, plan requests, meter readings, and billing for their assigned manager.</small>
+    <span asp-validation-for="Role"></span>
+</div>
+<div class="field">
+    <label asp-for="DisplayName" data-team-name-label>@(managerRole ? "Manager name" : "Full name")</label>
+    <input asp-for="DisplayName" autocomplete="name" />
+    <span asp-validation-for="DisplayName"></span>
+</div>
+@if (admin)
+{
+    <fieldset class="field team-role-fields" data-team-business hidden="@(!managerRole)" disabled="@(!managerRole)">
+        <label asp-for="BusinessName">Business name</label>
+        <input asp-for="BusinessName" required />
+        <span asp-validation-for="BusinessName"></span>
+    </fieldset>
+    <fieldset class="field team-role-fields" data-team-owner hidden="@(!requiresOwner)" disabled="@(!requiresOwner)">
+        <label asp-for="ManagerId">Generator owner</label>
+        <select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select>
+        <partial name="_SearchableSelect" model='@(("ManagerId", "team-owner", "Search by business or manager name", (string?)null))' />
+        <span asp-validation-for="ManagerId"></span>
+    </fieldset>
+}
+else
+{
+    <div class="field">
+        <label for="assigned-business">Business name</label>
+        <input id="assigned-business" value="@Model.AssignedBusinessName" readonly />
+    </div>
+}
 <div class="field">
 <label asp-for="Email">Email</label>
 <input asp-for="Email" />
@@ -25,22 +63,13 @@
 <span asp-validation-for="Password">
 </span>
 </div>
-<div class="field">
-<label asp-for="Role">Access role</label>
-<select asp-for="Role">
-<option>Staff</option>
-<option>Collector</option>
-@if(User.IsInRole("Admin")){<option>Manager</option><option>Admin</option>}
-</select>
-<small>Staff manage subscribers, plan requests, meter readings, and billing for their assigned manager.</small>
-<span asp-validation-for="Role">
-</span>
-</div>
-@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Manager (required for staff and collectors)</label><select asp-for="ManagerId" asp-items="ViewBag.Managers"><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
 <div class="actions">
 <button class="button">Create account</button>
-<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+<a class="button secondary" asp-action="Team">Cancel</a>
 </div>
 </form>
 </section>
-@section Scripts{<partial name="_ValidationScriptsPartial"/>}
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    @if (admin) { <script src="~/management/js/team-account-form.js" asp-append-version="true"></script> }
+}

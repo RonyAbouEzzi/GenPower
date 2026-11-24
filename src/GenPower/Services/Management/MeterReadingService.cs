@@ -10,12 +10,28 @@ namespace GenPower.Admin.Services;
 
 public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo, [FromKeyedServices("Management")] IOutbox outbox, MeterPhotoStorage photos, IMeterOcrService ocr)
 {
-    public async Task<string> SaveAsync(ReadingViewModel m, string actor, bool canManageOthers, CancellationToken ct)
+    public Task<List<ManualMeterOption>> ManualMeterOptionsAsync(string period, CancellationToken ct)
+    {
+        BillingRules.ValidatePeriod(period);
+        var paid = PaidCustomers(period);
+        return db.Subscriptions.AsNoTracking().Where(s => s.Status == "Active" && s.BillingType == "Metered" && s.Meter != null &&
+                !paid.Contains(s.CustomerId))
+            .OrderBy(s => s.Customer.FullName).ThenBy(s => s.Meter!.MeterNumber).ThenBy(s => s.Id)
+            .Select(s => new ManualMeterOption(s.Id, s.Customer.FullName, s.Meter!.MeterNumber, s.Meter.LastReading)).ToListAsync(ct);
+    }
+
+    // Match the invoice by resident even after a transfer, while keeping the subscription query scoped.
+    private IQueryable<string> PaidCustomers(string period) => db.Database.SqlQuery<string>($"""
+        SELECT CustomerId AS Value FROM invoices
+        WHERE Period = {period} AND (Status = 'Paid' OR PaidAmount >= Total)
+        """);
+
+    public async Task<string> SaveAsync(ReadingViewModel m, string actor, bool canManageOthers, CancellationToken ct, bool confirm = false)
     {
         var row = m.Id is null ? null : await db.MeterReadings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == m.Id, ct);
         if (row?.Status == "Confirmed")
             return await CorrectConfirmedAsync(m, row, actor, canManageOthers, ct);
-        return await SaveDraftAsync(m, actor, canManageOthers, ct);
+        return await SaveDraftCoreAsync(m, actor, canManageOthers, null, ct, confirm);
     }
     private async Task<string> CorrectConfirmedAsync(ReadingViewModel m, MeterReading info, string actor, bool canManageOthers, CancellationToken ct)
     {
@@ -63,9 +79,11 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
     public async Task<string> SavePhotoDraftAsync(ReadingViewModel m, ResolvedMeterScan scan, string actor, bool canManageOthers, CancellationToken ct)
         => await SaveDraftCoreAsync(m, actor, canManageOthers, scan, ct);
 
-    private async Task<string> SaveDraftCoreAsync(ReadingViewModel m, string actor, bool canManageOthers, ResolvedMeterScan? scan, CancellationToken ct)
+    private async Task<string> SaveDraftCoreAsync(ReadingViewModel m, string actor, bool canManageOthers, ResolvedMeterScan? scan, CancellationToken ct, bool confirm = false)
     {
         BillingRules.ValidatePeriod(m.Period);
+        if (confirm && (m.Value is < 0 or > 99999999999m || decimal.Round(m.Value, 3) != m.Value))
+            throw new BusinessRuleException("Enter a cumulative reading with at most three decimal places.");
         var s = await repo.SubscriptionAsync(m.SubscriptionId, ct) ?? throw new BusinessRuleException("Subscription not found.");
         if (s.BillingType != "Metered" || s.Meter is null)
             throw new BusinessRuleException("Fixed subscriptions do not require readings.");
@@ -73,7 +91,9 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
             throw new BusinessRuleException("Choose an active metered subscription.");
         if (scan is not null && (scan.Subscription.Id != s.Id || scan.Subscription.Meter?.Id != s.Meter.Id))
             throw new BusinessRuleException("The photo does not belong to this meter assignment. Scan it again.");
-        var row = m.Id is null ? new MeterReading { Id = Guid.NewGuid().ToString(), MeterId = s.Meter.Id, SubscriptionId = s.Id, CustomerId = s.CustomerId, Status = "Draft", CreatedBy = actor, CreatedAt = DateTime.UtcNow, Version = 1, OcrStatus = "No image supplied. Manual verification required." } : await db.MeterReadings.FindAsync([m.Id], ct) ?? throw new BusinessRuleException("Reading not found.");
+        if (scan is null && await PaidCustomers(m.Period).ContainsAsync(s.CustomerId, ct))
+            throw new BusinessRuleException("This resident's invoice for the selected billing month is already paid.");
+        var row = m.Id is null ? new MeterReading { Id = Guid.NewGuid().ToString(), MeterId = s.Meter.Id, SubscriptionId = s.Id, CustomerId = s.CustomerId, Status = "Draft", CreatedBy = actor, CreatedAt = DateTime.UtcNow, Version = confirm ? 0 : 1, OcrStatus = "No image supplied. Manual verification required." } : await db.MeterReadings.FindAsync([m.Id], ct) ?? throw new BusinessRuleException("Reading not found.");
         if (row.Status != "Draft" || row.SubscriptionId != s.Id)
             throw new BusinessRuleException("Only drafts for the same subscription can be changed.");
         if (m.Id is not null && row.CreatedBy != actor && !canManageOthers)
@@ -109,11 +129,26 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         {
             AttachScan(row, scan);
         }
+        await using var tx = confirm ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (confirm)
+        {
+            var subscription = await repo.LockSubscriptionAsync(row.SubscriptionId, ct);
+            await db.Entry(subscription).ReloadAsync(ct);
+            var meter = await repo.LockMeterAsync(row.MeterId, ct);
+            await db.Entry(meter).ReloadAsync(ct);
+            if (subscription.Status != "Active" || subscription.BillingType != "Metered" || subscription.ManagerId != row.ManagerId)
+                throw new BusinessRuleException("The subscription changed. Reopen the reading before confirming it.");
+            if (await PaidCustomers(row.Period).ContainsAsync(row.CustomerId, ct))
+                throw new BusinessRuleException("This resident's invoice for the selected billing month is already paid.");
+            ApplyConfirmation(row, meter, actor);
+        }
         if (m.Id is null)
             db.MeterReadings.Add(row);
-        else
+        else if (!confirm)
             row.Version++;
         await repo.SaveAsync(ct);
+        if (tx is not null)
+            await tx.CommitAsync(ct);
         return row.Id;
     }
 
@@ -210,6 +245,8 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
             throw new BusinessRuleException("Confirm readings in billing-month order.");
         row.PreviousValue = meter.LastReading;
         row.Status = "Confirmed";
+        if (row.PhotoFileName is null)
+            row.OcrStatus = "Manual reading confirmed.";
         row.Version++;
         meter.LastReading = row.Value;
         meter.LastReadingPeriod = row.Period;

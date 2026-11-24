@@ -1,38 +1,77 @@
 @{
     Layout = "~/Views/Shared/_PublicLayout.cshtml";
     ViewData["Title"] = "Generator services in Lebanon";
+    var usage = new[] { ("May", 102), ("Jun", 112), ("Jul", 118), ("Aug", 162), ("Sep", 145), ("Oct", 138) };
 }
-<section class="gp-home-hero" aria-labelledby="home-heading">
-    <div class="gp-bound gp-home-grid">
+<section class="gp-bound gp-home-hero" aria-labelledby="home-heading">
+    <div class="gp-home-grid">
         <div class="gp-intro">
-            <p class="gp-service-label">Generator service in Lebanon</p>
-            <h1 id="home-heading">Manage your<br /> <span>generator account.</span></h1>
-            <p class="gp-lead">Find a plan for your address, see what you used, and pay your monthly bill.</p>
+            <p class="gp-service-label"><gp-icon name="bolt" /> Generator services in Lebanon</p>
+            <h1 id="home-heading">Your generator account, <span>online.</span></h1>
+            <p class="gp-lead">Find a plan for your address, check your meter readings, and pay your monthly bill.</p>
             <div class="gp-actions">
                 <a class="gp-primary" asp-controller="Account" asp-action="Login">Resident sign in <gp-icon name="arrow" /></a>
                 <a class="gp-secondary" asp-controller="Account" asp-action="Register">Create account</a>
             </div>
         </div>
-        <section id="resident-services" class="gp-services" aria-labelledby="services-heading">
-            <h2 id="services-heading">Resident services</h2>
-            <ul class="gp-service-links">
-                <li><a asp-controller="Readings" asp-action="Index"><gp-icon name="meter" /><span>Meter readings</span><gp-icon name="arrow" /></a></li>
-                <li><a asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /><span>Billing &amp; payments</span><gp-icon name="arrow" /></a></li>
-                <li><a asp-controller="Plans" asp-action="Index"><gp-icon name="bolt" /><span>Plans in your area</span><gp-icon name="arrow" /></a></li>
-            </ul>
-        </section>
+        <figure class="gp-meter-preview" aria-labelledby="meter-preview-title">
+            <figcaption id="meter-preview-title">
+                <span class="gp-meter-title"><gp-icon name="meter" /> Meter readings</span>
+                <span class="gp-meter-example">Example</span>
+            </figcaption>
+            <div class="gp-meter-display">
+                <span>October consumption</span>
+                <strong>@usage[^1].Item2 <small>kWh</small></strong>
+                <ul class="gp-meter-chart" aria-label="Example monthly electricity use">
+                    @foreach (var (month, value) in usage)
+                    {
+                        <li class="@(month == "Oct" ? "gp-meter-current" : null)" style="--kwh: @value">
+                            <span class="sr-only">@month: @value kWh</span>
+                            <span class="gp-meter-bar" aria-hidden="true"></span><span aria-hidden="true">@month</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <dl class="gp-meter-values">
+                <div><dt>Previous reading</dt><dd>1,254 kWh</dd></div>
+                <div><dt>Current reading</dt><dd>1,392 kWh</dd></div>
+            </dl>
+        </figure>
     </div>
 </section>
-<section id="generator-teams" class="gp-team" aria-labelledby="team-heading">
-    <div class="gp-bound gp-team-inner">
+
+<section id="resident-services" class="gp-bound gp-services" aria-labelledby="services-heading">
+    <h2 id="services-heading">Resident services</h2>
+    <ul class="gp-service-links">
+        <li><a asp-controller="Plans" asp-action="Index">
+            <span class="gp-service-icon"><gp-icon name="bolt" /></span>
+            <span class="gp-service-copy"><strong>Plans in your area</strong><span>Compare available plans for your address.</span></span>
+            <gp-icon name="arrow" />
+        </a></li>
+        <li><a asp-controller="Readings" asp-action="Index">
+            <span class="gp-service-icon"><gp-icon name="meter" /></span>
+            <span class="gp-service-copy"><strong>Meter readings</strong><span>See confirmed readings and monthly usage.</span></span>
+            <gp-icon name="arrow" />
+        </a></li>
+        <li><a asp-controller="Invoices" asp-action="Index">
+            <span class="gp-service-icon"><gp-icon name="invoice" /></span>
+            <span class="gp-service-copy"><strong>Billing &amp; payments</strong><span>Open your invoices and check what you owe.</span></span>
+            <gp-icon name="arrow" />
+        </a></li>
+    </ul>
+</section>
+
+<section id="generator-teams" class="gp-bound gp-team" aria-labelledby="team-heading">
+    <div class="gp-team-inner">
         <span class="gp-team-icon"><gp-icon name="generator" /></span>
         <div>
-            <h2 id="team-heading">For generator teams</h2>
+            <h2 id="team-heading">Management workspace</h2>
             <p>Manage subscriptions, record meter readings and issue invoices.</p>
         </div>
-        <a class="gp-outline" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+        <a class="gp-outline" asp-area="Management" asp-controller="Account" asp-action="Login" aria-label="Sign for management">Sign <gp-icon name="arrow" /></a>
     </div>
 </section>
+
 <section class="gp-bound gp-help" aria-labelledby="help-heading">
     <h2 id="help-heading">Common questions</h2>
     <div class="gp-help-list">

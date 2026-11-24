@@ -1,4 +1,3 @@
-/* Plan pictures use browser-loaded HTTPS URLs; no images are downloaded by the server. */
 (() => {
     const status = document.querySelector('[data-plan-image-status]');
     function fallback(image) {
@@ -19,30 +18,74 @@
         if (image.complete && image.naturalWidth === 0) fallback(image);
     });
     const input = document.querySelector('[data-plan-image-url]');
-    const preview = document.querySelector('[data-plan-image-preview] img[data-plan-image]');
+    const container = document.querySelector('[data-plan-image-preview]');
+    const preview = container?.querySelector('img[data-plan-image]');
     if (!input || !preview) return;
+    const files = [...document.querySelectorAll('.plan-file-button input')];
+    const remove = document.getElementById('RemoveImage');
     let timer;
-    const update = () => {
-        const value = input.value.trim();
-        let url;
-        try { url = new URL(value); } catch { }
-        if (!value || value.length > 2048 || !url || url.protocol !== 'https:' || url.username || url.password || /[\u0000-\u001f\u007f]/.test(value)) {
-            preview.dataset.usingFallback = 'false';
+    let localUrl;
+
+    function showImage(source, message) {
+        preview.dataset.usingFallback = 'false';
+        if (source) {
+            preview.closest('.plan-image').classList.remove('is-placeholder');
+            preview.hidden = false;
+            if (preview.getAttribute('src') !== source) preview.src = source;
+        } else {
             fallback(preview);
-            if (status) status.textContent = value ? 'Enter a full HTTPS image URL to preview it.' : 'The default plan image is shown.';
+        }
+        status.textContent = message;
+    }
+
+    function update() {
+        if (localUrl) URL.revokeObjectURL(localUrl);
+        localUrl = undefined;
+        const file = files.map(field => field.files[0]).find(Boolean);
+        if (file) {
+            if (file.size > 5 * 1024 * 1024) {
+                showImage(null, 'The image must be 5 MB or smaller.');
+                return;
+            }
+            localUrl = URL.createObjectURL(file);
+            showImage(localUrl, file.name);
             return;
         }
-        preview.dataset.usingFallback = 'false';
-        preview.closest('.plan-image')?.classList.remove('is-placeholder');
-        preview.hidden = false;
-        preview.src = value;
-        if (status) status.textContent = 'Image preview. Save changes to update the plan.';
-    };
+        if (remove?.checked) {
+            showImage(null, 'The default plan image is shown.');
+            return;
+        }
+        const value = input.value.trim();
+        if (!value) {
+            const saved = container.dataset.savedImage;
+            showImage(saved, saved ? 'Current plan image.' : 'The default plan image is shown.');
+            return;
+        }
+        let url;
+        try { url = new URL(value); } catch { }
+        if (value.length > 2048 || !url || url.protocol !== 'https:' || url.username || url.password || /[\u0000-\u001f\u007f]/.test(value)) {
+            showImage(null, 'Enter a full HTTPS image URL to preview it.');
+            return;
+        }
+        showImage(value, 'Image link preview.');
+    }
+
     const billing = document.querySelector('[data-billing-selector]');
     billing?.addEventListener('change', () => {
         preview.dataset.fallback = preview.dataset.fallback.replace(/(?:generator|residence)-scene\.svg$/,
             billing.value === 'Fixed' ? 'residence-scene.svg' : 'generator-scene.svg');
         if (preview.dataset.usingFallback === 'true') { preview.dataset.usingFallback = 'false'; fallback(preview); }
+    });
+    for (const field of files) field.addEventListener('change', () => {
+        if (field.files.length) {
+            for (const other of files) if (other !== field) other.value = '';
+            if (remove) remove.checked = false;
+        }
+        update();
+    });
+    remove?.addEventListener('change', () => {
+        if (remove.checked) for (const field of files) field.value = '';
+        update();
     });
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 450); });
     input.addEventListener('change', () => { clearTimeout(timer); update(); });

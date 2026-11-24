@@ -1,16 +1,14 @@
 using GenPower.Admin.Data;
 using GenPower.Admin.Fuel;
-using GenPower.Admin.Models;
+using GenPower.Admin.Security;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace GenPower.Admin.Controllers;
 
 [Area("Management"), Authorize(Roles = "Admin,Manager")]
-public sealed class FuelStorageController(FuelDbContext db, AdminDbContext adminDb, FuelStorageService storage,
-    UserManager<ApplicationUser> users) : OperationController
+public sealed class FuelStorageController(FuelDbContext db, AdminDbContext adminDb, FuelStorageService storage) : OperationController
 {
     public async Task<IActionResult> Index(string? generatorId, CancellationToken ct)
     {
@@ -33,7 +31,7 @@ public sealed class FuelStorageController(FuelDbContext db, AdminDbContext admin
     {
         if (id is null)
         {
-            await OwnersAsync();
+            await OwnersAsync(ct);
             return View(new FuelWarehouseForm());
         }
         var warehouse = await storage.Warehouses.SingleOrDefaultAsync(w => w.Id == id, ct);
@@ -56,7 +54,7 @@ public sealed class FuelStorageController(FuelDbContext db, AdminDbContext admin
             return RedirectToAction(nameof(Details), new { id });
         }
         if (form.Id is null)
-            await OwnersAsync();
+            await OwnersAsync(ct);
         return View(form);
     }
 
@@ -151,6 +149,6 @@ public sealed class FuelStorageController(FuelDbContext db, AdminDbContext admin
         return View(nameof(Details), new FuelWarehouseDetails(warehouse, reserved, movements, generators, transferForm));
     }
 
-    private async Task OwnersAsync() =>
-        ViewBag.Owners = User.IsInRole("Admin") ? await users.GetUsersInRoleAsync("Manager") : [];
+    private async Task OwnersAsync(CancellationToken ct) =>
+        ViewBag.Owners = User.IsInRole("Admin") ? await OwnerOptions.ManagersAsync(adminDb, ct) : [];
 }

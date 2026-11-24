@@ -15,6 +15,7 @@ public partial class AdminDbContext
         ConfigureScope(modelBuilder);
         modelBuilder.Entity<ApplicationUser>().Property(x => x.ManagerId).HasMaxLength(255);
         modelBuilder.Entity<ApplicationUser>().Property(x => x.DisplayName).HasMaxLength(100);
+        modelBuilder.Entity<ApplicationUser>().Property(x => x.BusinessName).HasMaxLength(100);
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             if (entity.FindProperty("Version") is { } version)
                 version.IsConcurrencyToken = true;

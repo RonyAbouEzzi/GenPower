@@ -8,11 +8,19 @@
 </div>
 </div>
 <section class="panel form-panel">
-<form method="post" >
+<form method="post" enctype="multipart/form-data">
 <div asp-validation-summary="All">
 </div>
 <input asp-for="Id" type="hidden"/><input asp-for="Version" type="hidden"/>
-@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Generator owner</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+@if (User.IsInRole("Admin"))
+{
+    <div class="field">
+        <label asp-for="ManagerId">Generator owner</label>
+        <select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select>
+        <partial name="_SearchableSelect" model='@(("ManagerId", "plan-owner", "Search by business or manager name", (string?)null))' />
+        <span asp-validation-for="ManagerId"></span>
+    </div>
+}
 
 <div class="field">
 <label asp-for="Name">Name</label>
@@ -20,13 +28,34 @@
 <span asp-validation-for="Name">
 </span>
 </div>
-<div class="field">
-<label asp-for="ImageUrl">Plan image URL (optional)</label>
-<input asp-for="ImageUrl" type="url" maxlength="2048" placeholder="https://example.com/plan-image.jpg" data-plan-image-url />
-<span asp-validation-for="ImageUrl"></span>
-<small>Paste a direct HTTPS image URL. Leave it blank to use the default image.</small>
-<div class="plan-image-preview" data-plan-image-preview><partial name="_PlanImage" model="@(new PlanImageViewModel(Model.ImageUrl, Model.Name, Model.BillingType))" /><p class="muted small" data-plan-image-status>Preview of the plan image.</p></div>
-</div>
+<fieldset class="field plan-image-inputs">
+    <legend>Plan image (optional)</legend>
+    <div class="actions">
+        <label class="button secondary plan-file-button">
+            Choose image
+            <input asp-for="ImageUpload" type="file" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <label class="button secondary plan-file-button">
+            Take a photo
+            <input asp-for="CameraPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" />
+        </label>
+    </div>
+    <small>JPEG, PNG, or WebP up to 5 MB.</small>
+    <details class="plan-image-link" open="@(!string.IsNullOrWhiteSpace(Model.ImageUrl))">
+        <summary>Use an image link</summary>
+        <label asp-for="ImageUrl">Direct HTTPS image URL</label>
+        <input asp-for="ImageUrl" type="url" maxlength="2048" placeholder="https://example.com/plan-image.jpg" data-plan-image-url />
+        <span asp-validation-for="ImageUrl"></span>
+    </details>
+    @if (Model.ExistingImageUrl is not null)
+    {
+        <label class="check"><input asp-for="RemoveImage" /> Use the default image</label>
+    }
+    <div class="plan-image-preview" data-plan-image-preview data-saved-image="@Model.ExistingImageUrl">
+        <partial name="_PlanImage" model="@(new PlanImageViewModel(Model.RemoveImage ? null : Model.ImageUrl ?? Model.ExistingImageUrl, Model.Name, Model.BillingType))" />
+        <p class="muted small" data-plan-image-status aria-live="polite">Preview of the plan image.</p>
+    </div>
+</fieldset>
 <div class="field">
 <label asp-for="BillingType">Billing option</label>
 <select asp-for="BillingType" data-billing-selector>

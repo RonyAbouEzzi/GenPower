@@ -61,7 +61,7 @@ public sealed class FuelStorageService(FuelDbContext db, AdminDbContext adminDb,
     {
         var ids = warehouses.Select(w => w.OwnerId).Distinct().ToArray();
         return adminDb.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? u.UserName ?? "", ct);
+            .ToDictionaryAsync(u => u.Id, u => u.BusinessName ?? u.DisplayName ?? u.UserName ?? "", ct);
     }
 
     public Task<decimal> ReservedLitresAsync(string warehouseId, CancellationToken ct) =>

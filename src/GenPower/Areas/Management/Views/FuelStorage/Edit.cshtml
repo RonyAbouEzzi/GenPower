@@ -15,13 +15,11 @@
         {
             <div class="field">
                 <label asp-for="OwnerId">Generator owner</label>
-                <select asp-for="OwnerId" required>
+                <select asp-for="OwnerId" asp-items="ViewBag.Owners" required>
                     <option value="">Choose an owner</option>
-                    @foreach (var owner in (IList<ApplicationUser>)ViewBag.Owners)
-                    {
-                        <option value="@owner.Id">@(owner.DisplayName ?? owner.UserName)</option>
-                    }
                 </select>
+                <partial name="_SearchableSelect" model='@(("OwnerId", "warehouse-owner", "Search by business or manager name", (string?)null))' />
+                <span asp-validation-for="OwnerId"></span>
             </div>
         }
         <div class="field"><label asp-for="Name">Warehouse name</label><input asp-for="Name" /></div>

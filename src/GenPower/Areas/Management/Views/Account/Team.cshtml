@@ -1,13 +1,16 @@
 @model GenPower.Client.Infrastructure.PageResult<TeamMember>
 @{
     ViewData["Title"] = "Team accounts";
-    var owners = (Dictionary<string, string>)ViewBag.TeamManagers;
+    var owners = (Dictionary<string, TeamMember>)ViewBag.TeamManagers;
     var areas = (ILookup<string, string>)ViewBag.CollectorAreas;
 }
 <div class="page-heading"><div><h1>Team accounts</h1><p>Managers own their workspace. Staff and collectors work within their assigned manager's team.</p></div><a class="button" asp-action="CreateStaff">Add account</a></div>
-<section class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Manager</th><th>Service areas</th></tr></thead><tbody>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Business</th><th>Email</th><th>Role</th><th>Manager</th><th>Service areas</th></tr></thead><tbody>
 @foreach(var member in Model.Items){
-    <tr><td><strong>@member.Name</strong></td><td>@member.Email</td><td><span class="badge">@member.Role</span></td><td>@(member.Role == "Manager" ? "Own workspace" : member.Role == "Admin" ? "All workspaces" : member.ManagerId is { } manager ? owners.GetValueOrDefault(manager, "Unassigned") : "Unassigned")</td>
+    var owner = member.ManagerId is { } manager ? owners.GetValueOrDefault(manager) : null;
+    var business = member.Role == "Manager" ? member.BusinessName ?? member.Name : owner?.BusinessName ?? owner?.Name;
+    var person = member.Role == "Manager" && member.BusinessName is null ? "—" : member.Name;
+    <tr><td><strong>@person</strong></td><td>@(business ?? "—")</td><td>@member.Email</td><td><span class="badge">@member.Role</span></td><td>@(member.Role == "Manager" ? "Own workspace" : member.Role == "Admin" ? "All workspaces" : owner?.Name ?? "Unassigned")</td>
     <td>@if (member.Role == "Collector" && member.ManagerId is not null) {
         <span>@(areas.Contains(member.Id) ? string.Join(", ", areas[member.Id]) : "Unassigned")</span>
         <small class="sub"><a asp-action="CollectorAreas" asp-route-id="@member.Id">Assign areas</a></small>

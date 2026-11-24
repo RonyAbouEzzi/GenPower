@@ -12,7 +12,15 @@
 <div asp-validation-summary="All">
 </div>
 <input asp-for="Id" type="hidden"/>
-@if(User.IsInRole("Admin")){<div class="field"><label asp-for="ManagerId">Generator owner</label><select asp-for="ManagerId" asp-items="ViewBag.Managers" data-generator-owner required><option value="">Choose a manager</option></select><span asp-validation-for="ManagerId"></span></div>}
+@if (User.IsInRole("Admin"))
+{
+    <div class="field">
+        <label asp-for="ManagerId">Generator owner</label>
+        <select asp-for="ManagerId" asp-items="ViewBag.Managers" data-generator-owner required><option value="">Choose a manager</option></select>
+        <partial name="_SearchableSelect" model='@(("ManagerId", "generator-owner", "Search by business or manager name", (string?)null))' />
+        <span asp-validation-for="ManagerId"></span>
+    </div>
+}
 
 @if(!User.IsInRole("Admin")){<input asp-for="ManagerId" type="hidden" data-generator-owner />}
 <input asp-for="Version" type="hidden"/>

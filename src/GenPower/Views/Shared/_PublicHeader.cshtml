@@ -15,7 +15,10 @@
             else
             {
                 <a class="gp-service-nav" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="resident-services">Resident services</a>
-                <a class="gp-team-nav" asp-area="Management" asp-controller="Account" asp-action="Login">Management sign in <gp-icon name="arrow" /></a>
+                <div class="gp-team-nav-group">
+                    <span class="gp-team-nav-label">Management</span>
+                    <a class="gp-team-nav" asp-area="Management" asp-controller="Account" asp-action="Login" aria-label="Sign for management">Sign <gp-icon name="arrow" /></a>
+                </div>
             }
         </nav>
         <div class="theme-switch" role="group" aria-label="Color theme">

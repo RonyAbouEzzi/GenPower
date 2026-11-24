@@ -11,5 +11,6 @@ public sealed class ApplicationUser : IdentityUser
     {
         get; set;
     }
+    public string? BusinessName { get; set; }
 
 }

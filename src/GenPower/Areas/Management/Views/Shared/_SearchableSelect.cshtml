@@ -1,0 +1,15 @@
+@model (string SelectId, string Id, string Placeholder, string? DescriptionId)
+<div class="searchable-select" data-search-select-for="@Model.SelectId" hidden>
+    <div class="search-select-control">
+        <input id="@(Model.Id)-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="@(Model.Id)-options" aria-describedby="@Model.DescriptionId" placeholder="@Model.Placeholder"
+               autocomplete="off" spellcheck="false" />
+        <button class="icon-button" type="button" data-search-toggle tabindex="-1" aria-label="Show options">
+            <span aria-hidden="true" class="search-select-chevron"></span>
+        </button>
+    </div>
+    <div class="search-select-popup" data-search-popup hidden>
+        <ul id="@(Model.Id)-options" role="listbox"></ul>
+        <p class="muted" data-search-empty hidden></p>
+    </div>
+</div>

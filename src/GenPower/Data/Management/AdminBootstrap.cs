@@ -52,8 +52,13 @@ public static class AdminBootstrap
         }
 
         var manager = await users.FindByEmailAsync("manager@genpower.test") ?? throw new InvalidOperationException("Demo manager missing.");
-        manager.DisplayName = "Hamra Energy";
-        await users.UpdateAsync(manager);
+        if (manager.BusinessName is null)
+        {
+            manager.BusinessName = "Hamra Energy";
+            if (manager.DisplayName is null or "Hamra Energy")
+                manager.DisplayName = "Demo manager";
+            await users.UpdateAsync(manager);
+        }
         foreach (var role in new[] { "Staff", "Collector" })
         {
             var member = await users.FindByEmailAsync(role.ToLowerInvariant() + "@genpower.test");

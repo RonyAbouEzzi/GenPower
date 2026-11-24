@@ -30,6 +30,10 @@ public sealed class GeneratorViewModel
 }
 public sealed class PlanViewModel : IValidatableObject
 {
+    public IFormFile? ImageUpload { get; set; }
+    public IFormFile? CameraPhoto { get; set; }
+    public bool RemoveImage { get; set; }
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public string? ExistingImageUrl { get; set; }
     [StringLength(GenPower.Contracts.PlanImageUrls.MaxLength, ErrorMessage = "The image URL cannot exceed 2,048 characters.")]
     public string? ImageUrl
     {
@@ -72,7 +76,7 @@ public sealed class PlanViewModel : IValidatableObject
     public bool IsActive { get; set; } = true;
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        if (!GenPower.Contracts.PlanImageUrls.IsAllowed(ImageUrl))
+        if (!GenPower.Contracts.PlanImageUrls.IsExternalAllowed(ImageUrl))
             yield return new("Enter a full HTTPS image URL without a username or password, or leave it blank.", [nameof(ImageUrl)]);
         if (decimal.Round(Maintenance, 2) != Maintenance)
             yield return new("Maintenance must have at most two decimal places.", [nameof(Maintenance)]);
@@ -134,11 +138,6 @@ public sealed class ReadingViewModel
     {
         get; set;
     }
-    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
-    public decimal? PreviousValue
-    {
-        get; set;
-    }
     public long? Version
     {
         get; set;
@@ -168,8 +167,12 @@ public sealed class ReadingViewModel
     {
         get; set;
     }
-    public List<Subscription> Subscriptions { get; set; } = [];
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public IReadOnlyList<ManualMeterOption> MeterOptions { get; set; } = [];
 }
+
+public sealed record ManualMeterOption(string Id, string Resident, string MeterNumber, decimal? PreviousReading);
+
 public sealed class IssueInvoiceViewModel
 {
     [Required] public string SubscriptionId { get; set; } = "";
@@ -179,6 +182,8 @@ public sealed class IssueInvoiceViewModel
 public sealed class StaffViewModel
 {
     [Required, StringLength(100)] public string DisplayName { get; set; } = "";
+    [StringLength(100)] public string? BusinessName { get; set; }
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public string? AssignedBusinessName { get; set; }
     public string? ManagerId
     {
         get; set;
