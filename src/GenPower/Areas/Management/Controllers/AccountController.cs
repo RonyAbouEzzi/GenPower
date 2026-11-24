@@ -3,6 +3,7 @@ using GenPower.Admin.Data;
 using GenPower.Admin.Security;
 using Microsoft.EntityFrameworkCore;
 using GenPower.Admin.ViewModels;
+using GenPower.Client.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -32,22 +33,30 @@ public sealed class AccountController(SignInManager<ApplicationUser> signIn, Use
     }
 
     [Authorize(Roles = "Admin,Manager"), HttpGet]
-    public async Task<IActionResult> Team(CancellationToken ct)
+    public async Task<IActionResult> Team(string? q, CancellationToken ct, int page = 1)
     {
+        var term = ListSearch.Normalize(q);
         var members = await (from u in db.Users
                              join ur in db.UserRoles on u.Id equals ur.UserId
                              join r in db.Roles on ur.RoleId equals r.Id
-                             where r.Name == "Admin" || r.Name == "Manager" || r.Name == "Staff" || r.Name == "Collector"
+                             where (r.Name == "Admin" || r.Name == "Manager" || r.Name == "Staff" || r.Name == "Collector") &&
+                                 (scope.IsAdmin || scope.ManagerId != null && (u.Id == scope.ManagerId || u.ManagerId == scope.ManagerId))
+                             orderby u.DisplayName ?? u.Email, u.Id, r.Name
                              select new TeamMember(u.Id, u.DisplayName ?? u.Email ?? "", u.Email ?? "", r.Name!, u.ManagerId)).ToListAsync(ct);
-        var visible = members.Where(u => scope.IsAdmin || u.Id == scope.ManagerId || u.ManagerId == scope.ManagerId).ToList();
-        var collectorIds = visible.Where(u => u.Role == "Collector").Select(u => u.Id).ToArray();
+        var owners = members.Where(m => m.Role == "Manager").ToDictionary(m => m.Id, m => m.Name);
+        var filtered = members.Where(m => ListSearch.Matches(term, m.Name, m.Email, m.Role,
+            m.ManagerId is { } owner ? owners.GetValueOrDefault(owner) : null)).ToList();
+        var listing = PageResult<TeamMember>.Slice(filtered, page);
+        var collectorIds = listing.Items.Where(u => u.Role == "Collector").Select(u => u.Id).ToArray();
         var assignments = await (from assignment in db.CollectorAreas
                                  join area in db.Areas on assignment.AreaId equals area.Id
                                  where area.IsActive && collectorIds.Contains(assignment.CollectorId)
                                  orderby area.Name
                                  select new { assignment.CollectorId, area.Name }).ToListAsync(ct);
         ViewBag.CollectorAreas = assignments.ToLookup(a => a.CollectorId, a => a.Name);
-        return View(visible);
+        ViewBag.TeamManagers = owners;
+        ViewData["ListSearch"] = term;
+        return View(listing);
     }
 
     [Authorize(Roles = "Admin,Manager"), HttpGet]

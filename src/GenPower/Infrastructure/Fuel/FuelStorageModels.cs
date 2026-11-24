@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using GenPower.Admin.Models.Entities;
 
 namespace GenPower.Admin.Fuel;
 
@@ -75,7 +74,8 @@ public sealed class FuelTransferForm
 }
 
 public sealed record FuelWarehouseList(IReadOnlyList<FuelWarehouse> Warehouses, IReadOnlyDictionary<string, string> Owners);
+public sealed record FuelTransferDestination(string Id, string Name, decimal FreeLitres);
 public sealed record FuelWarehouseDetails(FuelWarehouse Warehouse, decimal ReservedLitres, IReadOnlyList<FuelStockMovement> Movements,
-    IReadOnlyList<Generator> Generators, FuelTransferForm TransferForm);
+    IReadOnlyList<FuelTransferDestination> Generators, FuelTransferForm TransferForm);
 public sealed record FuelTankPage(FuelWarehouse Warehouse, FuelStorageTank? Tank, FuelTankForm Form, string? GeneratorId);
 public sealed record FuelWarehouseQuote(FuelWarehouse Warehouse, decimal AvailableLitres, string OwnerName);

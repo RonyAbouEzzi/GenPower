@@ -1,12 +1,12 @@
-@model List<PlanChangeRequest>
+@model GenPower.Client.Infrastructure.PageResult<PlanChangeRequest>
 @{ ViewData["Title"] = "Plan requests"; ViewData["Live"] = true;
 var plans = (List<Plan>)ViewBag.Plans; var customers = (List<Customer>)ViewBag.Customers;
 var generators = (List<Generator>)ViewBag.Generators; var subscriptions = (List<Subscription>)ViewBag.Subscriptions; }
 <div class="page-heading"><div><h1>Plan requests</h1><p>Review applications, replacements, and cancellations. A decision reason is optional.</p></div></div>
 <section class="request-list">
-@if (Model.Count == 0) { <div class="empty"><strong>No requests yet</strong>Resident submissions appear here automatically.</div> }
+@if (Model.Items.Count == 0) { <div class="empty"><strong>@((string?)ViewData["ListSearch"] is { Length: > 0 } ? "No requests match your search" : "No requests yet")</strong></div> }
 else {
-@foreach (var item in Model) {
+@foreach (var item in Model.Items) {
 var plan = plans.SingleOrDefault(p => p.Id == item.RequestedPlanId);
 var current = subscriptions.SingleOrDefault(s => s.CustomerId == item.CustomerId);
 var needsActivation = item.Action != "Cancel" && current?.Status != "Active";
@@ -20,7 +20,7 @@ var needsMeter = item.Action != "Cancel" && plan?.BillingType == "Metered";
 @if(item.GeneratorId is {} generatorId){<p><span class="muted">Selected generator</span><br /><strong>@generators.FirstOrDefault(g=>g.Id==generatorId)?.Name</strong></p>}
 </div><div>
 @if (item.Status == "Pending") {
-<form asp-action="Decide" method="post" data-request-review><input name="Id" value="@item.Id" type="hidden" />
+<form asp-action="Decide" asp-route-page="@Model.Info.Page" asp-route-q="@ViewData["ListSearch"]" method="post" data-request-review><input name="Id" value="@item.Id" type="hidden" />
 <div class="field"><label for="outcome-@item.Id">Decision</label><select id="outcome-@item.Id" name="Outcome"><option>Approved</option><option>Rejected</option></select></div>
 <div data-approval-fields>
 @if (needsActivation) { <div class="field"><label for="generator-@item.Id">Generator for approval</label><select id="generator-@item.Id" name="GeneratorId" required data-required-for-approval><option value="">Choose a generator</option>@foreach (var g in generators.Where(g=>item.GeneratorId is null || g.Id==item.GeneratorId)) { <option value="@g.Id" selected="@(g.Id == item.GeneratorId)" disabled="@(plan is not null && g.CapacityAmps-g.AllocatedAmps < plan.Amps)">@g.Name &#183; @(g.CapacityAmps-g.AllocatedAmps) A available</option> }</select></div> }
@@ -32,3 +32,4 @@ else { <div class="field"><label for="meter-@item.Id">Meter number</label><input
 <div class="field"><label for="reason-@item.Id">Decision reason (optional)</label><input id="reason-@item.Id" name="Reason" maxlength="500" /></div><button class="button">Send decision</button></form>
 } else { <p class="muted">@item.DecisionReason</p> }</div></div></details>
 } }</section>
+<partial name="_Pager" model="Model.Info" />

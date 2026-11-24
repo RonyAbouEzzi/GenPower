@@ -317,6 +317,10 @@ public sealed class MeterScanTests
     private sealed class StubRepository : IAdminRepository
     {
         public List<Subscription> Subscriptions { get; } = [];
+        public IQueryable<Subscription> SubscriptionRecords() => Subscriptions.AsQueryable();
+        public IQueryable<PlanChangeRequest> RequestRecords() => throw new NotSupportedException();
+        public IQueryable<MeterReading> ReadingRecords() => throw new NotSupportedException();
+        public IQueryable<Invoice> InvoiceRecords() => throw new NotSupportedException();
         public Task<List<Subscription>> SubscriptionsAsync(CancellationToken ct = default) => Task.FromResult(Subscriptions);
         public Task<Subscription?> SubscriptionAsync(string id, CancellationToken ct = default) => Task.FromResult(Subscriptions.SingleOrDefault(x => x.Id == id));
         public Task<List<Generator>> GeneratorsAsync(CancellationToken ct = default) => throw new NotSupportedException();

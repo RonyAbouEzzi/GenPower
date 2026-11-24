@@ -11,7 +11,27 @@ public sealed class FuelMessageHandler(FuelDbContext db, FuelStorageService stor
         var id=orderKey.GetString();var owner=ownerKey.GetString();var o=await db.Orders.SingleOrDefaultAsync(o=>o.Id==id&&o.OwnerId==owner,ct)??throw new PermanentMessageException("Supplier event does not match an owned order.");
         var version=e.Payload.TryGetProperty("version",out var v)?v.GetInt64():0;var fresh=version>o.SupplierVersion;string? detail=null;string? status=null;
         switch(e.MessageType){
-        case nameof(DieselOrderApproved):var approved=e.Read<DieselOrderApproved>();if(fresh){o.ApprovedLitres=approved.ApprovedQuantity;o.Price=approved.PricePerLiter;o.Fee=approved.DeliveryFee;o.Total=approved.TotalAmount;o.UsdToLbp=approved.UsdToLbp;o.Status="Approved";o.Note="Supplier approved the order and reserved stock.";}status="Approved";detail="Supplier approved "+approved.ApprovedQuantity+" litres.";break;
+        case nameof(DieselOrderApproved):
+            var approved = e.Read<DieselOrderApproved>();
+            if (fresh || o.ApprovedLitres == 0)
+            {
+                if (approved.ApprovedQuantity <= 0 || approved.ApprovedQuantity > o.RequestedLitres ||
+                    approved.ApprovedQuantity < o.DeliveredLitres)
+                    throw new PermanentMessageException("The approved quantity is outside the order quantity.");
+                o.ApprovedLitres = approved.ApprovedQuantity;
+                o.Price = approved.PricePerLiter;
+                o.Fee = approved.DeliveryFee;
+                o.Total = approved.TotalAmount;
+                o.UsdToLbp = approved.UsdToLbp;
+            }
+            if (fresh)
+            {
+                o.Status = "Approved";
+                o.Note = "Supplier approved the order and reserved stock.";
+            }
+            status = "Approved";
+            detail = $"Supplier approved {approved.ApprovedQuantity} litres.";
+            break;
         case nameof(DieselOrderRejected):var rejected=e.Read<DieselOrderRejected>();if(fresh){o.Status="Rejected";o.Note=rejected.RejectionReason;}status="Rejected";detail=rejected.RejectionReason;break;
         case nameof(DieselDeliveryScheduled):var scheduled=e.Read<DieselDeliveryScheduled>();if(fresh){o.Status="Scheduled";o.ScheduledAt=scheduled.ScheduledDate;o.Note="Delivery scheduled";}status="Scheduled";detail=$"{scheduled.PlannedQuantity} litres scheduled for {scheduled.ScheduledDate:dd MMM yyyy HH:mm} UTC.";break;
         case nameof(DieselDeliveryProgressed):var progress=e.Read<DieselDeliveryProgressed>();if(fresh){o.Status=progress.DeliveryStatus=="Failed"?"Approved":progress.DeliveryStatus;o.Note=progress.Notes;}status=progress.DeliveryStatus;detail=progress.Notes;break;

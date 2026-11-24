@@ -11,5 +11,6 @@ public interface IPaymentGateway
     }
     Task<CardSession> CreateAsync(CheckoutRequest request, CancellationToken ct);
     Task<CardSession> ReadAsync(string sessionId, CancellationToken ct);
+    Task<CardSession?> FindAsync(string checkoutId, DateTime createdFrom, DateTime createdThrough, CancellationToken ct);
     CardEvent? VerifyWebhook(string body, string signature);
 }

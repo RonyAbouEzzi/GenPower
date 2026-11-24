@@ -78,6 +78,8 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
             throw new BusinessRuleException("Only drafts for the same subscription can be changed.");
         if (m.Id is not null && row.CreatedBy != actor && !canManageOthers)
             throw new BusinessRuleException("This draft belongs to another collector.");
+        if (m.Id is not null && row.Version != m.Version)
+            throw new BusinessRuleException("This draft changed. Reopen it before saving.");
         if (m.Value < s.Meter.LastReading)
             throw new BusinessRuleException("A cumulative reading cannot be lower than the last confirmed reading.");
         if (await db.MeterReadings.IgnoreQueryFilters().AnyAsync(x => x.MeterId == s.Meter.Id && x.Period == m.Period && x.Id != row.Id, ct))
@@ -174,18 +176,27 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         row.OcrStatus = scan.Status;
     }
 
-    public async Task ConfirmAsync(string id, string actor, bool canManageOthers, bool verified, CancellationToken ct)
+    public async Task ConfirmAsync(string id, long version, string actor, bool canManageOthers, bool verified, CancellationToken ct)
     {
         if (!verified)
             throw new BusinessRuleException("Confirm that you checked the meter and entered value.");
         var info = await db.MeterReadings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessRuleException("Reading not found.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var subscription = await repo.LockSubscriptionAsync(info.SubscriptionId, ct);
+        await db.Entry(subscription).ReloadAsync(ct);
+        if (subscription.Status != "Active" || subscription.BillingType != "Metered")
+            throw new BusinessRuleException("Only active metered subscriptions can confirm a reading.");
         var meter = await repo.LockMeterAsync(info.MeterId, ct);
-        var row = await db.MeterReadings.SingleAsync(x => x.Id == id, ct);
+        await db.Entry(meter).ReloadAsync(ct);
+        var row = await db.MeterReadings.SingleOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new BusinessRuleException("Reading not found.");
+        await db.Entry(row).ReloadAsync(ct);
         if (row.CreatedBy != actor && !canManageOthers)
             throw new BusinessRuleException("This reading belongs to another collector.");
         if (row.Status != "Draft")
             throw new BusinessRuleException("Reading is already confirmed.");
+        if (row.Version != version)
+            throw new BusinessRuleException("This draft changed. Reopen it and verify the current reading.");
         ApplyConfirmation(row, meter, actor);
         await repo.SaveAsync(ct);
         await tx.CommitAsync(ct);
@@ -206,11 +217,13 @@ public sealed class MeterReadingService(AdminDbContext db, IAdminRepository repo
         outbox.Add(new MeterReadingPosted(row.Id, meter.Id, meter.MeterNumber, row.SubscriptionId, row.CustomerId, row.Period, row.Value, row.PreviousValue.Value, DateTime.UtcNow, row.Version));
         db.AuditLogs.Add(new AuditLog { Actor = actor, Action = "ReadingConfirmed", EntityId = row.Id, Detail = $"Meter {meter.MeterNumber}: {row.Value} kWh", CreatedAt = DateTime.UtcNow });
     }
-    public async Task DeleteDraftAsync(string id, string actor, bool canManageOthers, CancellationToken ct)
+    public async Task DeleteDraftAsync(string id, long version, string actor, bool canManageOthers, CancellationToken ct)
     {
         var row = await db.MeterReadings.FindAsync([id], ct) ?? throw new BusinessRuleException("Reading not found.");
         if (row.Status != "Draft" || row.CreatedBy != actor && !canManageOthers)
             throw new BusinessRuleException("Only your editable drafts can be deleted.");
+        if (row.Version != version)
+            throw new BusinessRuleException("This draft changed. Reopen it before deleting.");
         db.MeterReadings.Remove(row);
         await repo.SaveAsync(ct);
     }

@@ -9,7 +9,10 @@ public partial class Generator
     public decimal? BurnLitresPerHour { get; set; }
     public decimal? RuntimeFuelLitres { get; set; }
     public DateTime? FuelTrackingSinceUtc { get; set; }
-    public decimal? RefillLitres => TankLitres - FuelLitres;
+    public decimal? RefillLitresAt(DateTime utcNow) =>
+        TankLitres is decimal capacity && EstimatedFuelAt(utcNow) is decimal fuel
+            ? decimal.Round(Math.Max(0, capacity - fuel), 3, MidpointRounding.ToZero)
+            : null;
 
     public decimal? EstimatedFuelAt(DateTime utcNow)
     {

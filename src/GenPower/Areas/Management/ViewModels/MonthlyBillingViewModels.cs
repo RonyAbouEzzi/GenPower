@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using GenPower.Admin.Models.Entities;
 using GenPower.Admin.Services;
+using GenPower.Client.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace GenPower.Admin.ViewModels;
 
@@ -17,6 +18,7 @@ public sealed class InvoiceFilterViewModel
     }
     [BindNever] public List<Customer> Customers { get; set; } = [];
     [BindNever] public List<Invoice> Invoices { get; set; } = [];
+    [BindNever] public PageInfo PageInfo { get; set; } = new(1, 0);
 }
 public sealed class MonthlyPriceEditViewModel
 {
@@ -53,7 +55,11 @@ public sealed record InvoiceBatchResult(int Generated, int AlreadyIssued, int Aw
 public sealed class ReadingListViewModel
 {
     public string Period { get; set; } = BillingRules.CurrentPeriod;
+    public string Status { get; set; } = "all";
+    public IReadOnlyList<ReadingListRow> MonthRows { get; set; } = [];
+    public IReadOnlyList<ReadingListRow> SearchRows { get; set; } = [];
     public IReadOnlyList<ReadingListRow> Rows { get; set; } = [];
+    public PageInfo PageInfo { get; set; } = new(1, 0);
     public HashSet<string> EditableIds { get; set; } = [];
 }
 

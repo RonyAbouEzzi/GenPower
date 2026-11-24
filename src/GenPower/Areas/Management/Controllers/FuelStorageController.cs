@@ -118,6 +118,15 @@ public sealed class FuelStorageController(FuelDbContext db, AdminDbContext admin
         }, generatorId);
     }
 
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> TransferLimit(string id, string generatorId, int? tankPosition, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+        var limit = await storage.TransferLimitAsync(id, generatorId, tankPosition, ct);
+        return limit is decimal litres ? Json(new { litres }) : NotFound();
+    }
+
     [HttpPost]
     public async Task<IActionResult> Transfer([Bind(Prefix = nameof(FuelWarehouseDetails.TransferForm))] FuelTransferForm form, CancellationToken ct)
     {
@@ -137,7 +146,7 @@ public sealed class FuelStorageController(FuelDbContext db, AdminDbContext admin
         var reserved = await storage.ReservedLitresAsync(id, ct);
         var movements = await db.StockMovements.AsNoTracking().Where(m => m.WarehouseId == id)
             .OrderByDescending(m => m.CreatedAt).Take(50).ToListAsync(ct);
-        var generators = await storage.RefuellableGenerators(warehouse.OwnerId).OrderBy(g => g.Name).ToListAsync(ct);
+        var generators = await storage.RefuellableGeneratorsAsync(warehouse.OwnerId, ct);
         ViewData["Live"] = true;
         return View(nameof(Details), new FuelWarehouseDetails(warehouse, reserved, movements, generators, transferForm));
     }

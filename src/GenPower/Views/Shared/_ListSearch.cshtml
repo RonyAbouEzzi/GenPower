@@ -1,0 +1,13 @@
+@model string
+<form class="page-search" method="get" action="@Context.Request.PathBase.Add(Context.Request.Path)" role="search" data-list-search>
+    @foreach (var field in Context.Request.Query.Where(field => !new[] { "q", "page", "selected" }.Contains(field.Key, StringComparer.OrdinalIgnoreCase)))
+    {
+        foreach (var value in field.Value)
+        {
+            <input type="hidden" name="@field.Key" value="@value" />
+        }
+    }
+    <button class="list-search-submit" type="submit" aria-label="Submit search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg></button>
+    <input id="page-search" type="search" name="q" value="@Model" placeholder="Search records…" aria-label="Search all matching records" maxlength="120" autocomplete="off" />
+    <kbd>Ctrl K</kbd>
+</form>

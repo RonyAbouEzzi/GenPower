@@ -55,9 +55,6 @@ public sealed class CollectorService(AdminDbContext db, IAdminRepository repo, [
             """).ToListAsync(ct);
         if (activeCheckout.Count > 0 || successfulPayment.Count > 0)
             throw new BusinessRuleException("This invoice has an active or completed online payment. Check its payment status before accepting cash.");
-        if (!await db.Subscriptions.AnyAsync(s => s.Id == invoice.SubscriptionId, ct))
-            throw new BusinessRuleException("This subscriber is no longer in your assigned areas.");
-
         var paymentId = Guid.NewGuid().ToString();
         var reference = InvoicePaymentMethods.CashReference(paymentId);
         var amount = invoice.Total - invoice.PaidAmount;

@@ -59,7 +59,7 @@
             <h2>Refuel a generator</h2>
             @if (Model.Generators.Count == 0)
             {
-                <p class="muted">Record a fuel level and tank capacity for this owner's generator before transferring fuel.</p>
+                <p class="muted">No active generators have both a recorded fuel level and available tank space.</p>
             }
             else
             {
@@ -68,7 +68,7 @@
                     <input asp-for="TransferForm.TransferId" type="hidden" />
                     <div class="field">
                         <label asp-for="TransferForm.TankPosition">Source tank</label>
-                        <select asp-for="TransferForm.TankPosition">
+                        <select asp-for="TransferForm.TankPosition" data-transfer-source>
                             <option value="">Use tanks in number order</option>
                             @foreach (var tank in warehouse.Tanks.Where(t => t.StoredLitres > 0).OrderBy(t => t.Position))
                             {
@@ -78,15 +78,23 @@
                     </div>
                     <div class="field">
                         <label asp-for="TransferForm.GeneratorId">Generator</label>
-                        <select asp-for="TransferForm.GeneratorId" required>
+                        <select asp-for="TransferForm.GeneratorId" data-transfer-generator required>
                             <option value="">Choose a generator</option>
                             @foreach (var generator in Model.Generators)
                             {
-                                <option value="@generator.Id">@generator.Name · room for @generator.RefillLitres?.ToString("#,##0.###") L</option>
+                                <option value="@generator.Id">@generator.Name · estimated room for @generator.FreeLitres.ToString("#,##0.###") L</option>
                             }
                         </select>
                     </div>
-                    <div class="field"><label asp-for="TransferForm.Litres">Transfer quantity (L)</label><input asp-for="TransferForm.Litres" type="number" min="0.001" max="2000000" step="0.001" required /></div>
+                    <div class="field">
+                        <label asp-for="TransferForm.Litres">Transfer quantity (L)</label>
+                        <div class="fuel-transfer-quantity">
+                            <input asp-for="TransferForm.Litres" type="number" min="0.001" max="2000000" step="0.001" data-transfer-litres required />
+                            <button class="button secondary" type="button" data-fill-transfer="@Url.Action("TransferLimit", new { id = warehouse.Id })">Fill max</button>
+                        </div>
+                        <small class="muted" data-transfer-feedback role="status"></small>
+                    </div>
+                    <p class="muted small">Check the generator's actual tank level before recording a transfer.</p>
                     <button class="button" disabled="@(warehouse.StoredLitres == 0)">Record transfer</button>
                 </form>
             }
@@ -117,4 +125,7 @@
         </div>
     </section>
 }
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/management/js/fuel-transfer.js" asp-append-version="true"></script>
+}

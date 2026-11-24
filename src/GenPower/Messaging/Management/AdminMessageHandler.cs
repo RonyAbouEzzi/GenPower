@@ -102,10 +102,11 @@ public sealed class AdminMessageHandler(AdminDbContext db, [FromKeyedServices("M
                         return;
                     }
                     var invoice = (await db.Invoices.FromSqlInterpolated($"SELECT * FROM invoices WHERE Id={m.InvoiceId} FOR UPDATE").ToListAsync(ct)).SingleOrDefault() ?? throw new PermanentMessageException("Unknown invoice.");
-                    if (invoice.CustomerId != m.CustomerId || invoice.Currency != m.Currency || m.Amount != invoice.Total || m.Amount <= 0 || m.Outcome is not ("Succeeded" or "Failed" or "Cancelled"))
+                    if (invoice.CustomerId != m.CustomerId || invoice.Currency != m.Currency || m.Amount <= 0 || m.Amount > invoice.Total
+                        || m.Outcome is not ("Succeeded" or "Failed" or "Cancelled"))
                         throw new PermanentMessageException("Payment does not match invoice owner, amount, currency or outcome.");
-                    if (m.Outcome == "Succeeded" && invoice.Status == "Paid")
-                        throw new PermanentMessageException("Invoice already settled by another transaction.");
+                    if (m.Outcome == "Succeeded" && (invoice.Status != "Issued" || m.Amount != invoice.Total - invoice.PaidAmount))
+                        throw new PermanentMessageException("Payment does not match the invoice's current balance.");
                     db.PaymentLedgers.Add(new PaymentLedger { Id = m.TransactionId, PaymentAttemptId = m.PaymentAttemptId, InvoiceId = m.InvoiceId, CustomerId = m.CustomerId, Amount = m.Amount, Currency = m.Currency, Outcome = m.Outcome, OccurredAt = m.OccurredAt });
                     db.AuditLogs.Add(new AuditLog
                     {
@@ -114,7 +115,7 @@ public sealed class AdminMessageHandler(AdminDbContext db, [FromKeyedServices("M
                     });
                     if (m.Outcome == "Succeeded")
                     {
-                        invoice.PaidAmount = m.Amount;
+                        invoice.PaidAmount += m.Amount;
                         invoice.Status = "Paid";
                         invoice.Version++;
                         outbox.Add(SnapshotFactory.Invoice(invoice), e.CorrelationId);

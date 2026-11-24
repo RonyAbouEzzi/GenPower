@@ -1,8 +1,11 @@
 using GenPower.Admin.Repositories;
 using GenPower.Admin.Services;
 using GenPower.Admin.ViewModels;
+using GenPower.Admin.Models.Entities;
+using GenPower.Client.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 namespace GenPower.Admin.Controllers;
 
 [Authorize(Roles = "Admin,Manager,Staff")]
@@ -18,13 +21,26 @@ public sealed class InvoicesController(IAdminRepository repo, InvoiceService ser
         return File(pdf.Render(document), "application/pdf", document.FileName);
     }
     [HttpGet]
-    public async Task<IActionResult> Index(InvoiceFilterViewModel model, CancellationToken ct)
+    public async Task<IActionResult> Index(InvoiceFilterViewModel model, string? q, CancellationToken ct, int page = 1)
     {
-        model.Customers = (await repo.SubscriptionsAsync(ct)).Select(s => s.Customer).DistinctBy(c => c.Id).ToList();
+        var term = ListSearch.Normalize(q);
+        ViewData["ListSearch"] = term;
+        model.Customers = await repo.SubscriptionRecords().Select(s => s.Customer).OrderBy(c => c.FullName).ToListAsync(ct);
         if (ModelState.IsValid && await ExecuteAsync(() => { BillingRules.ValidatePeriod(model.Period); return Task.CompletedTask; }))
-            model.Invoices = (await repo.InvoicesAsync(ct)).Where(i => i.Period == model.Period
+        {
+            var records = repo.InvoiceRecords().Where(i => i.Period == model.Period
                 && (model.BillingType == "All" || i.BillingType == model.BillingType)
-                && (string.IsNullOrWhiteSpace(model.CustomerId) || i.CustomerId == model.CustomerId)).ToList();
+                && (string.IsNullOrWhiteSpace(model.CustomerId) || i.CustomerId == model.CustomerId));
+            if (term.Length != 0)
+            {
+                var matchingCustomers = model.Customers.Where(c => ListSearch.Matches(term, c.FullName)).Select(c => c.Id).ToArray();
+                records = records.Where(i => i.CustomerName != null && i.CustomerName.Contains(term) || matchingCustomers.Contains(i.CustomerId) ||
+                    i.PlanName.Contains(term) || i.Status.Contains(term) || i.BillingType.Contains(term) || i.Id.Contains(term));
+            }
+            var listing = await PageResult<Invoice>.ReadAsync(records.OrderByDescending(i => i.IssuedAt).ThenBy(i => i.Id), page, ct);
+            model.Invoices = listing.Items;
+            model.PageInfo = listing.Info;
+        }
         return View(model);
     }
     [HttpPost]

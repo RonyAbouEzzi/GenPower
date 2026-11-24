@@ -1,8 +1,9 @@
 using GenPower.Client.Models.Entities;
+using GenPower.Client.Infrastructure;
 namespace GenPower.Client.ViewModels;
 
-public sealed record RequestListViewModel(List<PlanChangeRequest> Requests, Dictionary<string, string> PlanNames,
-    bool HasSubscription, SubscriptionCopy? Subscription = null, PlanCopy? CurrentPlan = null);
+public sealed record RequestListViewModel(PageResult<PlanChangeRequest> Listing, Dictionary<string, string> PlanNames,
+    bool AwaitingApproval, SubscriptionCopy? Subscription, PlanCopy? CurrentPlan);
 public sealed class CancelPlanViewModel
 {
     [System.ComponentModel.DataAnnotations.Required] public string SubscriptionId { get; set; } = "";

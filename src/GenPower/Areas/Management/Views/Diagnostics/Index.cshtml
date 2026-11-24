@@ -9,11 +9,11 @@
 </div>
 <div class="cards">
 <div class="card">
-<div class="label">Waiting to publish</div>
+<div class="label">Waiting to process</div>
 <div class="value">@Model.Pending</div>
 </div>
 <div class="card">
-<div class="label">Recorded dead letters</div>
+<div class="label">Local messages needing review</div>
 <div class="value">@Model.Failed</div>
 </div>
 </div>
@@ -24,8 +24,35 @@
 </div>
 <button class="button secondary">Trace message</button>
 </form>
-<section class="panel">
-<h2>Recent message log</h2>
+@if (Model.DeadLetters.Items.Count > 0)
+{
+    <section class="panel" id="failed-messages">
+        <h2>Failed local messages</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Message</th><th>Last error</th><th>Action</th></tr></thead>
+                <tbody>
+                    @foreach (var message in Model.DeadLetters.Items)
+                    {
+                        <tr>
+                            <td>@message.MessageType<span class="sub mono">@message.Id</span></td>
+                            <td>@message.LastError</td>
+                            <td>
+                                <form asp-action="Retry" method="post">
+                                    <input type="hidden" name="messageId" value="@message.Id" />
+                                    <button class="button secondary" type="submit">Retry</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model='@(Model.DeadLetters.Info with { QueryKey = "failedPage", Anchor = "failed-messages" })' />
+    </section>
+}
+<section class="panel" id="message-log">
+<h2>Message log</h2>
 <div class="table-wrap">
 <table>
 <thead>
@@ -37,7 +64,7 @@
 <th>Detail</th>
 </tr>
 </thead>
-<tbody>@foreach(var log in Model.Logs){<tr>
+<tbody>@foreach(var log in Model.Logs.Items){<tr>
 <td>@log.CreatedAt.ToString("MM-dd HH:mm:ss")</td>
 <td>@log.MessageType<span class="sub mono">@log.MessageId</span>
 </td>
@@ -47,9 +74,10 @@
 </tr>}</tbody>
 </table>
 </div>
+<partial name="_Pager" model='@(Model.Logs.Info with { QueryKey = "logPage", Anchor = "message-log" })' />
 </section>
-<section class="panel">
-<h2>Recent staff actions</h2>
+<section class="panel" id="staff-actions">
+<h2>Staff actions</h2>
 <div class="table-wrap">
 <table>
 <thead>
@@ -60,7 +88,7 @@
 <th>Actor</th>
 </tr>
 </thead>
-<tbody>@foreach(var audit in Model.Audits){<tr>
+<tbody>@foreach(var audit in Model.Audits.Items){<tr>
 <td>@audit.CreatedAt.ToString("MM-dd HH:mm:ss")</td>
 <td>@audit.Action</td>
 <td>@audit.Detail</td>
@@ -68,4 +96,5 @@
 </tr>}</tbody>
 </table>
 </div>
+<partial name="_Pager" model='@(Model.Audits.Info with { QueryKey = "auditPage", Anchor = "staff-actions" })' />
 </section>

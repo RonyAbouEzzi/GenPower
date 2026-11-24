@@ -1,0 +1,38 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Http.Extensions
+@model GenPower.Client.Infrastructure.PageInfo
+@functions {
+    private string PageLink(int page)
+    {
+        var query = new QueryBuilder();
+        foreach (var field in Context.Request.Query)
+        {
+            if (!field.Key.Equals(Model.QueryKey, StringComparison.OrdinalIgnoreCase) &&
+                !field.Key.Equals("selected", StringComparison.OrdinalIgnoreCase))
+                query.Add(field.Key, field.Value.ToArray()!);
+        }
+        query.Add(Model.QueryKey, page.ToString(CultureInfo.InvariantCulture));
+        var path = Context.Request.PathBase.Add(Context.Request.Path);
+        return path.ToUriComponent() + query.ToQueryString() + (Model.Anchor is null ? "" : "#" + Model.Anchor);
+    }
+}
+@if (Model.Total > 0)
+{
+    <div class="list-pagination">
+        <span>Showing @((Model.Offset + 1).ToString("N0"))–@((Model.Offset + Math.Min(Model.PageSize, Model.Total - Model.Offset)).ToString("N0")) of @Model.Total.ToString("N0")</span>
+        @if (Model.PageCount > 1)
+        {
+            <nav aria-label="@(Model.Anchor is null ? "Pagination" : Model.Anchor.Replace('-', ' ') + " pagination")">
+                @if (Model.Page > 1)
+                {
+                    <a class="button secondary small" href="@PageLink(Model.Page - 1)" rel="prev">Previous</a>
+                }
+                <span aria-current="page">Page @Model.Page of @Model.PageCount</span>
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a class="button secondary small" href="@PageLink(Model.Page + 1)" rel="next">Next</a>
+                }
+            </nav>
+        }
+    </div>
+}

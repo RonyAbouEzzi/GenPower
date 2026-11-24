@@ -4,8 +4,8 @@
     var accountName = User.Identity?.Name ?? "";
     var initial = accountName.Length > 0 ? accountName[..1].ToUpperInvariant() : "G";
     var canManage = User.IsInRole("Admin") || User.IsInRole("Manager");
-    var canBill = canManage || User.IsInRole("Staff");
-    var isCollector = !canBill && User.IsInRole("Collector");
+    var canOperate = canManage || User.IsInRole("Staff");
+    var isCollector = !canOperate && User.IsInRole("Collector");
     var accountId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var sectionList = action == "Index" || (controller == "Account" && action == "Team");
 }
@@ -19,6 +19,7 @@
     <script src="~/management/js/theme.js" asp-append-version="true"></script>
     <link rel="icon" href="~/management/images/brand-mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/management/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pagination.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/sidebar-notifications.css" asp-append-version="true" />
 @if(ViewData["Map"] is true){<link rel="stylesheet" href="~/management/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/management/css/location-map.css" asp-append-version="true" />}
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
@@ -49,16 +50,16 @@
 {
     <a class="nav-link @((controller == "Generators") ? "active" : "")" asp-controller="Generators" asp-action="Index" aria-current="@((controller == "Generators") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-generator" /></svg><span>Generators</span><partial name="_SidebarBadge" model='@("generators")' /></a>
 }
-@if (canManage)
+@if (canOperate)
 {
     <a class="nav-link @((controller == "Subscriptions") ? "active" : "")" asp-controller="Subscriptions" asp-action="Index" aria-current="@((controller == "Subscriptions") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-users" /></svg><span>Subscribers</span><partial name="_SidebarBadge" model='@("subscribers")' /></a>
 }
 <a class="nav-link @((controller == "Readings") ? "active" : "")" asp-controller="Readings" asp-action="Index" aria-current="@((controller == "Readings") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-meter" /></svg><span>Meter readings</span><partial name="_SidebarBadge" model='@("readings")' /></a>
-@if (canBill)
+@if (canOperate)
 {
     <a class="nav-link @((controller == "Invoices" && action != "Payments") ? "active" : "")" asp-controller="Invoices" asp-action="Index" aria-current="@((controller == "Invoices" && action != "Payments") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-invoice" /></svg><span>Billing</span><partial name="_SidebarBadge" model='@("billing")' /></a>
 }
-@if (canManage)
+@if (canOperate)
 {
     <a class="nav-link @((controller == "Requests") ? "active" : "")" asp-controller="Requests" asp-action="Index" aria-current="@((controller == "Requests") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-plan" /></svg><span>Plan requests</span><partial name="_SidebarBadge" model='@("requests")' /></a>
 }
@@ -66,7 +67,7 @@
 {
     <a class="nav-link @((controller == "Plans") ? "active" : "")" asp-controller="Plans" asp-action="Index" aria-current="@((controller == "Plans") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><span>Plan catalogue</span><partial name="_SidebarBadge" model='@("catalogue")' /></a>
 }
-@if (canBill)
+@if (canOperate)
 {
     <a class="nav-link @((controller == "Reports") ? "active" : "")" asp-controller="Reports" asp-action="Index" aria-current="@((controller == "Reports") ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Reports</span><partial name="_SidebarBadge" model='@("reports")' /></a>
 }
@@ -93,7 +94,14 @@
         <div class="workspace">
             <header class="topbar">
                 <button class="icon-button menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="app-navigation" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
-                <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="@(controller == "Collections" ? "Search subscriber name…" : "Search this page…")" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                @if (ViewData["ListSearch"] is string query)
+                {
+                    <partial name="_ListSearch" model="query" />
+                }
+                else
+                {
+                    <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="@(controller == "Collections" ? "Search subscriber name…" : "Search this page…")" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                }
                 <div class="topbar-tools">
                     <div id="live-status" class="live" role="status">Connecting…</div>
                     <div class="theme-switch" role="group" aria-label="Color theme">

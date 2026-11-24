@@ -14,6 +14,14 @@ public sealed class CollectorSubscriber
     public string AreaId { get; set; } = null!;
 }
 
+public sealed class CollectorInvoice
+{
+    public string CollectorId { get; set; } = null!;
+    public string InvoiceId { get; set; } = null!;
+    public string SubscriptionId { get; set; } = null!;
+    public string CustomerId { get; set; } = null!;
+}
+
 public sealed class CollectorMeterVisit
 {
     public required string SubscriptionId { get; set; }

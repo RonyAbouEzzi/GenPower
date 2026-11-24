@@ -75,6 +75,7 @@
     }
 
     function filterRecords() {
+        if (document.querySelector('[data-list-search]')) return;
         const query = (document.querySelector('#page-search')?.value || '').trim().toLocaleLowerCase();
         let visible = 0, total = 0;
         document.querySelectorAll('#live-region tbody tr, #live-region .request-card').forEach(row => {

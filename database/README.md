@@ -24,6 +24,8 @@ The GenPower migrations `OwnerFuelWarehouses` and `TankMaintenance` add owner wa
 
 The GenPower `GeneratorRuntimeTracking` and `AutomaticGeneratorRuntime` migrations persist the runtime estimate and initialize it for active generators with a fuel reading and hourly burn rate. GenPower estimates continuous fuel use at that rate while the generator is active. Enter a fresh tank reading to recalibrate the estimate.
 
+For an existing combined GenPower database, apply `CollectionAndLocalDelivery` before starting the updated GenPower app. Set `GENPOWER_DESIGN_CONNECTION` to the GenPower MySQL connection string and run `dotnet ef database update --project src/GenPower/Genpower.clientapp.csproj --context FuelDbContext`. Fresh installs already include this migration in `genpower.sql`.
+
 ## Collector assignments and monthly collections
 
 For an existing GenPower database, select `GenPowerDb` in Workbench and run `migrations/20261123_collector_workflow.sql` before starting the updated app. Fresh setups include this schema. Managers assign collectors to active service areas in **Team accounts**. Collector access follows the subscriber pin, the generator's coverage and the collector's assignments. A legacy subscriber without a pin can still appear if their saved area matches, with directions available once a pin is saved.

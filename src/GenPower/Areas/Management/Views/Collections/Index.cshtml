@@ -4,8 +4,9 @@
     ViewData["Title"] = "Collections";
     ViewData["Live"] = true;
     var collector = User.IsInRole("Collector") && !User.IsInRole("Admin") && !User.IsInRole("Manager") && !User.IsInRole("Staff");
-    var needsPhoto = Model.Rows.Count(r => r.NeedsPhoto);
-    var collected = Model.Rows.Count(r => r.NeedsPhoto && r.PhotoCollected);
+    var query = (string?)ViewData["ListSearch"];
+    var filters = new[] { ("all", "All", Model.MatchingSubscribers), ("Missing", "Photos missing", Model.PhotosNeeded - Model.PhotosCollected),
+        ("Collected", "Photos collected", Model.PhotosCollected) };
 }
 <div class="page-heading">
     <div>
@@ -18,6 +19,8 @@
 <section class="panel">
     <form method="get" asp-action="Index" class="billing-filter">
         <div asp-validation-summary="All"></div>
+        @if (!string.IsNullOrEmpty(query)) { <input type="hidden" name="q" value="@query" /> }
+        @if (Model.Status != "all") { <input type="hidden" name="status" value="@Model.Status" /> }
         <div class="field"><label for="collection-period">Billing month</label><input type="month" id="collection-period" name="period" value="@Model.Period" required /></div>
         <button class="button secondary" type="submit">Apply month</button>
     </form>
@@ -25,19 +28,21 @@
 </section>
 <section class="panel">
     <div class="panel-head">
-        <div><h2>Monthly checklist</h2><p class="panel-subtitle">@collected of @needsPhoto meter photos collected</p></div>
+        <div><h2>Monthly checklist</h2><p class="panel-subtitle">@Model.PhotosCollected of @Model.PhotosNeeded meter photos collected</p></div>
     </div>
+    <nav class="record-toolbar" aria-label="Filter by photo collection">
+        @foreach (var (value, label, count) in filters)
+        {
+            <a class="filter-chip" asp-action="Index" asp-route-period="@Model.Period" asp-route-status="@value" asp-route-q="@query"
+               aria-current="@(value == Model.Status ? "true" : null)">@label (@count)</a>
+        }
+    </nav>
     @if (Model.Rows.Count == 0)
     {
-        <div class="empty"><strong>No subscribers to show</strong><p>Active subscribers appear here when they are in your workspace.</p></div>
+        <div class="empty"><strong>No subscribers match these filters</strong></div>
     }
     else
     {
-        <div class="record-toolbar" role="group" aria-label="Filter by photo collection">
-            <button class="filter-chip" type="button" data-status-filter="all" aria-pressed="true">All (@Model.Rows.Count)</button>
-            <button class="filter-chip" type="button" data-status-filter="Missing" aria-pressed="false">Photos missing (@(needsPhoto - collected))</button>
-            <button class="filter-chip" type="button" data-status-filter="Collected" aria-pressed="false">Photos collected (@collected)</button>
-        </div>
         <div class="table-wrap">
             <table class="collection-records" role="table">
                 <thead role="rowgroup"><tr role="row"><th role="columnheader">Subscriber / location</th><th role="columnheader">Meter photo</th><th role="columnheader">Invoice</th><th role="columnheader">Payment</th><th role="columnheader">Actions</th></tr></thead>
@@ -47,8 +52,7 @@
                     var s = row.Subscription;
                     var customer = s.Customer;
                     var invoice = row.Invoice;
-                    var photoStatus = row.NeedsPhoto ? (row.PhotoCollected ? "Collected" : "Missing") : "NotRequired";
-                    <tr role="row" data-status="@photoStatus">
+                    <tr role="row" data-status="@row.PhotoStatus">
                         <td role="cell" class="collection-subscriber">
                             <strong>@customer.FullName</strong><small class="sub">@customer.Address</small>
                             @if (Geography.ValidPoint(customer.Latitude, customer.Longitude))
@@ -70,14 +74,14 @@
                                 }
                                 else if (collector)
                                 {
-                                    <form asp-action="MarkPhoto" asp-route-id="@s.Id" method="post">
+                                    <form asp-action="MarkPhoto" asp-route-id="@s.Id" asp-route-q="@query" asp-route-status="@Model.Status" asp-route-page="@Model.PageInfo.Page" method="post">
                                         <input name="period" type="hidden" value="@Model.Period" />
                                         <button class="button secondary small" type="submit" aria-label="Check photo collected for @customer.FullName"><gp-icon name="check" /> Check collected</button>
                                     </form>
                                 }
                                 else { <span class="badge Pending">Missing</span> }
                             }
-                            else { <span class="muted">@(s.BillingType == "Metered" ? "Meter unassigned" : "No photo required")</span> }
+                            else { <span class="muted">@(s.Status != "Active" ? "Subscription ended" : s.BillingType == "Metered" ? "Meter unassigned" : "No photo required")</span> }
                         </td>
                         <td role="cell">
                             <span class="collection-mobile-label" aria-hidden="true">Invoice</span>
@@ -102,6 +106,7 @@
                 </tbody>
             </table>
         </div>
+        <partial name="_Pager" model="Model.PageInfo" />
         <p class="table-summary">A photo check tracks collection. Billing uses the confirmed meter reading.</p>
     }
 </section>

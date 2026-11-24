@@ -1,6 +1,7 @@
 using GenPower.Client.Repositories;
 using GenPower.Client.Services;
 using GenPower.Client.ViewModels;
+using GenPower.Client.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Client.Controllers;
@@ -8,11 +9,16 @@ namespace GenPower.Client.Controllers;
 [Authorize(Roles = "Customer")]
 public sealed class RequestsController(IClientRepository repo, ResidentService service, PlanCatalogueService catalogue) : OperationController
 {
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct, string? q = null, int page = 1)
     {
         var subscription = await repo.SubscriptionAsync(ActorId, ct);
         var currentPlan = subscription is null ? null : await repo.PlanAsync(subscription.PlanId, ct);
-        return View(new RequestListViewModel(await repo.RequestsAsync(ActorId, ct), await repo.PlanNamesAsync(ct), subscription?.Status == "Active", subscription, currentPlan));
+        var planNames = await repo.PlanNamesAsync(ct);
+        var term = ListSearch.Normalize(q);
+        var matchingPlans = term.Length == 0 ? [] : planNames.Where(plan => ListSearch.Matches(term, plan.Value)).Select(plan => plan.Key).ToArray();
+        var (listing, awaiting) = await repo.RequestsPageAsync(ActorId, term, matchingPlans, page, ct);
+        ViewData["ListSearch"] = term;
+        return View(new RequestListViewModel(listing, planNames, awaiting, subscription, currentPlan));
     }
     [HttpGet]
     public async Task<IActionResult> Edit(string? id, CancellationToken ct, string? billingType = null, string? generatorId = null, string? planId = null)

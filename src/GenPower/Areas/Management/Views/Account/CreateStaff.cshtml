@@ -32,6 +32,7 @@
 <option>Collector</option>
 @if(User.IsInRole("Admin")){<option>Manager</option><option>Admin</option>}
 </select>
+<small>Staff manage subscribers, plan requests, meter readings, and billing for their assigned manager.</small>
 <span asp-validation-for="Role">
 </span>
 </div>

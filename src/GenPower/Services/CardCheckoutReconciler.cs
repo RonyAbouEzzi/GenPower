@@ -12,14 +12,16 @@ public sealed class CardCheckoutReconciler(IServiceScopeFactory scopes, ILogger<
             try
             {
                 await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
-                List<(string Id, string Provider)> pending;
+                List<string> pending;
                 using (var scope = scopes.CreateScope())
                 {
                     if (!scope.ServiceProvider.GetRequiredService<CardCheckoutService>().Configured)
                         continue;
                     var db = scope.ServiceProvider.GetRequiredService<ClientDbContext>();
-                    var rows = await db.CardCheckouts.AsNoTracking().Where(c => c.Status == "Ready" && c.ProviderSessionId != null).OrderBy(c => c.CreatedAt).Take(10).Select(c => new { c.Id, c.ProviderSessionId }).ToListAsync(stoppingToken);
-                    pending = rows.Select(c => (c.Id, c.ProviderSessionId!)).ToList();
+                    var cutoff = CardCheckoutService.RecoveryCutoff(DateTime.UtcNow);
+                    pending = await db.CardCheckouts.AsNoTracking().Where(c => c.ActiveInvoiceId != null &&
+                            (c.Status == "Ready" || c.Status == "Creating" && c.CreatedAt <= cutoff))
+                        .OrderBy(c => c.CreatedAt).Select(c => c.Id).ToListAsync(stoppingToken);
                 }
                 foreach (var checkout in pending)
                 {
@@ -28,11 +30,11 @@ public sealed class CardCheckoutReconciler(IServiceScopeFactory scopes, ILogger<
                     timeout.CancelAfter(TimeSpan.FromSeconds(20));
                     try
                     {
-                        await scope.ServiceProvider.GetRequiredService<CardCheckoutService>().RefreshAsync(checkout.Id, checkout.Provider, null, timeout.Token);
+                        await scope.ServiceProvider.GetRequiredService<CardCheckoutService>().ReconcileAsync(checkout, timeout.Token);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                     {
-                        logger.LogWarning("Card payment confirmation will be retried for checkout {CheckoutId}; error type {ErrorType}", checkout.Id, ex.GetType().Name);
+                        logger.LogWarning("Card payment confirmation will be retried for checkout {CheckoutId}; error type {ErrorType}", checkout, ex.GetType().Name);
                     }
                 }
             }

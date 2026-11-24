@@ -16,6 +16,7 @@
     <script src="~/js/theme.js" asp-append-version="true"></script>
     <link rel="icon" href="~/images/brand-mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pagination.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/sidebar-notifications.css" asp-append-version="true" />
 @if(ViewData["Map"] is true){<link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/location-map.css" asp-append-version="true" />}
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
@@ -50,7 +51,14 @@
         <div class="workspace">
             <header class="topbar">
                 <button class="icon-button menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="app-navigation" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
-                <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="Search this page…" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                @if (ViewData["ListSearch"] is string query)
+                {
+                    <partial name="_ListSearch" model="query" />
+                }
+                else
+                {
+                    <div class="page-search"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><input id="page-search" type="search" placeholder="Search this page…" aria-label="Search the records on this page" autocomplete="off" /><kbd>Ctrl K</kbd></div>
+                }
                 <div class="topbar-tools">
                     <div id="live-status" class="live" role="status">Connecting…</div>
                     <div class="theme-switch" role="group" aria-label="Color theme">

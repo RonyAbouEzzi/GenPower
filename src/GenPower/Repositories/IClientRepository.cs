@@ -1,4 +1,5 @@
 using GenPower.Client.Models.Entities;
+using GenPower.Client.Infrastructure;
 namespace GenPower.Client.Repositories;
 
 public interface IClientRepository
@@ -11,6 +12,11 @@ public interface IClientRepository
     Task<List<PlanCopy>> PlansAsync(CancellationToken ct = default);
     Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default);
     Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default);
+    Task<(PageResult<PlanChangeRequest> Listing, bool AwaitingApproval)> RequestsPageAsync(string customerId,
+        string term, string[] matchingPlanIds, int page, CancellationToken ct);
+    IQueryable<InvoiceCopy> InvoiceRecords(string customerId);
+    IQueryable<PaymentAttempt> PaymentRecords(string customerId);
+    IQueryable<MeterReadingCopy> ReadingRecords(string customerId);
     Task<List<PlanChangeRequest>> RequestsAsync(string customerId, CancellationToken ct = default);
     Task<PlanChangeRequest?> RequestAsync(string id, string customerId, CancellationToken ct = default);
     Task<List<InvoiceCopy>> InvoicesAsync(string customerId, CancellationToken ct = default);

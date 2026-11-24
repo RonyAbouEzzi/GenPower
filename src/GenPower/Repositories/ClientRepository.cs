@@ -1,5 +1,6 @@
 using GenPower.Client.Data;
 using GenPower.Client.Models.Entities;
+using GenPower.Client.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 namespace GenPower.Client.Repositories;
 
@@ -30,12 +31,30 @@ public sealed class ClientRepository(ClientDbContext db) : IClientRepository
     public Task<List<PlanCopy>> PlansAsync(CancellationToken ct = default) => db.PlanCopies.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.BillingType).ThenBy(x => x.Amps).ToListAsync(ct);
     public Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default) => db.PlanCopies.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
     public Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default) => db.PlanCopies.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, ct);
-    public Task<List<PlanChangeRequest>> RequestsAsync(string id, CancellationToken ct = default) => db.PlanChangeRequests.AsNoTracking().Where(x => x.CustomerId == id).OrderByDescending(x => x.SubmittedAt).ToListAsync(ct);
+    private IQueryable<PlanChangeRequest> RequestRecords(string id) => db.PlanChangeRequests.AsNoTracking().Where(x => x.CustomerId == id);
+    public async Task<(PageResult<PlanChangeRequest> Listing, bool AwaitingApproval)> RequestsPageAsync(string id,
+        string term, string[] matchingPlanIds, int page, CancellationToken ct)
+    {
+        var records = RequestRecords(id);
+        var awaiting = await records.AnyAsync(r => r.Status == "Submitted", ct);
+        if (term.Length != 0)
+        {
+            var awaitingTerm = ListSearch.Matches(term, "Awaiting approval");
+            records = records.Where(r => matchingPlanIds.Contains(r.RequestedPlanId) || r.Status.Contains(term) ||
+                r.Action.Contains(term) || awaitingTerm && r.Status == "Submitted");
+        }
+        var listing = await PageResult<PlanChangeRequest>.ReadAsync(records.OrderByDescending(r => r.SubmittedAt).ThenBy(r => r.Id), page, ct);
+        return (listing, awaiting);
+    }
+    public Task<List<PlanChangeRequest>> RequestsAsync(string id, CancellationToken ct = default) => RequestRecords(id).OrderByDescending(x => x.SubmittedAt).ToListAsync(ct);
     public Task<PlanChangeRequest?> RequestAsync(string id, string customerId, CancellationToken ct = default) => db.PlanChangeRequests.SingleOrDefaultAsync(x => x.Id == id && x.CustomerId == customerId, ct);
-    public Task<List<InvoiceCopy>> InvoicesAsync(string id, CancellationToken ct = default) => db.InvoiceCopies.AsNoTracking().Where(x => x.CustomerId == id).OrderByDescending(x => x.Period).ToListAsync(ct);
+    public IQueryable<InvoiceCopy> InvoiceRecords(string id) => db.InvoiceCopies.AsNoTracking().Where(x => x.CustomerId == id);
+    public Task<List<InvoiceCopy>> InvoicesAsync(string id, CancellationToken ct = default) => InvoiceRecords(id).OrderByDescending(x => x.Period).ToListAsync(ct);
     public Task<InvoiceCopy?> InvoiceAsync(string id, string customerId, CancellationToken ct = default) => db.InvoiceCopies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.CustomerId == customerId, ct);
-    public Task<List<PaymentAttempt>> PaymentsAsync(string id, CancellationToken ct = default) => db.PaymentAttempts.AsNoTracking().Where(x => x.CustomerId == id).OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
-    public Task<List<MeterReadingCopy>> ReadingsAsync(string id, CancellationToken ct = default) => db.MeterReadingCopies.AsNoTracking().Where(x => x.CustomerId == id).OrderByDescending(x => x.Period).ToListAsync(ct);
+    public IQueryable<PaymentAttempt> PaymentRecords(string id) => db.PaymentAttempts.AsNoTracking().Where(x => x.CustomerId == id);
+    public IQueryable<MeterReadingCopy> ReadingRecords(string id) => db.MeterReadingCopies.AsNoTracking().Where(x => x.CustomerId == id);
+    public Task<List<PaymentAttempt>> PaymentsAsync(string id, CancellationToken ct = default) => PaymentRecords(id).OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+    public Task<List<MeterReadingCopy>> ReadingsAsync(string id, CancellationToken ct = default) => ReadingRecords(id).OrderByDescending(x => x.Period).ToListAsync(ct);
     public void AddRequest(PlanChangeRequest r) => db.PlanChangeRequests.Add(r);
     public void RemoveRequest(PlanChangeRequest r) => db.PlanChangeRequests.Remove(r);
     public void AddPayment(PaymentAttempt p) => db.PaymentAttempts.Add(p);

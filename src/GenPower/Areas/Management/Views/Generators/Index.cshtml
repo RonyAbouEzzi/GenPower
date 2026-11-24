@@ -1,4 +1,5 @@
 @model List<Generator>
+@using System.Globalization
 @{
     ViewData["Title"] = "Generators";
     ViewData["Live"] = true;
@@ -27,9 +28,12 @@
 </tr>
 </thead>
 <tbody>@foreach(var item in Model){
+var estimatedFuel = item.EstimatedFuelAt(now);
+var refill = item.RefillLitresAt(now);
 var runtimeHours = item.EstimatedRunHoursAt(now);
-var tracking = item.FuelTrackingSinceUtc.HasValue;
-<tr>
+var tracking = item.FuelTrackingSinceUtc.HasValue && runtimeHours.HasValue && item.TankLitres.HasValue;
+<tr data-fuel-tank-litres="@item.TankLitres?.ToString(CultureInfo.InvariantCulture)"
+    data-fuel-hourly-rate="@item.BurnLitresPerHour?.ToString(CultureInfo.InvariantCulture)">
 <td>
 <strong>@item.Name</strong>
 </td>
@@ -39,10 +43,10 @@ var tracking = item.FuelTrackingSinceUtc.HasValue;
 <td>
 @if (item.TankLitres is decimal tank)
 {
-    <strong>@(item.FuelLitres?.ToString("0.###") ?? "—") / @tank.ToString("0.###") L recorded</strong>
-    @if (item.RefillLitres is decimal refill)
+    <strong><span data-fuel-litres-left>@(estimatedFuel?.ToString("#,##0.###") ?? "—")</span> / @tank.ToString("#,##0.###") L @(tracking || item.RuntimeFuelLitres.HasValue ? "estimated" : "recorded")</strong>
+    @if (refill.HasValue)
     {
-        <div class="muted small">Room for @refill.ToString("0.###") L based on recorded fuel</div>
+        <div class="muted small">Room for <span data-fuel-refill-room>@refill.Value.ToString("#,##0.###")</span> L</div>
     }
     @if (runtimeHours is decimal hours)
     {
@@ -52,7 +56,7 @@ var tracking = item.FuelTrackingSinceUtc.HasValue;
             About
             @if (tracking)
             {
-                <strong data-fuel-runtime-seconds="@((hours * 3600).ToString(System.Globalization.CultureInfo.InvariantCulture))">@duration</strong>
+                <strong data-fuel-runtime-seconds="@((hours * 3600).ToString(CultureInfo.InvariantCulture))">@duration</strong>
             }
             else
             {
@@ -68,9 +72,10 @@ else { <span class="muted">Tank details pending</span> }
 <td>
 <div class="actions">
 <a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
-@if (item.IsActive && item.ManagerId is not null && item.RefillLitres is > 0)
+@if (item.IsActive && item.ManagerId is not null && (refill is > 0 || tracking))
 {
-    <a asp-controller="FuelStorage" asp-action="Index" asp-route-generatorId="@item.Id">Refuel</a>
+    <a asp-controller="FuelStorage" asp-action="Index" asp-route-generatorId="@item.Id"
+       data-fuel-refuel hidden="@(refill is not > 0)">Refuel</a>
 }
 <form asp-action="Delete" method="post">
 <input name="id" value="@item.Id" type="hidden"/>

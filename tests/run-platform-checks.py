@@ -1,13 +1,16 @@
 """Isolated MySQL + RabbitMQ + HTTP verification. Never touches application data."""
 from pathlib import Path
 from urllib.request import Request,urlopen,build_opener,HTTPCookieProcessor
-from urllib.parse import quote,urlencode
+from urllib.parse import quote,urlencode,urlsplit,parse_qs
 from urllib.error import HTTPError
 from http.cookiejar import CookieJar
 from html.parser import HTMLParser
 import base64,json,os,secrets,subprocess,time,uuid,hashlib,struct,atexit,socket,shutil,concurrent.futures
 
 root=Path(__file__).resolve().parents[1];source=root
+artifacts=os.environ.get('PLATFORM_TEST_ARTIFACTS_PATH')
+def binary(project,directory):
+ return (Path(artifacts).resolve()/'bin'/project/'debug' if artifacts else source/directory/'bin/Debug/net10.0')/(project+'.dll')
 run=uuid.uuid4().hex[:8];fixture=root/'TestResults'/('platform-'+run);fixture.mkdir(parents=True);(fixture/'data').mkdir()
 mysqlbin=Path(os.environ.get('PLATFORM_TEST_MYSQL_BIN',r'C:\Program Files\MySQL\MySQL Server 8.0\bin'));port=int(os.environ.get('PLATFORM_TEST_MYSQL_PORT','33416'));password=secrets.token_hex(20);broker=os.environ['PLATFORM_TEST_RABBIT_PASSWORD'];vhost='platform-test-'+run
 env=dict(os.environ);env.update({'DOTNET_CLI_HOME':str(root/'TestResults/dotnet-home'),'DOTNET_GENERATE_ASPNET_CERTIFICATE':'false','MSBuildEnableWorkloadResolver':'false','DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER':'1'})
@@ -67,6 +70,7 @@ def run_extra_checks(resume=False):
  else:
   sub=sql(f"SELECT Id FROM GenPowerDb.subscriptions WHERE CustomerId='{resident_id}';");invoice=sql(f"SELECT Id FROM GenPowerDb.invoices WHERE SubscriptionId='{sub}' LIMIT 1;")
  code,pdf,_=resident.get('/Invoices/Download/'+invoice,True);check('Existing GenPower invoice PDF remains available',code==200 and pdf.startswith(b'%PDF'));(fixture/'genpower-invoice.pdf').write_bytes(pdf)
+ run_genpower_regressions(owner,resident_id,sub,invoice,owner_id)
  # Scope and session revocation for a second warehouse.
  admin.submit('/Inventory/Warehouse',{'Name':'Tripoli warehouse','Address':'Tripoli, Lebanon','IsActive':'true','Version':0})
  second_warehouse=sql("SELECT Id FROM DieselSupplyDb.warehouses WHERE Name='Tripoli warehouse';")
@@ -103,6 +107,118 @@ def run_extra_checks(resume=False):
  wait(lambda:sql(f"SELECT COUNT(*) FROM DieselSupplyDb.message_logs WHERE MessageId='{message}' AND Status='DeadLettered';")=='1')
  check('Business failure retries before dead-letter handling',sql(f"SELECT COUNT(*) FROM DieselSupplyDb.message_logs WHERE MessageId='{message}' AND Status='Retry';")=='3')
  check('Failed message leaves no payment or committed inbox key',sql(f"SELECT CONCAT((SELECT COUNT(*) FROM DieselSupplyDb.payments WHERE AttemptId='{attempt}'),':',(SELECT COUNT(*) FROM DieselSupplyDb.processed_messages WHERE Id='{message}')); ")=='0:0')
+
+def run_genpower_regressions(owner,resident_id,subscription_id,invoice_id,owner_id):
+ legacy_admin=Browser(5117,'/Management').login('legacy@genpower.test')
+ period=sql(f"SELECT Period FROM GenPowerDb.invoices WHERE Id='{invoice_id}';")
+ area=sql(f"SELECT Id FROM GenPowerDb.areas WHERE ManagerId='{owner_id}' AND Name='Hamra, Beirut';")
+ collector_email=f'collector-{run}@genpower.test'
+ unassigned_email=f'unassigned-{run}@genpower.test'
+ for email in (collector_email,unassigned_email):
+  owner.submit('/Account/CreateStaff',{'DisplayName':'Test Collector','Email':email,'Password':testpassword,'Role':'Collector'})
+ collector_id=sql(f"SELECT Id FROM GenPowerDb.management_asp_net_users WHERE Email='{collector_email}';")
+ assignment='/Account/CollectorAreas/'+collector_id
+ owner.submit(assignment,{'id':collector_id,'areaIds':area})
+ collector=Browser(5117,'/Management').login(collector_email)
+ unassigned=Browser(5117,'/Management').login(unassigned_email)
+ sql(f"UPDATE GenPowerDb.subscriptions SET Status='Cancelled',Version=Version+1 WHERE Id='{subscription_id}';")
+ code,body,_=collector.get('/Collections?period='+period)
+ check('Assigned collector sees a cancelled subscription with an outstanding invoice',code==200 and 'Subscription ended' in body and invoice_id in body)
+ check('Unassigned collector cannot access the historical invoice',unassigned.get('/Collections/Cash/'+invoice_id)[0]==404)
+ cash='/Collections/Cash/'+invoice_id
+ version=Inputs(collector.get(cash)[1]).values['version']
+ collector.submit(cash,{'version':version,'cashReceived':'true'})
+ wait(lambda:sql(f"SELECT Status FROM GenPowerDb.invoice_copies WHERE Id='{invoice_id}';")=='Paid')
+ code,pdf,_=collector.get('/Collections/Download/'+invoice_id,True)
+ check('Cash payment on a cancelled subscription reaches the resident and produces a PDF',code==200 and pdf.startswith(b'%PDF'))
+ code,pdf,_=owner.get('/Reports/ExportPdf?period='+period,True)
+ check('GenPower billing report exports a PDF for the chosen month',code==200 and pdf.startswith(b'%PDF'))
+
+ pending_id=str(uuid.uuid4());invalid_id=str(uuid.uuid4())
+ def profile_payload(message_id,version):
+  return json.dumps({'messageId':message_id,'messageType':'CustomerProfileUpdated','schemaVersion':version,
+   'occurredAtUtc':'2026-11-16T08:00:00Z','correlationId':str(uuid.uuid4()),'payload':{'customerId':resident_id,
+   'fullName':'Legacy Updated','email':'legacy@genpower.test','phone':'+96170123456','address':'Beirut','version':2,
+   'latitude':33.8938,'longitude':35.5018}})
+ sql(f"""INSERT INTO GenPowerDb.genpower_local_outbox (Id,MessageType,RoutingKey,Payload,CreatedAt,Attempts,NextAttemptAt)
+ VALUES ('{pending_id}','CustomerProfileUpdated','client.customer.updated','{profile_payload(pending_id,1)}',UTC_TIMESTAMP(6),5,UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE),
+ ('{invalid_id}','CustomerProfileUpdated','client.customer.updated','{profile_payload(invalid_id,2)}',UTC_TIMESTAMP(6),0,NULL);""")
+ wait(lambda:sql(f"SELECT DeadLetteredAt IS NOT NULL FROM GenPowerDb.genpower_local_outbox WHERE Id='{invalid_id}';")=='1')
+ check('Local worker sets aside invalid messages and respects the retry schedule',sql(f"SELECT CONCAT(Attempts,':',PublishedAt IS NULL) FROM GenPowerDb.genpower_local_outbox WHERE Id='{pending_id}';")=='5:1')
+ sql(f"UPDATE GenPowerDb.genpower_local_outbox SET NextAttemptAt=UTC_TIMESTAMP(6) WHERE Id='{pending_id}';")
+ wait(lambda:sql(f"SELECT Attempts FROM GenPowerDb.genpower_local_outbox WHERE Id='{pending_id}' AND PublishedAt IS NOT NULL;")=='6')
+ check('Local events recover after more than four attempts',True)
+ trace='/Diagnostics?messageId='+invalid_id
+ code,body,_=legacy_admin.get(trace)
+ check('Message activity shows local dead letters for administrator review',code==200 and 'Failed local messages' in body and invalid_id in body)
+ sql(f"UPDATE GenPowerDb.genpower_local_outbox SET Payload='{profile_payload(invalid_id,1)}' WHERE Id='{invalid_id}';")
+ legacy_admin.submit('/Diagnostics/Retry',{'messageId':invalid_id},form=trace)
+ wait(lambda:sql(f"SELECT PublishedAt IS NOT NULL AND DeadLetteredAt IS NULL FROM GenPowerDb.genpower_local_outbox WHERE Id='{invalid_id}';")=='1')
+ check('Repaired messages can be retried from Message activity',True)
+
+def run_pagination_checks(owner,resident,admin,resident_id):
+ owner_id=sql("SELECT Id FROM GenPowerDb.management_asp_net_users WHERE Email='manager@genpower.test';")
+ generator=sql(f"SELECT Id FROM GenPowerDb.generators WHERE ManagerId='{owner_id}' AND Name='Hamra station';")
+ plan=sql(f"SELECT Id FROM GenPowerDb.plans WHERE ManagerId='{owner_id}' AND BillingType='Metered' LIMIT 1;")
+ period='2026-10'
+ trace_id=str(uuid.uuid4())
+ inserts=[]
+ for number in range(1,24):
+  customer,subscription,meter,invoice,payment=(str(uuid.uuid4()) for _ in range(5))
+  name=f'Pager resident {number:02d}'
+  inserts.append(f"""
+  INSERT INTO GenPowerDb.customers (Id,FullName,Email,Phone,Address,Version)
+  VALUES ('{customer}','{name}','pagination{number}@genpower.test','+96170123456','Hamra',1);
+  INSERT INTO GenPowerDb.subscriptions (Id,ManagerId,CustomerId,GeneratorId,PlanId,Amps,BillingType,Status,Version)
+  VALUES ('{subscription}','{owner_id}','{customer}','{generator}','{plan}',5,'Metered','Active',1);
+  INSERT INTO GenPowerDb.meters (Id,MeterNumber,SubscriptionId,InitialReading,LastReading,Version)
+  VALUES ('{meter}','PAGER-{number:02d}','{subscription}',0,0,1);
+  INSERT INTO GenPowerDb.invoices (Id,ManagerId,GeneratorId,SubscriptionId,CustomerId,CustomerName,Period,BillingType,PlanName,Amps,
+    Total,PaidAmount,Currency,Status,IssuedAt,DueDate,Version)
+  VALUES ('{invoice}','{owner_id}','{generator}','{subscription}','{customer}','{name}','{period}','Metered','Pagination plan',5,
+    10,0,'USD','Issued','2026-10-{number:02d}','2026-11-15',1);
+  INSERT INTO GenPowerDb.payment_attempts (Id,InvoiceId,CustomerId,TransactionId,Amount,Currency,Outcome,CreatedAt)
+  VALUES ('{payment}','{invoice}','{resident_id}','pagination-payment-{number:02d}',10,'USD','Failed','2026-10-{number:02d}');
+  INSERT INTO GenPowerDb.management_message_logs (MessageId,MessageType,Direction,Status,Detail,CreatedAt)
+  VALUES ('{trace_id}','Pagination','Incoming','Processed','pagination-log-{number:02d}',UTC_TIMESTAMP(6));
+  """)
+ sql(''.join(inserts)+f"""
+ INSERT INTO GenPowerDb.meter_readings (Id,MeterId,SubscriptionId,CustomerId,CustomerName,MeterNumber,ManagerId,Period,
+   Value,PreviousValue,Status,PhotoFileName,OcrStatus,CreatedBy,CreatedAt,Version)
+ VALUES ('{uuid.uuid4()}','{meter}','{subscription}','{customer}','Pager resident 23','PAGER-23','{owner_id}','{period}',
+   10,0,'Confirmed','fixture.jpg','Verified','{owner_id}',UTC_TIMESTAMP(6),1);
+ """)
+
+ def follow_next(browser,path,expected,visible,absent):
+  code,first,_=browser.get(path)
+  link=PageLinks(first).links.get('next')
+  check('Next link retains filters for '+path.split('?')[0],code==200 and link is not None and
+        parse_qs(urlsplit(link).query)=={**expected,'page':['2']})
+  code,second,_=browser.get(link.removeprefix(browser.prefix))
+  check('Second page shows the expected records for '+path.split('?')[0],code==200 and 'Page 2 of 2' in second and visible in second and absent not in second)
+
+ follow_next(owner,'/Subscriptions?q=Pager+resident',{'q':['Pager resident']},'PAGER-23','PAGER-01')
+ query='/Readings?'+urlencode({'period':period,'status':'Missing','q':'Pager resident'})
+ follow_next(owner,query,{'period':[period],'status':['Missing'],'q':['Pager resident']},'PAGER-22','PAGER-23')
+ code,body,_=owner.get('/Readings?'+urlencode({'period':period,'status':'Confirmed','q':'PAGER-23','page':999}))
+ check('Meter status and search find a reading outside the first page',code==200 and 'PAGER-23' in body and 'PAGER-01' not in body)
+ checks='/Collections?'+urlencode({'period':period,'status':'Missing','q':'Pager resident'})
+ follow_next(owner,checks,{'period':[period],'status':['Missing'],'q':['Pager resident']},'PAGER-22','PAGER-23')
+ billing='/Invoices?'+urlencode({'period':period,'billingType':'Metered','q':'Pagination plan','page':999})
+ code,body,_=owner.get(billing)
+ check('Billing preserves its month and type and clamps out-of-range pages',code==200 and 'Page 2 of 2' in body and
+       '/Invoices/Details/' in body and f'/Invoices/Details/{invoice}' not in body)
+ follow_next(resident,'/Invoices/Payments?q=pagination-payment',{'q':['pagination-payment']},'pagination-payment-01','pagination-payment-23')
+ code,body,_=admin.get('/Diagnostics?'+urlencode({'messageId':trace_id,'logPage':2}))
+ check('Message activity can page within a traced message',code==200 and 'pagination-log-01' in body and 'pagination-log-23' not in body)
+
+class PageLinks(HTMLParser):
+ def __init__(self,html):
+  super().__init__();self.links={};self.feed(html)
+ def handle_starttag(self,tag,attrs):
+  attributes=dict(attrs)
+  if tag=='a' and attributes.get('rel') in ('prev','next'):
+   self.links[attributes['rel']]=attributes.get('href')
 
 class Inputs(HTMLParser):
  def __init__(self,html):super().__init__();self.values={};self.feed(html)
@@ -151,7 +267,7 @@ try:
  sql(f"UPDATE GenPowerClientDb.customer_profiles SET FullName='Legacy Updated',Version=2 WHERE Id='{resident_id}'; INSERT INTO GenPowerClientDb.outbox_messages(Id,MessageType,RoutingKey,Payload,CreatedAt,PublishedAt,Attempts) VALUES('{pending_id}','CustomerProfileUpdated','client.customer.updated','{pending_json}',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),1);")
  sql((source/'database/genpower.sql').read_text(encoding='utf-8-sig'));sql((source/'database/diesel.sql').read_text(encoding='utf-8-sig'))
  toolenv=dict(env);toolenv.update({'GENPOWER_SOURCE_ADMIN':dbstring('GenPowerAdminDb'),'GENPOWER_SOURCE_CLIENT':dbstring('GenPowerClientDb'),'GENPOWER_TARGET_DB':dbstring('GenPowerDb')})
- cmd=['dotnet',str(source/'tools/GenPower.Database/bin/Debug/net10.0/GenPower.Database.dll'),'merge-legacy',str(source)]
+ cmd=['dotnet',str(binary('GenPower.Database','tools/GenPower.Database')),'merge-legacy',str(source)]
  p=call(cmd,env=toolenv,capture_output=True,text=True);(fixture/'migration.log').write_text(p.stdout+p.stderr);check('Legacy migration commits with all source rows',p.returncode==0)
  check('Both legacy password hashes and duplicate emails survive',sql(f"SELECT CONCAT((SELECT PasswordHash FROM GenPowerDb.management_asp_net_users WHERE Id='{management_id}')='{admin_hash}',':',(SELECT PasswordHash FROM GenPowerDb.resident_asp_net_users WHERE Id='{resident_id}')='{resident_hash}');")=='1:1')
  check('Legacy databases remain intact',sql('SELECT CONCAT((SELECT COUNT(*) FROM GenPowerAdminDb.asp_net_users),\':\',(SELECT COUNT(*) FROM GenPowerClientDb.asp_net_users));')=='1:1')
@@ -165,7 +281,7 @@ try:
  totals={}
  for assembly in ['GenPower.Tests','DieselManagement.Tests']:
   resultdir=fixture/'tests'/assembly;resultdir.mkdir(parents=True,exist_ok=True)
-  dll=source/f'tests/{assembly}/bin/Debug/net10.0/{assembly}.dll'
+  dll=binary(assembly,f'tests/{assembly}')
   p=call(['dotnet','vstest',str(dll),'--Logger:trx;LogFileName=results.trx','--ResultsDirectory:'+str(resultdir)],env=testenv,capture_output=True,text=True)
   (resultdir/'console.log').write_text(p.stdout+p.stderr)
   result=resultdir/'results.trx'
@@ -179,7 +295,7 @@ try:
   if name=='genpower':folder='GenPower';assembly='Genpower.clientapp';database='GenPowerDb';http_port=5117;extra={'Demo__Enabled':'true','Demo__Password':testpassword}
   else:folder='DieselFlow';assembly='diesel.adminapp';database='DieselSupplyDb';http_port=5118;extra={'Bootstrap__AdminEmail':'admin@dieselflow.test','Bootstrap__AdminPassword':testpassword}
   content=fixture/'apps'/name;content.mkdir(parents=True,exist_ok=True);shutil.copy2(source/f'src/{folder}/appsettings.json',content/'appsettings.json');shutil.copytree(source/f'src/{folder}/wwwroot',content/'wwwroot',dirs_exist_ok=True)
-  e=dict(appenv);e.update({'ASPNETCORE_URLS':f'http://127.0.0.1:{http_port}','ASPNETCORE_CONTENTROOT':str(content),'ConnectionStrings__DefaultConnection':dbstring(database),**extra});start(['dotnet',str(source/f'src/{folder}/bin/Debug/net10.0/{assembly}.dll')],name,cwd=source/f'src/{folder}',env=e);wait(lambda:Browser(http_port).get('/health/live')[0]==200)
+  e=dict(appenv);e.update({'ASPNETCORE_URLS':f'http://127.0.0.1:{http_port}','ASPNETCORE_CONTENTROOT':str(content),'ConnectionStrings__DefaultConnection':dbstring(database),**extra});start(['dotnet',str(binary(assembly,f'src/{folder}'))],name,cwd=source/f'src/{folder}',env=e);wait(lambda:Browser(http_port).get('/health/live')[0]==200)
  app('genpower');app('diesel')
  wait(lambda:sql(f"SELECT FullName FROM GenPowerDb.customers WHERE Id='{resident_id}';")=='Legacy Updated');check('Retained legacy event is processed by the local dispatcher',True)
  legacy=Browser(5117,'/Management').login('legacy@genpower.test');legacy_resident=Browser(5117).login('legacy@genpower.test','Resident!Preserved2026')
@@ -199,13 +315,22 @@ try:
  manager=Browser(5118).login('manager@dieselflow.test');warehouse_user=Browser(5118).login('warehouse@dieselflow.test');driver=Browser(5118).login('driver@dieselflow.test');otherdriver=Browser(5118).login('otherdriver@dieselflow.test')
  driverid=sql("SELECT Id FROM DieselSupplyDb.asp_net_users WHERE Email='driver@dieselflow.test';")
  admin.submit('/Trucks/Edit',{'PlateNumber':'BEI-101','CapacityLitres':2000,'DriverId':driverid,'IsActive':'true','Version':0});truck=sql("SELECT Id FROM DieselSupplyDb.delivery_trucks WHERE PlateNumber='BEI-101';")
- manager.submit('/Pricing',{'Price':1.2,'Fee':20,'UsdToLbp':89500});wait(lambda:sql('SELECT Price FROM GenPowerDb.fuel_prices;')=='1.2000')
+ dispatch={'DispatchLocation':'Beirut depot','DispatchMapUrl':'https://www.openstreetmap.org/#map=16/33.8938/35.5018','PerKilometre':0.5}
+ manager.submit('/Pricing',{'Price':1.2,'Fee':20,'UsdToLbp':89500,**dispatch});wait(lambda:sql('SELECT Price FROM GenPowerDb.fuel_prices;')=='1.2000')
  check('Supplier price reaches GenPower using RabbitMQ',True)
+ owner.submit('/FuelStorage/Edit',{'Name':'Hamra owner warehouse','Address':'Hamra generator site','Latitude':33.8938,'Longitude':35.5018,'Version':0})
+ owner_warehouse=sql("SELECT Id FROM GenPowerDb.fuel_warehouses WHERE Name='Hamra owner warehouse';")
+ for capacity in (700,9300):
+  owner.submit('/FuelStorage/EditTank',{'Form.WarehouseId':owner_warehouse,'Form.CapacityLitres':capacity,'Form.StoredLitres':0,'Form.Version':0},form='/FuelStorage/EditTank?warehouseId='+owner_warehouse)
+ def place_fuel(name,phone,quantity):
+  price_id=sql('SELECT PriceId FROM GenPowerDb.fuel_prices;')
+  warehouse_version=sql(f"SELECT Version FROM GenPowerDb.fuel_warehouses WHERE Id='{owner_warehouse}';")
+  owner.submit('/Fuel/Create',{'Name':name,'Phone':phone,'WarehouseId':owner_warehouse,'WarehouseVersion':warehouse_version,'QuotedPriceId':price_id,'Quantity':quantity,'RequestedDate':time.strftime('%Y-%m-%d')})
  check('Warehouse cannot edit prices','/Home/Denied' in warehouse_user.get('/Pricing')[2]);check('Driver cannot open inventory','/Home/Denied' in driver.get('/Inventory')[2]);check('Manager cannot administer users','/Home/Denied' in manager.get('/Employees')[2])
  denied=warehouse_user.post('/Orders/Approve',{'id':str(uuid.uuid4()),'tankId':tank,'quantity':1,'version':1},form='/Inventory');check('Forged approval POST is denied for warehouse accounts','/Home/Denied' in denied[2])
  check('Mutations require antiforgery validation',admin.post('/Pricing',{'Price':1,'Fee':0,'UsdToLbp':89500},token=False)[0]==400)
  # GenPower order while supplier offline: persistent queue and independent operation.
- stop('diesel');owner.submit('/Fuel/Create',{'Name':'Hamra Energy','Phone':'+96170123456','Address':'Hamra generator site','Quantity':1000,'RequestedDate':time.strftime('%Y-%m-%d')});fuel=sql("SELECT Id FROM GenPowerDb.fuel_orders ORDER BY CreatedAt DESC LIMIT 1;")
+ stop('diesel');place_fuel('Hamra Energy','+96170123456',1000);fuel=sql("SELECT Id FROM GenPowerDb.fuel_orders ORDER BY CreatedAt DESC LIMIT 1;")
  wait(lambda:api('GET','/queues/'+quote(vhost,safe='')+'/diesel.inbox')['messages_ready']>0);check('GenPower can queue fuel orders while supplier is offline',owner.get('/Generators')[0]==200)
  app('diesel');wait(lambda:sql(f"SELECT COUNT(*) FROM DieselSupplyDb.diesel_orders WHERE ExternalOrderId='{fuel}';")=='1');order=sql(f"SELECT Id FROM DieselSupplyDb.diesel_orders WHERE ExternalOrderId='{fuel}';")
  check('External owner is linked without a second supplier login',sql("SELECT COUNT(*) FROM DieselSupplyDb.customers WHERE Source='GenPower' AND UserId IS NULL;")=='1')
@@ -217,7 +342,7 @@ try:
  manager.submit('/Orders/Approve',{'id':order,'tankId':tank,'quantity':1000,'version':version('diesel_orders',order)},form='/Orders/Details/'+order);wait(lambda:sql(f"SELECT Status FROM GenPowerDb.fuel_orders WHERE Id='{fuel}';")=='Approved')
  check('Approval reserves stock and updates GenPower',sql(f"SELECT ReservedLitres FROM DieselSupplyDb.diesel_tanks WHERE Id='{tank}';")=='1000.000')
  # Insufficient stock is validated before approval commits.
- owner.submit('/Fuel/Create',{'Name':'Hamra Energy new contact','Phone':'+96170999999','Address':'Hamra','Quantity':6000,'RequestedDate':time.strftime('%Y-%m-%d')});wait(lambda:sql('SELECT COUNT(*) FROM DieselSupplyDb.diesel_orders;')=='2');too_large=sql('SELECT Id FROM DieselSupplyDb.diesel_orders WHERE RequestedLitres=6000;')
+ place_fuel('Hamra Energy new contact','+96170999999',6000);wait(lambda:sql('SELECT COUNT(*) FROM DieselSupplyDb.diesel_orders;')=='2');too_large=sql('SELECT Id FROM DieselSupplyDb.diesel_orders WHERE RequestedLitres=6000;')
  check('External orders retain their own current contact snapshots',sql(f"SELECT ContactNumber FROM DieselSupplyDb.diesel_orders WHERE Id='{too_large}';")=='+96170999999' and sql(f"SELECT ContactNumber FROM DieselSupplyDb.diesel_orders WHERE Id='{order}';")=='+96170123456')
  bad=manager.post('/Orders/Approve',{'id':too_large,'tankId':tank,'quantity':6000,'version':1},form='/Orders/Details/'+too_large);check('Insufficient stock produces a clear error with no reservation','Insufficient available diesel' in bad[1] and sql(f"SELECT Status FROM DieselSupplyDb.diesel_orders WHERE Id='{too_large}';")=='Pending')
  from datetime import datetime,timedelta,timezone
@@ -244,7 +369,7 @@ try:
  # Complete the remainder and prove prices, fees, SignalR scope and cancellation rules.
  owner.submit('/Fuel/Acknowledge',{'id':fuel,'version':sql(f"SELECT Version FROM GenPowerDb.fuel_orders WHERE Id='{fuel}';")},form='/Fuel/Details/'+fuel)
  wait(lambda:sql(f"SELECT AcknowledgedLitres FROM DieselSupplyDb.diesel_orders WHERE Id='{order}';")=='600.000');check('Owner receipt acknowledgment reaches supplier',True)
- manager.submit('/Pricing',{'Price':1.5,'Fee':30,'UsdToLbp':90000})
+ manager.submit('/Pricing',{'Price':1.5,'Fee':30,'UsdToLbp':90000,**dispatch})
  import websocket
  def connect_signalr(browser):
   code,body,_=browser.post('/hubs/updates/negotiate?negotiateVersion=1',{},token=False);assert code==200
@@ -273,6 +398,7 @@ try:
  wait(lambda:sql(f"SELECT Status FROM GenPowerDb.fuel_orders WHERE Id='{fuel}';")=='Delivered')
  check('Remainder invoice retains original price and no second delivery fee',sql(f"SELECT CONCAT(QuantityLitres,':',PricePerLitre,':',DeliveryFee,':',Total) FROM DieselSupplyDb.invoices WHERE DeliveryId='{second_delivery}';")=='400.000:1.2000:0.00:480.00')
  check('Completed trips account for all approved fuel',sql(f"SELECT CONCAT(DeliveredLitres,':',ApprovedLitres) FROM DieselSupplyDb.diesel_orders WHERE Id='{order}';")=='1000.000:1000.000' and sql(f"SELECT CurrentLoadLitres FROM DieselSupplyDb.delivery_trucks WHERE Id='{truck}';")=='0.000')
+ check('Delivered litres fill the owner warehouse tanks in order',sql(f"SELECT GROUP_CONCAT(StoredLitres ORDER BY Position SEPARATOR ':') FROM GenPowerDb.fuel_storage_tanks WHERE WarehouseId='{owner_warehouse}';")=='700.000:300.000')
  cancel_fuel=sql(f"SELECT ExternalOrderId FROM DieselSupplyDb.diesel_orders WHERE Id='{too_large}';")
  owner.submit('/Fuel/Cancel',{'id':cancel_fuel,'reason':'Cancel unused remainder','version':sql(f"SELECT Version FROM GenPowerDb.fuel_orders WHERE Id='{cancel_fuel}';")},form='/Fuel/Details/'+cancel_fuel)
  wait(lambda:sql(f"SELECT Status FROM GenPowerDb.fuel_orders WHERE Id='{cancel_fuel}';")=='Cancelled');check('Eligible cancellation releases reserved stock',sql(f"SELECT ReservedLitres FROM DieselSupplyDb.diesel_tanks WHERE Id='{tank}';")=='0.000')
@@ -305,6 +431,7 @@ try:
  for path in ['/Dashboard','/Plans','/Requests','/Readings','/Invoices','/Profile/Edit']:check('GenPower resident page renders '+path,legacy_resident.get(path)[0]==200)
  check('Supplier forecast screen handles insufficient history honestly','Insufficient history' in manager.get('/Reports?kind=Demand+forecast')[1])
  run_extra_checks()
+ run_pagination_checks(owner,legacy_resident,legacy,resident_id)
  # Keep this isolated run available for visual checks when explicitly requested via environment.
  state.update({'fuelOrder':fuel,'supplierOrder':order,'invoice':invoice,'tank':tank,'warehouse':warehouse,'truck':truck,'driver':driverid,'checks':len(results)});(root/'TestResults/platform-state.json').write_text(json.dumps(state,indent=2));(fixture/'results.json').write_text(json.dumps(results,indent=2));print(f'ALL {len(results)} PLATFORM CHECKS PASSED',flush=True)
  if os.environ.get('PLATFORM_TEST_HOLD')=='1':
@@ -313,8 +440,17 @@ try:
 finally:
  (fixture/'results.json').write_text(json.dumps(results,indent=2))
  for name in list(procs):
+  if name=='mysql':continue
   try:stop(name)
   except Exception:pass
+ if 'mysql' in procs:
+  try:
+   shutdown_env={**env,'MYSQL_PWD':password}
+   call([str(mysqlbin/'mysqladmin.exe'),'--no-defaults','--host=127.0.0.1',f'--port={port}',
+         '--user=root','--connect-timeout=3','shutdown'],env=shutdown_env,capture_output=True,timeout=15)
+  except (OSError,subprocess.TimeoutExpired):pass
+  try:stop('mysql')
+  except (OSError,subprocess.TimeoutExpired):pass
  for log in logs:log.close()
  try:api('DELETE','/vhosts/'+quote(vhost,safe=''))
  except Exception:pass

@@ -4,7 +4,7 @@
     ViewData["Title"] = "Overview";
     ViewData["Live"] = true;
     var canManage = User.IsInRole("Admin") || User.IsInRole("Manager");
-    var canBill = canManage || User.IsInRole("Staff");
+    var canOperate = canManage || User.IsInRole("Staff");
     var confirmed = Model.Readings.Where(x => x.Status == "Confirmed").ToList();
     var usage = confirmed.GroupBy(x => x.Period).OrderBy(x => x.Key).TakeLast(6)
         .Select(x => new { Period = x.Key, Amount = x.Sum(r => r.Value - (r.PreviousValue ?? r.Value)) }).ToList();
@@ -22,7 +22,7 @@
     <div class="actions">
         <a class="button secondary" asp-controller="Readings" asp-action="Edit"><gp-icon name="plan" /> Enter manually</a>
         <a class="button secondary" asp-controller="Readings" asp-action="Scan"><gp-icon name="eye" /> Read from photo</a>
-        @if (canBill) { <a class="button" asp-controller="Invoices" asp-action="Create"><gp-icon name="invoice" /> Create invoice</a> }
+        @if (canOperate) { <a class="button" asp-controller="Invoices" asp-action="Create"><gp-icon name="invoice" /> Create invoice</a> }
     </div>
 </div>
 <div class="cards">
@@ -71,8 +71,11 @@
         <div class="panel-head"><div class="panel-title"><gp-icon name="activity" /><div><h2>Needs your attention</h2><p class="panel-subtitle">Keep service moving smoothly</p></div></div></div>
         <div class="action-stack">
             <a class="action-tile warning" asp-controller="Readings" asp-action="Index"><gp-icon name="meter" /><span><strong>@drafts reading drafts</strong><small>Review and confirm the entered values.</small></span><gp-icon name="arrow" /></a>
-            @if (canManage) { <a class="action-tile cyan" asp-controller="Requests" asp-action="Index"><gp-icon name="plan" /><span><strong>@pending pending plan requests</strong><small>Review changes against available capacity.</small></span><gp-icon name="arrow" /></a> }
-            @if (canBill) { <a class="action-tile" asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /><span><strong>@unpaid unpaid invoices</strong><small>Follow issued bills and settlement status.</small></span><gp-icon name="arrow" /></a> }
+            @if (canOperate)
+            {
+                <a class="action-tile cyan" asp-controller="Requests" asp-action="Index"><gp-icon name="plan" /><span><strong>@pending pending plan requests</strong><small>Review changes against available capacity.</small></span><gp-icon name="arrow" /></a>
+                <a class="action-tile" asp-controller="Invoices" asp-action="Index"><gp-icon name="invoice" /><span><strong>@unpaid unpaid invoices</strong><small>Follow issued bills and settlement status.</small></span><gp-icon name="arrow" /></a>
+            }
         </div>
     </section>
 </div>

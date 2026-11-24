@@ -1,4 +1,4 @@
-@model List<MeterReadingCopy>
+@model GenPower.Client.Infrastructure.PageResult<MeterReadingCopy>
 @{ViewData["Title"]="Meter readings";ViewData["Live"]=true;}
 <div class="page-heading">
 <div>
@@ -8,8 +8,8 @@
 </div>
 </div>
 <section class="panel">
-<div class="table-wrap">@if(Model.Count==0){<div class="empty">
-<strong>Nothing here yet</strong>New records will appear here automatically.</div>}else{<table>
+<div class="table-wrap">@if(Model.Items.Count==0){<div class="empty">
+<strong>@((string?)ViewData["ListSearch"] is { Length: > 0 } ? "No records match your search" : "Nothing here yet")</strong></div>}else{<table>
 <thead>
 <tr>
 <th>Period</th>
@@ -19,7 +19,7 @@
 <th>Consumption</th>
 </tr>
 </thead>
-<tbody>@foreach(var item in Model){<tr>
+<tbody>@foreach(var item in Model.Items){<tr>
 <td>@item.Period</td>
 <td>@item.MeterNumber</td>
 <td>@item.PreviousValue.ToString("#,##0.###")</td>
@@ -27,4 +27,5 @@
 <td>@((item.Value-item.PreviousValue).ToString("#,##0.###")) kWh</td>
 </tr>}</tbody>
 </table>}</div>
+<partial name="_Pager" model="Model.Info" />
 </section>

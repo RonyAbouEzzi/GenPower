@@ -1,8 +1,10 @@
 using GenPower.Admin.Repositories;
 using GenPower.Admin.Services;
 using GenPower.Admin.ViewModels;
+using GenPower.Client.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 namespace GenPower.Admin.Controllers;
 
 [Authorize(Roles = "Admin,Manager,Staff,Collector")]
@@ -11,20 +13,28 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
     MeterScanService scans) : OperationController
 {
     private bool CanManageOthers => User.IsInRole("Admin") || User.IsInRole("Manager") || User.IsInRole("Staff");
-    public async Task<IActionResult> Index(string? period, CancellationToken ct)
+    public async Task<IActionResult> Index(string? period, string? status, string? q, CancellationToken ct, int page = 1)
     {
-        var model = new ReadingListViewModel { Period = period ?? BillingRules.CurrentPeriod };
+        var term = ListSearch.Normalize(q);
+        ViewData["ListSearch"] = term;
+        var model = new ReadingListViewModel
+        {
+            Period = period ?? BillingRules.CurrentPeriod,
+            Status = status is ReadingListRow.Missing or ReadingListRow.NotRequired or "Draft" or "Confirmed" ? status : "all"
+        };
         if (await ExecuteAsync(() => { BillingRules.ValidatePeriod(model.Period); return Task.CompletedTask; }))
         {
-            var readings = (await repo.ReadingsAsync(ct)).Where(r => r.Period == model.Period).ToList();
-            var subscriptions = (await repo.SubscriptionsAsync(ct)).ToDictionary(s => s.Id);
+            var monthReadings = repo.ReadingRecords().Where(r => r.Period == model.Period);
+            var readings = await monthReadings.ToListAsync(ct);
+            var subscriptions = await repo.SubscriptionRecords().Where(s => s.Status == "Active" ||
+                monthReadings.Any(r => r.SubscriptionId == s.Id)).ToDictionaryAsync(s => s.Id, ct);
             var recordedSubscriptions = readings.Select(r => r.SubscriptionId).ToHashSet();
             var awaiting = subscriptions.Values.Where(s => s.Status == "Active" && !recordedSubscriptions.Contains(s.Id)).ToList();
             // A reading may belong to a previous manager. Use only its status for the current meter.
             var unmatchedMeters = awaiting.Where(s => s.BillingType == "Metered" && s.Meter is not null)
                 .Select(s => s.Meter!.Id).ToArray();
             var statuses = await service.RecordedStatusesAsync(unmatchedMeters, model.Period, ct);
-            model.Rows = readings.Select(r => new ReadingListRow(r.Status, r, subscriptions.GetValueOrDefault(r.SubscriptionId)))
+            model.MonthRows = readings.Select(r => new ReadingListRow(r.Status, r, subscriptions.GetValueOrDefault(r.SubscriptionId)))
                 .Concat(awaiting.Select(s =>
                 {
                     var recordedStatus = s.Meter is { } meter ? statuses.GetValueOrDefault(meter.Id) : null;
@@ -32,9 +42,16 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
                     return new ReadingListRow(status, null, s);
                 }))
                 .OrderBy(row => row.Status switch { ReadingListRow.Missing => 0, "Draft" => 1, "Confirmed" => 2, _ => 3 })
-                .ThenBy(row => row.SubscriberName).ToList();
-            var billed = (await repo.InvoicesAsync(ct)).Where(i => i.Period == model.Period).Select(i => i.CustomerId).ToHashSet();
-            model.EditableIds = readings.Where(r => subscriptions.ContainsKey(r.SubscriptionId) && (r.CreatedBy == ActorId || CanManageOthers)
+                .ThenBy(row => row.SubscriberName).ThenBy(row => row.Reading?.Id ?? row.Subscription?.Id).ToList();
+            model.SearchRows = model.MonthRows.Where(row => ListSearch.Matches(term, row.SubscriberName, row.MeterNumber,
+                row.Status, row.Subscription?.Generator.Name)).ToList();
+            var filtered = model.Status == "all" ? model.SearchRows : model.SearchRows.Where(row => row.Status == model.Status).ToList();
+            var listing = PageResult<ReadingListRow>.Slice(filtered, page);
+            model.Rows = listing.Items;
+            model.PageInfo = listing.Info;
+            var billed = (await repo.InvoiceRecords().Where(i => i.Period == model.Period).Select(i => i.CustomerId).ToListAsync(ct)).ToHashSet();
+            model.EditableIds = model.Rows.Select(row => row.Reading).OfType<GenPower.Admin.Models.Entities.MeterReading>()
+                .Where(r => subscriptions.ContainsKey(r.SubscriptionId) && (r.CreatedBy == ActorId || CanManageOthers)
                 && (r.Status == "Draft" || r.Status == "Confirmed" && r.Meter.LastReadingPeriod == r.Period && !billed.Contains(r.CustomerId)))
                 .Select(r => r.Id).ToHashSet();
         }
@@ -157,7 +174,9 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         var r = (await repo.ReadingsAsync(ct)).SingleOrDefault(x => x.Id == id);
         if (r is null)
             return NotFound();
-        ViewBag.CanCorrect = (await repo.SubscriptionsAsync(ct)).Any(s => s.Id == r.SubscriptionId) && r.Status == "Confirmed" && (r.CreatedBy == ActorId || CanManageOthers)
+        var subscription = (await repo.SubscriptionsAsync(ct)).SingleOrDefault(s => s.Id == r.SubscriptionId);
+        ViewBag.CanConfirm = subscription is { Status: "Active", BillingType: "Metered" };
+        ViewBag.CanCorrect = subscription is not null && r.Status == "Confirmed" && (r.CreatedBy == ActorId || CanManageOthers)
             && r.Meter.LastReadingPeriod == r.Period
             && !(await repo.InvoicesAsync(ct)).Any(i => i.CustomerId == r.CustomerId && i.Period == r.Period);
         return View(r);
@@ -207,9 +226,9 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         });
     }
     [HttpPost]
-    public async Task<IActionResult> Confirm(string id, bool verified, CancellationToken ct)
+    public async Task<IActionResult> Confirm(string id, long version, bool verified, CancellationToken ct)
     {
-        if (await ExecuteAsync(() => service.ConfirmAsync(id, ActorId, CanManageOthers, verified, ct)))
+        if (await ExecuteAsync(() => service.ConfirmAsync(id, version, ActorId, CanManageOthers, verified, ct)))
             TempData["Success"] = "Reading confirmed and queued for the resident.";
         else
             FlashErrors();
@@ -219,9 +238,9 @@ public sealed class ReadingsController(IAdminRepository repo, MeterReadingServic
         });
     }
     [HttpPost]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct)
+    public async Task<IActionResult> Delete(string id, long version, CancellationToken ct)
     {
-        if (await ExecuteAsync(() => service.DeleteDraftAsync(id, ActorId, CanManageOthers, ct)))
+        if (await ExecuteAsync(() => service.DeleteDraftAsync(id, version, ActorId, CanManageOthers, ct)))
             TempData["Success"] = "Draft deleted.";
         else
             FlashErrors();

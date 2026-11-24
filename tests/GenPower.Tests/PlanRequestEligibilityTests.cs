@@ -138,6 +138,15 @@ public sealed class PlanRequestEligibilityTests
         public Task<PlanCopy?> PlanAsync(string id, CancellationToken ct = default) => Task.FromResult(Plans.SingleOrDefault(p => p.Id == id));
         public Task<Dictionary<string, string>> PlanNamesAsync(CancellationToken ct = default) => Task.FromResult(Plans.ToDictionary(p => p.Id, p => p.Name));
         public List<PlanChangeRequest> Requests { get; init; } = [];
+        public async Task<(GenPower.Client.Infrastructure.PageResult<PlanChangeRequest> Listing, bool AwaitingApproval)> RequestsPageAsync(
+            string id, string term, string[] matchingPlanIds, int page, CancellationToken ct)
+        {
+            var requests = await RequestsAsync(id, ct);
+            return (GenPower.Client.Infrastructure.PageResult<PlanChangeRequest>.Slice(requests, page), requests.Any(r => r.Status == "Submitted"));
+        }
+        public IQueryable<InvoiceCopy> InvoiceRecords(string id) => throw new NotSupportedException();
+        public IQueryable<PaymentAttempt> PaymentRecords(string id) => throw new NotSupportedException();
+        public IQueryable<MeterReadingCopy> ReadingRecords(string id) => throw new NotSupportedException();
         public bool HasLocation { get; init; } = true;
         public List<GeneratorCopy> Generators { get; init; } = [new() { Id = "generator-a", Name = "Generator A", ManagerId = "owner-a", CapacityAmps = 100, AvailableAmps = 100, IsActive = true }];
         public Task<List<PlanChangeRequest>> RequestsAsync(string id, CancellationToken ct = default) => Task.FromResult(Requests.Where(r => r.CustomerId == id).ToList());

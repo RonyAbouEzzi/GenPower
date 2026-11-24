@@ -1,6 +1,9 @@
 using GenPower.Client.Repositories;
 using GenPower.Client.Services;
 using GenPower.Client.ViewModels;
+using GenPower.Client.Infrastructure;
+using GenPower.Client.Models.Entities;
+using GenPower.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace GenPower.Client.Controllers;
@@ -8,7 +11,16 @@ namespace GenPower.Client.Controllers;
 [Authorize(Roles = "Customer")]
 public sealed class InvoicesController(IClientRepository repo, CardCheckoutService service, InvoiceDocumentService documents, GenPower.Documents.InvoicePdfRenderer pdf) : OperationController
 {
-    public async Task<IActionResult> Index(CancellationToken ct) => View(await repo.InvoicesAsync(ActorId, ct));
+    public async Task<IActionResult> Index(string? q, CancellationToken ct, int page = 1)
+    {
+        var term = ListSearch.Normalize(q);
+        var records = repo.InvoiceRecords(ActorId);
+        if (term.Length != 0)
+            records = records.Where(i => i.Period.Contains(term) || i.PlanName.Contains(term) || i.Status.Contains(term) ||
+                i.BillingType.Contains(term) || i.Id.Contains(term));
+        ViewData["ListSearch"] = term;
+        return View(await PageResult<InvoiceCopy>.ReadAsync(records.OrderByDescending(i => i.Period).ThenBy(i => i.Id), page, ct));
+    }
     public async Task<IActionResult> Details(string id, CancellationToken ct)
     {
         var invoice = await repo.InvoiceAsync(id, ActorId, ct);
@@ -100,5 +112,19 @@ public sealed class InvoicesController(IClientRepository repo, CardCheckoutServi
         var invoice = await repo.InvoiceAsync(payment.InvoiceId, ActorId, ct);
         return invoice is null ? NotFound() : View(new PaymentReceiptViewModel(payment, invoice));
     }
-    public async Task<IActionResult> Payments(CancellationToken ct) => View(await repo.PaymentsAsync(ActorId, ct));
+    public async Task<IActionResult> Payments(string? q, CancellationToken ct, int page = 1)
+    {
+        var term = ListSearch.Normalize(q);
+        var records = repo.PaymentRecords(ActorId);
+        if (term.Length != 0)
+        {
+            var cash = ListSearch.Matches(term, InvoicePaymentMethods.Cash);
+            var online = ListSearch.Matches(term, InvoicePaymentMethods.Online);
+            var cashPrefix = InvoicePaymentMethods.CashReference("");
+            records = records.Where(p => p.TransactionId.Contains(term) || p.Outcome.Contains(term) ||
+                cash && p.TransactionId.StartsWith(cashPrefix) || online && !p.TransactionId.StartsWith(cashPrefix));
+        }
+        ViewData["ListSearch"] = term;
+        return View(await PageResult<PaymentAttempt>.ReadAsync(records.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id), page, ct));
+    }
 }

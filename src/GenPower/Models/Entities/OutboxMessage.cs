@@ -28,6 +28,9 @@ public partial class OutboxMessage
         get; set;
     }
 
+    public DateTime? NextAttemptAt { get; set; }
+    public DateTime? DeadLetteredAt { get; set; }
+
     public string? LastError
     {
         get; set;

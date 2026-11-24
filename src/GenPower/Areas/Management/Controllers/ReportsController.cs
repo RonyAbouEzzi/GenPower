@@ -12,7 +12,7 @@ public sealed class ReportsController(ReportService reports, IAdminRepository re
 {
     public async Task<IActionResult> Index(string? period, string? generatorId, CancellationToken ct)
     {
-        period ??= DateTime.UtcNow.ToString("yyyy-MM");
+        period ??= BillingRules.CurrentPeriod;
         ViewBag.Generators = await repo.GeneratorsAsync(ct);
         try
         {

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS management_asp_net_user_claims (Id int AUTO_INCREMENT
 CREATE TABLE IF NOT EXISTS management_asp_net_user_logins (LoginProvider varchar(128) NOT NULL, ProviderKey varchar(128) NOT NULL, ProviderDisplayName longtext, UserId varchar(255) NOT NULL, PRIMARY KEY(LoginProvider,ProviderKey), FOREIGN KEY(UserId) REFERENCES management_asp_net_users(Id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS management_asp_net_user_roles (UserId varchar(255) NOT NULL, RoleId varchar(255) NOT NULL, PRIMARY KEY(UserId,RoleId), FOREIGN KEY(UserId) REFERENCES management_asp_net_users(Id) ON DELETE CASCADE, FOREIGN KEY(RoleId) REFERENCES management_asp_net_roles(Id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS management_asp_net_user_tokens (UserId varchar(255) NOT NULL, LoginProvider varchar(128) NOT NULL, Name varchar(128) NOT NULL, Value longtext, PRIMARY KEY(UserId,LoginProvider,Name), FOREIGN KEY(UserId) REFERENCES management_asp_net_users(Id) ON DELETE CASCADE);
-CREATE TABLE IF NOT EXISTS genpower_local_outbox (Id varchar(36) PRIMARY KEY, MessageType varchar(80) NOT NULL, RoutingKey varchar(100) NOT NULL, Payload longtext NOT NULL, CreatedAt datetime(6) NOT NULL, PublishedAt datetime(6), Attempts int NOT NULL DEFAULT 0, LastError varchar(1000), KEY IX_Outbox_Pending(PublishedAt,CreatedAt)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS genpower_local_outbox (Id varchar(36) PRIMARY KEY, MessageType varchar(80) NOT NULL, RoutingKey varchar(100) NOT NULL, Payload longtext NOT NULL, CreatedAt datetime(6) NOT NULL, PublishedAt datetime(6), Attempts int NOT NULL DEFAULT 0, LastError varchar(1000), NextAttemptAt datetime(6), DeadLetteredAt datetime(6), KEY IX_Outbox_Pending(PublishedAt,CreatedAt)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS genpower_local_processed (Id varchar(36) PRIMARY KEY, MessageType varchar(80) NOT NULL, ProcessedAt datetime(6) NOT NULL) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS management_message_logs (Id bigint AUTO_INCREMENT PRIMARY KEY, MessageId varchar(36), MessageType varchar(80) NOT NULL, Direction varchar(20) NOT NULL, Status varchar(30) NOT NULL, Detail varchar(1000), CreatedAt datetime(6) NOT NULL, KEY IX_MessageLog_Message(MessageId)) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS catalogue_states (Id int PRIMARY KEY, Version bigint NOT NULL) ENGINE=InnoDB;
@@ -59,6 +59,23 @@ JOIN areas a ON a.Id = ca.AreaId AND a.ManagerId = u.ManagerId AND a.IsActive = 
 JOIN generator_coverage gc ON gc.AreaId = a.Id
 JOIN subscriptions s ON s.GeneratorId = gc.GeneratorId AND s.ManagerId = a.ManagerId AND s.Status = 'Active'
 JOIN customers c ON c.Id = s.CustomerId
+WHERE CASE
+    WHEN c.Latitude BETWEEN -90 AND 90 AND c.Longitude BETWEEN -180 AND 180
+        AND a.Latitude BETWEEN -90 AND 90 AND a.Longitude BETWEEN -180 AND 180
+        AND a.RadiusMeters BETWEEN 1 AND 100000
+    THEN ST_Distance_Sphere(POINT(IF(c.Longitude = -180, 180, c.Longitude), c.Latitude),
+             POINT(IF(a.Longitude = -180, 180, a.Longitude), a.Latitude), 6371008.8) <= a.RadiusMeters + 0.01
+    ELSE c.Latitude IS NULL AND c.Longitude IS NULL AND c.AreaId = a.Id
+END;
+
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW collector_invoices AS
+SELECT DISTINCT ca.CollectorId, i.Id AS InvoiceId, i.SubscriptionId, i.CustomerId
+FROM collector_areas ca
+JOIN management_asp_net_users u ON u.Id = ca.CollectorId
+JOIN areas a ON a.Id = ca.AreaId AND a.ManagerId = u.ManagerId AND a.IsActive = 1
+JOIN generator_coverage gc ON gc.AreaId = a.Id
+JOIN invoices i ON i.GeneratorId = gc.GeneratorId AND i.ManagerId = a.ManagerId
+JOIN customers c ON c.Id = i.CustomerId
 WHERE CASE
     WHEN c.Latitude BETWEEN -90 AND 90 AND c.Longitude BETWEEN -180 AND 180
         AND a.Latitude BETWEEN -90 AND 90 AND a.Longitude BETWEEN -180 AND 180

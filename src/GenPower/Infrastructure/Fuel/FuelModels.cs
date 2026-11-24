@@ -18,5 +18,5 @@ public sealed class FuelOrderForm
     [Range(typeof(decimal), "0.001", "2000000")] public decimal Quantity { get; set; }
     [DataType(DataType.Date)] public DateTime RequestedDate { get; set; } = DateTime.UtcNow.Date;
 }
-public sealed record FuelIndex(FuelPrice? Price,IReadOnlyList<FuelOrder> Orders,int Page,int Total);
+public sealed record FuelIndex(FuelPrice? Price, GenPower.Client.Infrastructure.PageResult<FuelOrder> Listing);
 public sealed record FuelDetails(FuelOrder Order,IReadOnlyList<FuelHistory> History,IReadOnlyList<FuelInvoice> Invoices,IReadOnlyList<FuelPayment> Payments);

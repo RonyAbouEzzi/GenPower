@@ -44,6 +44,18 @@ public sealed class StripePaymentGateway(IConfiguration config) : IPaymentGatewa
             throw new BusinessRuleException("Invalid test checkout reference.");
         return Convert(await Service().GetAsync(sessionId, cancellationToken: ct));
     }
+    public async Task<CardSession?> FindAsync(string checkoutId, DateTime createdFrom, DateTime createdThrough, CancellationToken ct)
+    {
+        var options = new SessionListOptions
+        {
+            Created = new DateRangeOptions { GreaterThanOrEqual = createdFrom, LessThanOrEqual = createdThrough },
+            Limit = 100
+        };
+        await foreach (var session in Service().ListAutoPagingAsync(options, cancellationToken: ct))
+            if (session.ClientReferenceId == checkoutId)
+                return Convert(session);
+        return null;
+    }
     public CardEvent? VerifyWebhook(string body, string signature)
     {
         var secret = config["Stripe:WebhookSecret"];

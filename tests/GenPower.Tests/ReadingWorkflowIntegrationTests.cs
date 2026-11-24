@@ -83,15 +83,21 @@ public sealed class ReadingWorkflowIntegrationTests
             var photoReading = await service.SavePhotoDraftAsync(new ReadingViewModel
                 { SubscriptionId = id, Period = previousMonth, Value = preview.Value!.Value }, receipt, actor, false, default);
             Assert.Equal("Draft", (await admin.MeterReadings.FindAsync(photoReading))!.Status);
-            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmAsync(photoReading, actor, false, false, default));
-            await service.ConfirmAsync(photoReading, actor, false, true, default);
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmAsync(photoReading, 1, actor, false, false, default));
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmAsync(photoReading, 0, actor, false, true, default));
+            await service.ConfirmAsync(photoReading, 1, actor, false, true, default);
             Assert.Equal(1100m, (await admin.Meters.FindAsync(id))!.LastReading);
 
             // The existing manual path still accepts a reading with no uploaded file.
             var manualReading = await service.SaveDraftAsync(new ReadingViewModel
                 { SubscriptionId = id, Period = DateTime.UtcNow.ToString("yyyy-MM"), Value = 1150 }, actor, false, default);
             Assert.Null((await admin.MeterReadings.FindAsync(manualReading))!.PhotoFileName);
-            await service.ConfirmAsync(manualReading, actor, false, true, default);
+            subscription.Status = "Cancelled";
+            await admin.SaveChangesAsync();
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.ConfirmAsync(manualReading, 1, actor, false, true, default));
+            subscription.Status = "Active";
+            await admin.SaveChangesAsync();
+            await service.ConfirmAsync(manualReading, 1, actor, false, true, default);
 
             var envelopes = (await admin.OutboxMessages.Where(x => x.MessageType == nameof(MeterReadingPosted) && x.Payload.Contains(id)).ToListAsync())
                 .Select(x => JsonSerializer.Deserialize<MessageEnvelope>(x.Payload, MessageEnvelope.Json)!).ToList();

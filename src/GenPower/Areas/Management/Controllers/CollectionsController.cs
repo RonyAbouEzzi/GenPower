@@ -5,6 +5,7 @@ using GenPower.Admin.Security;
 using GenPower.Admin.Services;
 using GenPower.Admin.ViewModels;
 using GenPower.Client.Data;
+using GenPower.Client.Infrastructure;
 using GenPower.Contracts;
 using GenPower.Documents;
 using Microsoft.AspNetCore.Authorization;
@@ -20,8 +21,11 @@ public sealed class CollectionsController(AdminDbContext db, ClientDbContext res
     IHubContext<UpdatesHub> hub, ILogger<CollectionsController> logger) : OperationController
 {
     [HttpGet]
-    public async Task<IActionResult> Index(string? period, CancellationToken ct)
+    public async Task<IActionResult> Index(string? period, string? status, string? q, CancellationToken ct, int page = 1)
     {
+        var term = ListSearch.Normalize(q);
+        ViewData["ListSearch"] = term;
+        status = status is "Missing" or "Collected" ? status : "all";
         period ??= BillingRules.CurrentPeriod;
         if (!await ExecuteAsync(() => { BillingRules.ValidatePeriod(period); return Task.CompletedTask; }))
             return View(new CollectionsViewModel(period, [], []));
@@ -32,37 +36,55 @@ public sealed class CollectionsController(AdminDbContext db, ClientDbContext res
                      orderby area.Name select area.Name).ToListAsync(ct)
             : [];
         var subscriptions = db.Subscriptions.AsNoTracking().Where(s => s.Status == "Active");
-        var active = await subscriptions.Include(s => s.Customer).Include(s => s.Meter).OrderBy(s => s.Customer.FullName).ToListAsync(ct);
+        if (scope.IsCollector)
+            subscriptions = subscriptions.Where(s => db.CollectorSubscribers.Any(c => c.CollectorId == scope.CollectorId && c.SubscriptionId == s.Id));
+        var periodInvoices = db.Invoices.AsNoTracking().Where(i => i.Period == period);
+        var eligible = db.Subscriptions.AsNoTracking()
+            .Where(s => subscriptions.Any(a => a.Id == s.Id) || periodInvoices.Any(i => i.SubscriptionId == s.Id));
+        if (term.Length != 0)
+            eligible = eligible.Where(s => s.Customer.FullName.Contains(term) || s.Customer.Address.Contains(term) ||
+                s.Customer.Phone.Contains(term) || s.Customer.Email.Contains(term) || s.Meter != null && s.Meter.MeterNumber.Contains(term));
+        var included = await eligible.Include(s => s.Customer).Include(s => s.Meter)
+            .OrderBy(s => s.Customer.FullName).ThenBy(s => s.Id).ToListAsync(ct);
         var visits = await db.CollectorMeterVisits.AsNoTracking()
-            .Where(v => v.Period == period && subscriptions.Any(s => s.Id == v.SubscriptionId && s.ManagerId == v.ManagerId))
+            .Where(v => v.Period == period && eligible.Any(s => s.Id == v.SubscriptionId && s.Status == "Active" && s.ManagerId == v.ManagerId))
             .ToDictionaryAsync(v => v.SubscriptionId, ct);
-        var readings = await db.MeterReadings.AsNoTracking().Where(r => r.Period == period && subscriptions.Any(s => s.Id == r.SubscriptionId))
+        var readings = await db.MeterReadings.AsNoTracking().Where(r => r.Period == period && eligible.Any(s => s.Id == r.SubscriptionId && s.Status == "Active"))
             .ToDictionaryAsync(r => r.MeterId, ct);
-        var invoices = await db.Invoices.AsNoTracking().Where(i => i.Period == period && subscriptions.Any(s => s.Id == i.SubscriptionId))
-            .ToDictionaryAsync(i => i.SubscriptionId, ct);
+        var photoRows = included.Select(s => new CollectionRow(s, visits.GetValueOrDefault(s.Id),
+            s.Meter is { } meter ? readings.GetValueOrDefault(meter.Id) : null, null, null, null, false)).ToList();
+        var filtered = status == "all" ? photoRows : photoRows.Where(row => row.PhotoStatus == status).ToList();
+        var listing = PageResult<CollectionRow>.Slice(filtered, page);
+        var subscriptionIds = listing.Items.Select(row => row.Subscription.Id).ToArray();
+        var invoices = await periodInvoices.Where(i => subscriptionIds.Contains(i.SubscriptionId)).ToDictionaryAsync(i => i.SubscriptionId, ct);
         var ids = invoices.Values.Select(i => i.Id).ToArray();
         var settled = await db.PaymentLedgers.AsNoTracking().Where(p => ids.Contains(p.InvoiceId) && p.Outcome == "Succeeded")
             .OrderByDescending(p => p.OccurredAt).Select(p => new { p.InvoiceId, p.Id }).ToListAsync(ct);
         var methods = settled.GroupBy(p => p.InvoiceId)
             .ToDictionary(g => g.Key, g => InvoicePaymentMethods.FromReference(g.First().Id));
         var pending = await PendingPaymentsAsync(invoices.Values.Where(i => i.Status == "Issued").Select(i => i.Id).ToArray(), ct);
-        var actorIds = visits.Values.Select(v => v.CollectorId).Concat(readings.Values.Select(r => r.CreatedBy)).Distinct().ToArray();
+        var actorIds = listing.Items.Select(row => row.CollectedById).OfType<string>().Distinct().ToArray();
         var actors = await db.Users.AsNoTracking().Where(u => actorIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? u.UserName ?? "", ct);
 
-        return View(new CollectionsViewModel(period, areaNames, active.Select(s =>
+        return View(new CollectionsViewModel(period, areaNames, listing.Items.Select(row =>
         {
-            var visit = visits.GetValueOrDefault(s.Id);
-            var reading = s.Meter is { } meter ? readings.GetValueOrDefault(meter.Id) : null;
-            var collector = visit?.CollectorId ?? (reading?.PhotoFileName is not null ? reading.CreatedBy : null);
-            var invoice = invoices.GetValueOrDefault(s.Id);
-            return new CollectionRow(s, visit, reading, collector is null ? null : actors.GetValueOrDefault(collector), invoice,
-                invoice is null ? null : methods.GetValueOrDefault(invoice.Id), invoice is not null && pending.Contains(invoice.Id));
-        }).ToList()));
+            var invoice = invoices.GetValueOrDefault(row.Subscription.Id);
+            return row with
+            {
+                CollectedBy = row.CollectedById is { } actor ? actors.GetValueOrDefault(actor) : null,
+                Invoice = invoice, PaymentMethod = invoice is null ? null : methods.GetValueOrDefault(invoice.Id),
+                OnlinePending = invoice is not null && pending.Contains(invoice.Id)
+            };
+        }).ToList())
+        {
+            Status = status, PageInfo = listing.Info, MatchingSubscribers = photoRows.Count,
+            PhotosNeeded = photoRows.Count(row => row.NeedsPhoto), PhotosCollected = photoRows.Count(row => row.NeedsPhoto && row.PhotoCollected)
+        });
     }
 
     [Authorize(Roles = "Collector"), HttpPost]
-    public async Task<IActionResult> MarkPhoto(string id, string period, CancellationToken ct)
+    public async Task<IActionResult> MarkPhoto(string id, string period, string? status, string? q, CancellationToken ct, int page = 1)
     {
         if (!scope.IsCollector) return Forbid();
         string? manager = null;
@@ -73,7 +95,7 @@ public sealed class CollectionsController(AdminDbContext db, ClientDbContext res
         }
         else
             FlashErrors();
-        return RedirectToAction(nameof(Index), new { period });
+        return RedirectToAction(nameof(Index), new { period, status, q, page });
     }
 
     [Authorize(Roles = "Collector"), HttpGet]

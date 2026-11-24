@@ -18,8 +18,27 @@ public sealed class FuelStorageService(FuelDbContext db, AdminDbContext adminDb,
     public IQueryable<Generator> Generators(string owner) =>
         adminDb.Generators.AsNoTracking().Where(g => g.ManagerId == owner && g.IsActive);
 
-    public IQueryable<Generator> RefuellableGenerators(string owner) =>
-        Generators(owner).Where(g => g.FuelLitres != null && g.TankLitres > g.FuelLitres);
+    public async Task<IReadOnlyList<FuelTransferDestination>> RefuellableGeneratorsAsync(string owner, CancellationToken ct)
+    {
+        var generators = await Generators(owner).Where(g => g.FuelLitres != null && g.TankLitres != null)
+            .OrderBy(g => g.Name).ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        return generators.Select(g => new FuelTransferDestination(g.Id, g.Name, g.RefillLitresAt(now) ?? 0))
+            .Where(g => g.FreeLitres > 0).ToArray();
+    }
+
+    public async Task<decimal?> TransferLimitAsync(string warehouseId, string generatorId, int? tankPosition, CancellationToken ct)
+    {
+        var warehouse = await Warehouses.Include(w => w.Tanks).SingleOrDefaultAsync(w => w.Id == warehouseId, ct);
+        if (warehouse is null)
+            return null;
+        var generator = await Generators(warehouse.OwnerId).SingleOrDefaultAsync(g => g.Id == generatorId, ct);
+        if (generator is null)
+            return null;
+
+        var stock = warehouse.Tanks.Where(t => tankPosition == null || t.Position == tankPosition).Sum(t => t.StoredLitres);
+        return Math.Min(2_000_000m, Math.Min(stock, generator.RefillLitresAt(DateTime.UtcNow) ?? 0));
+    }
 
     private IQueryable<FuelOrder> OpenOrders => db.Orders.Where(o =>
         o.WarehouseId != null && o.Status != "Delivered" && o.Status != "Rejected" && o.Status != "Cancelled");
@@ -226,26 +245,29 @@ public sealed class FuelStorageService(FuelDbContext db, AdminDbContext adminDb,
         if (await db.StockMovements.AnyAsync(m => m.WarehouseId == warehouse.Id && m.TransferId == form.TransferId, ct))
             return;
         var generator = await Generators(warehouse.OwnerId).SingleOrDefaultAsync(g => g.Id == form.GeneratorId, ct);
-        if (generator?.RefillLitres is not decimal free || free < form.Litres)
-            throw new BusinessRuleException("Choose an active generator owned by this warehouse's owner with enough tank space and a recorded fuel level.");
+        if (generator is null)
+            throw new BusinessRuleException("Choose an active generator owned by this warehouse's owner.");
         var tanks = await LockTanksAsync(warehouse.Id, ct);
         var sources = form.TankPosition is int position ? tanks.Where(t => t.Position == position).ToArray() : tanks.ToArray();
         if (sources.Sum(t => t.StoredLitres) < form.Litres)
             throw new BusinessRuleException("There is not enough fuel in the selected storage.");
 
         var now = DateTime.UtcNow;
+        if (generator.RefillLitresAt(now) is not decimal free || free < form.Litres
+            || generator.EstimatedFuelAt(now) is not decimal estimatedFuel)
+            throw new BusinessRuleException("This generator has insufficient estimated tank space. Check its fuel level or enter a smaller transfer.");
+
+        var newLevel = decimal.Round(estimatedFuel + form.Litres, 6);
+        var recordedFuel = decimal.Round(newLevel, 3);
         var trackingSince = generator.BurnLitresPerHour > 0 ? now : (DateTime?)null;
-        var estimatedFuel = generator.EstimatedFuelAt(now);
-        var updatedEstimate = (trackingSince.HasValue || generator.RuntimeFuelLitres.HasValue) && estimatedFuel is decimal estimate
-            ? decimal.Round(estimate + form.Litres, 6)
-            : (decimal?)null;
+        var updatedEstimate = trackingSince.HasValue || generator.RuntimeFuelLitres.HasValue ? newLevel : (decimal?)null;
 
         // Shares the same database transaction as the tank deductions and uses the generator's optimistic version.
         var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE generators SET FuelLitres = FuelLitres + {form.Litres}, RuntimeFuelLitres = {updatedEstimate},
+            UPDATE generators SET FuelLitres = {recordedFuel}, RuntimeFuelLitres = {updatedEstimate},
                 FuelTrackingSinceUtc = {trackingSince}, Version = Version + 1
             WHERE Id = {generator.Id} AND ManagerId = {warehouse.OwnerId} AND Version = {generator.Version}
-              AND IsActive = 1 AND FuelLitres + {form.Litres} <= TankLitres
+              AND IsActive = 1 AND {newLevel} <= TankLitres
             """, ct);
         if (updated != 1)
             throw new BusinessRuleException("The generator fuel level changed. Review it before transferring.");

@@ -1,0 +1,33 @@
+.list-pagination,
+.list-pagination nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem 1rem;
+}
+.list-pagination {
+    justify-content: space-between;
+    margin-top: 1rem;
+    color: var(--muted);
+    font-size: .8125rem;
+}
+.list-pagination [aria-current="page"] { font-variant-numeric: tabular-nums; }
+.list-search-submit {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 28px;
+    padding: 0;
+    color: var(--muted);
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+.list-search-submit:hover { color: var(--primary); }
+.list-search-submit .icon { width: 19px; height: 19px; }
+.filter-chip[aria-current="true"] {
+    color: var(--primary);
+    background: var(--teal-soft);
+    border-color: color-mix(in srgb, var(--primary), transparent 60%);
+}

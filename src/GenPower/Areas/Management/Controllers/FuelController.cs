@@ -3,20 +3,25 @@ using GenPower.Admin.Fuel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using GenPower.Documents;
+using GenPower.Client.Infrastructure;
 namespace GenPower.Admin.Controllers;
 
 [Area("Management"), Authorize(Roles = "Admin,Manager")]
 public sealed class FuelController(FuelDbContext db, FuelService service, FuelStorageService storage, BusinessDocumentRenderer pdf) : OperationController
 {
-    public async Task<IActionResult> Index(string? status, int page = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Index(string? status, string? q, int page = 1, CancellationToken ct = default)
     {
-        var q = service.Orders;
+        var term = ListSearch.Normalize(q);
+        var orders = service.Orders;
         if (!string.IsNullOrWhiteSpace(status))
-            q = q.Where(o => o.Status == status);
-        var total = await q.CountAsync(ct);
-        page = Math.Clamp(page, 1, Math.Max(1, (total + 14) / 15));
+            orders = orders.Where(o => o.Status == status);
+        if (term.Length != 0)
+            orders = orders.Where(o => o.Name.Contains(term) || o.Address.Contains(term) || o.Status.Contains(term) || o.Id.Contains(term) ||
+                o.WarehouseName != null && o.WarehouseName.Contains(term) || o.GeneratorName != null && o.GeneratorName.Contains(term));
+        var listing = await PageResult<FuelOrder>.ReadAsync(orders.OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id), page, ct, pageSize: 15);
         ViewData["Live"] = true;
-        return View(new FuelIndex(await db.Prices.AsNoTracking().SingleOrDefaultAsync(ct), await q.OrderByDescending(o => o.CreatedAt).Skip((page - 1) * 15).Take(15).ToListAsync(ct), page, total));
+        ViewData["ListSearch"] = term;
+        return View(new FuelIndex(await db.Prices.AsNoTracking().SingleOrDefaultAsync(ct), listing));
     }
     [HttpGet]
     public async Task<IActionResult> Create(string? warehouseId, CancellationToken ct)

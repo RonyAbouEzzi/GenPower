@@ -56,6 +56,53 @@ public sealed class CardCheckoutIntegrationTests
             await db.InvoiceCopies.Where(p => p.Id == id).ExecuteDeleteAsync();
         }
     }
+    [RequiresReadingDatabases]
+    public async Task Abandoned_checkout_is_released_only_after_a_successful_provider_lookup()
+    {
+        await using var db = new ClientDbContext(new DbContextOptionsBuilder<ClientDbContext>()
+            .UseMySQL(Environment.GetEnvironmentVariable("GENPOWER_TEST_CLIENT_DB")!).Options);
+        var id = Guid.NewGuid().ToString();
+        var gateway = new FakeGateway();
+        var service = new CardCheckoutService(db, gateway, new GenPower.Client.Messaging.OutboxWriter(db));
+        db.InvoiceCopies.Add(new InvoiceCopy { Id = id, CustomerId = id, SubscriptionId = id, Period = "2026-11", BillingType = "Fixed", PlanName = "Test payment", Amps = 5, Total = 100, PaidAmount = 25, Currency = "USD", Status = "Issued", IssuedAt = DateTime.UtcNow, DueDate = DateTime.UtcNow.AddDays(15), Version = 1 });
+        var original = new CardCheckout { Id = Guid.NewGuid().ToString(), InvoiceId = id, CustomerId = id, Amount = 75, Currency = "USD", ActiveInvoiceId = id, CreatedAt = DateTime.UtcNow.AddHours(-25) };
+        db.CardCheckouts.Add(original);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        try
+        {
+            await Assert.ThrowsAsync<BusinessRuleException>(() => service.StartAsync(id, id, default));
+            gateway.LookupUnavailable = true;
+            await Assert.ThrowsAsync<HttpRequestException>(() => service.ReconcileAsync(original.Id, default));
+            Assert.True(await db.CardCheckouts.AnyAsync(c => c.Id == original.Id && c.ActiveInvoiceId == id));
+            gateway.LookupUnavailable = false;
+            await service.ReconcileAsync(original.Id, default);
+            var expired = await db.CardCheckouts.AsNoTracking().SingleAsync(c => c.Id == original.Id);
+            Assert.Equal("Expired", expired.Status);
+            Assert.Null(expired.ActiveInvoiceId);
+            var replacement = await service.StartAsync(id, id, default);
+            Assert.NotEqual(original.Id, replacement.Id);
+            Assert.Equal(75m, replacement.Amount);
+
+            await db.CardCheckouts.Where(c => c.Id == replacement.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.CreatedAt, original.CreatedAt).SetProperty(c => c.Status, "Creating")
+                .SetProperty(c => c.ProviderSessionId, (string?)null));
+            db.ChangeTracker.Clear();
+            gateway.Session = gateway.Session! with { Status = "complete", PaymentStatus = "paid", PaymentIntent = "pi_recovered_" + id };
+            await service.ReconcileAsync(replacement.Id, default);
+            await service.ReconcileAsync(replacement.Id, default);
+            Assert.Equal(75m, (await db.PaymentAttempts.SingleAsync(p => p.SuccessfulInvoiceId == id)).Amount);
+            Assert.Equal(1, await db.OutboxMessages.CountAsync(m => m.MessageType == "PaymentResultRecorded" && m.Payload.Contains(id)));
+        }
+        finally
+        {
+            await db.OutboxMessages.Where(p => p.Payload.Contains(id)).ExecuteDeleteAsync();
+            await db.PaymentAttempts.Where(p => p.InvoiceId == id).ExecuteDeleteAsync();
+            await db.CardCheckouts.Where(p => p.InvoiceId == id).ExecuteDeleteAsync();
+            await db.InvoiceCopies.Where(p => p.Id == id).ExecuteDeleteAsync();
+        }
+    }
+
     private sealed class FakeGateway : IPaymentGateway
     {
         public bool Configured => true; public CardSession? Session;
@@ -65,6 +112,10 @@ public sealed class CardCheckoutIntegrationTests
             return Task.FromResult(Session);
         }
         public Task<CardSession> ReadAsync(string id, CancellationToken ct) => Task.FromResult(Session!);
+        public bool LookupUnavailable { get; set; }
+        public Task<CardSession?> FindAsync(string checkoutId, DateTime createdFrom, DateTime createdThrough, CancellationToken ct) =>
+            LookupUnavailable ? Task.FromException<CardSession?>(new HttpRequestException("Fixture provider unavailable."))
+                : Task.FromResult(Session?.Reference == checkoutId ? Session : null);
         public CardEvent? VerifyWebhook(string body, string signature) => throw new NotSupportedException();
     }
 }

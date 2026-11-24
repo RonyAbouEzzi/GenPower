@@ -3,36 +3,44 @@
     ViewData["Title"] = "Meter readings";
     ViewData["Live"] = true;
     var rows = Model.Rows;
-    var missing = rows.Count(row => row.Status == ReadingListRow.Missing);
-    var notRequired = rows.Count(row => row.Status == ReadingListRow.NotRequired);
-    var drafts = rows.Count(row => row.Status == "Draft");
-    var confirmed = rows.Count(row => row.Status == "Confirmed");
-    var readings = rows.Select(row => row.Reading).OfType<MeterReading>().ToList();
+    var query = (string?)ViewData["ListSearch"];
+    var drafts = Model.MonthRows.Count(row => row.Status == "Draft");
+    var confirmed = Model.MonthRows.Count(row => row.Status == "Confirmed");
+    var readings = Model.MonthRows.Select(row => row.Reading).OfType<MeterReading>().ToList();
     var consumption = readings.Where(r => r.Status == "Confirmed").Sum(r => r.Value - (r.PreviousValue ?? r.Value));
     var confidence = readings.Where(r => r.OcrConfidence.HasValue).Select(r => r.OcrConfidence!.Value).ToList();
+    var statuses = new[] { ("all", "All"), (ReadingListRow.Missing, "Missing"), ("Draft", "Drafts"),
+        ("Confirmed", "Confirmed"), (ReadingListRow.NotRequired, "Not required") };
 }
 <div class="page-heading"><div><h1>Meter readings</h1><p>Track which subscribers still need a reading for the billing month.</p></div><div class="actions"><a class="button secondary" asp-action="Edit" asp-route-period="@Model.Period"><gp-icon name="plan" /> Enter manually</a><a class="button" asp-action="Scan" asp-route-period="@Model.Period"><gp-icon name="eye" /> Read photos</a></div></div>
-<section class="panel"><form method="get" asp-action="Index" class="billing-filter"><div asp-validation-summary="All"></div><div class="field"><label for="reading-month">Billing month</label><input id="reading-month" name="period" type="month" value="@Model.Period" required /></div><button class="button secondary">Apply month</button></form><p class="muted small">Showing @Model.Period. The current month is selected by default.</p></section>
+<section class="panel">
+    <form method="get" asp-action="Index" class="billing-filter">
+        <div asp-validation-summary="All"></div>
+        @if (!string.IsNullOrEmpty(query)) { <input type="hidden" name="q" value="@query" /> }
+        @if (Model.Status != "all") { <input type="hidden" name="status" value="@Model.Status" /> }
+        <div class="field"><label for="reading-month">Billing month</label><input id="reading-month" name="period" type="month" value="@Model.Period" required /></div>
+        <button class="button secondary">Apply month</button>
+    </form>
+</section>
 <div class="cards">
     <div class="card stat-card"><span class="stat-icon cyan"><gp-icon name="plan" /></span><div><div class="label">Awaiting confirmation</div><div class="value">@drafts</div><div class="foot">Reading drafts to review</div></div></div>
     <div class="card stat-card"><span class="stat-icon"><gp-icon name="check" /></span><div><div class="label">Confirmed readings</div><div class="value">@confirmed</div><div class="foot">Confirmed for the selected month</div></div></div>
     <div class="card stat-card"><span class="stat-icon lime"><gp-icon name="bolt" /></span><div><div class="label">Confirmed consumption</div><div class="value">@consumption.ToString("#,##0.###")</div><div class="foot">kWh · recorded billing month</div></div></div>
     <div class="card stat-card"><span class="stat-icon amber"><gp-icon name="eye" /></span><div><div class="label">Average OCR confidence</div><div class="value">@(confidence.Count > 0 ? confidence.Average().ToString("P0") : "—")</div><div class="foot">Human verification is required</div></div></div>
 </div>
-<div class="record-toolbar" role="group" aria-label="Filter readings by status">
-    <button class="filter-chip" type="button" data-status-filter="all" aria-pressed="true">All (@rows.Count)</button>
-    <button class="filter-chip" type="button" data-status-filter="@ReadingListRow.Missing" aria-pressed="false">Missing (@missing)</button>
-    <button class="filter-chip" type="button" data-status-filter="Draft" aria-pressed="false">Drafts (@drafts)</button>
-    <button class="filter-chip" type="button" data-status-filter="Confirmed" aria-pressed="false">Confirmed (@confirmed)</button>
-    @if (notRequired > 0)
+<nav class="record-toolbar" aria-label="Filter readings by status">
+    @foreach (var (value, label) in statuses)
     {
-        <button class="filter-chip" type="button" data-status-filter="@ReadingListRow.NotRequired" aria-pressed="false">Not required (@notRequired)</button>
+        var count = value == "all" ? Model.SearchRows.Count : Model.SearchRows.Count(row => row.Status == value);
+        if (value == ReadingListRow.NotRequired && count == 0 && Model.Status != value) { continue; }
+        <a class="filter-chip" asp-action="Index" asp-route-period="@Model.Period" asp-route-status="@value" asp-route-q="@query"
+           aria-current="@(value == Model.Status ? "true" : null)">@label (@count)</a>
     }
-</div>
+</nav>
 <section class="panel">
     @if (rows.Count == 0)
     {
-        <div class="empty"><strong>No subscribers or readings to show</strong>Active subscribers and readings for this month appear here.</div>
+        <div class="empty"><strong>No readings match these filters</strong></div>
     }
     else
     {
@@ -96,6 +104,7 @@
                 </tbody>
             </table>
         </div>
+        <partial name="_Pager" model="Model.PageInfo" />
         <p class="table-summary">Missing readings are based on active subscriptions. Drafts still need confirmation.</p>
     }
 </section>

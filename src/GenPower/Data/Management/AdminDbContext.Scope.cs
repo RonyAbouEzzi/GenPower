@@ -14,6 +14,7 @@ public partial class AdminDbContext
     public string? CurrentCollectorId => _managerScope?.CollectorId;
     public DbSet<CollectorArea> CollectorAreas => Set<CollectorArea>();
     public DbSet<CollectorSubscriber> CollectorSubscribers => Set<CollectorSubscriber>();
+    public DbSet<CollectorInvoice> CollectorInvoices => Set<CollectorInvoice>();
     public DbSet<CollectorMeterVisit> CollectorMeterVisits => Set<CollectorMeterVisit>();
     private void Owned<T>(ModelBuilder model) where T : class, IManagerOwned
     {
@@ -49,7 +50,8 @@ public partial class AdminDbContext
         model.Entity<Customer>().Property(x => x.AreaId).HasMaxLength(36);
         model.Entity<Customer>().HasQueryFilter(x => HasGlobalAccess || (CurrentManagerId != null &&
             (IsCollector
-                ? CollectorSubscribers.Any(s => s.CollectorId == CurrentCollectorId && s.CustomerId == x.Id)
+                ? CollectorSubscribers.Any(s => s.CollectorId == CurrentCollectorId && s.CustomerId == x.Id) ||
+                    CollectorInvoices.Any(i => i.CollectorId == CurrentCollectorId && i.CustomerId == x.Id)
                 : Subscriptions.Any(s => s.CustomerId == x.Id && s.ManagerId == CurrentManagerId) ||
                     PlanChangeRequests.Any(r => r.CustomerId == x.Id && r.ManagerId == CurrentManagerId && r.Status == "Pending"))));
         model.Entity<PlanChangeRequest>().Property(x => x.GeneratorId).HasMaxLength(36);
@@ -57,6 +59,7 @@ public partial class AdminDbContext
         model.Entity<Invoice>().Property(x => x.CustomerName).HasMaxLength(120);
         model.Entity<MeterReading>().Property(x => x.CustomerName).HasMaxLength(120);
         model.Entity<MeterReading>().Property(x => x.MeterNumber).HasMaxLength(80);
+        model.Entity<MeterReading>().Property(x => x.Version).IsConcurrencyToken();
         model.Entity<Area>(e => { e.ToTable("areas"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(36); e.Property(x => x.Name).HasMaxLength(100); e.HasIndex(x => new { x.ManagerId, x.Name }).IsUnique().HasDatabaseName("UX_Areas_ManagerName"); });
         model.Entity<GeneratorCoverage>(e => { e.ToTable("generator_coverage"); e.HasKey(x => new { x.GeneratorId, x.AreaId }); e.Property(x => x.GeneratorId).HasMaxLength(36); e.Property(x => x.AreaId).HasMaxLength(36); e.HasOne<Generator>().WithMany().HasForeignKey(x => x.GeneratorId).OnDelete(DeleteBehavior.Cascade); e.HasOne<Area>().WithMany().HasForeignKey(x => x.AreaId).OnDelete(DeleteBehavior.Restrict); });
     }
@@ -70,6 +73,7 @@ public partial class AdminDbContext
             e.Property(a => a.AreaId).HasMaxLength(36);
         });
         model.Entity<CollectorSubscriber>().HasNoKey().ToView("collector_subscribers");
+        model.Entity<CollectorInvoice>().HasNoKey().ToView("collector_invoices");
         model.Entity<CollectorMeterVisit>(e =>
         {
             e.ToTable("collector_meter_visits");
@@ -81,11 +85,12 @@ public partial class AdminDbContext
             e.Property(v => v.CollectedAt).HasColumnType("datetime(6)");
         });
         model.Entity<Subscription>().HasQueryFilter("CollectorArea", s => !IsCollector ||
-            CollectorSubscribers.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == s.Id));
+            CollectorSubscribers.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == s.Id) ||
+            CollectorInvoices.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == s.Id));
         model.Entity<MeterReading>().HasQueryFilter("CollectorArea", r => !IsCollector ||
             CollectorSubscribers.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == r.SubscriptionId));
         model.Entity<Invoice>().HasQueryFilter("CollectorArea", i => !IsCollector ||
-            CollectorSubscribers.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == i.SubscriptionId));
+            CollectorInvoices.Any(c => c.CollectorId == CurrentCollectorId && c.InvoiceId == i.Id));
         model.Entity<Meter>().HasQueryFilter("CollectorArea", m => !IsCollector ||
             CollectorSubscribers.Any(c => c.CollectorId == CurrentCollectorId && c.SubscriptionId == m.SubscriptionId));
     }

@@ -1,5 +1,5 @@
 @model RequestListViewModel
-@{ ViewData["Title"] = "My plan"; ViewData["Live"] = true; var awaiting = Model.Requests.Any(r => r.Status == "Submitted"); var s = Model.Subscription; }
+@{ ViewData["Title"] = "My plan"; ViewData["Live"] = true; var awaiting = Model.AwaitingApproval; var s = Model.Subscription; }
 <div class="resident-page-title"><h1>My plan</h1>@if (s?.Status == "Active" || awaiting) { <a class="text-action" asp-controller="Plans" asp-action="Index">Browse plans <gp-icon name="arrow" /></a> }</div>
 @if (s?.Status == "Active")
 {
@@ -20,13 +20,13 @@ else
 {
     <section class="subscription-empty"><gp-icon name="plan" /><h2>@(awaiting ? "Your application is being reviewed" : s is null ? "Choose your first plan" : "You have no active plan")</h2><p>@(awaiting ? "The decision will appear in your requests below." : "Browse fixed and metered plans available at your location.")</p>@if (!awaiting) { <a class="button" asp-controller="Plans" asp-action="Index">Browse plans</a> }</section>
 }
-<section class="plan-history" aria-labelledby="request-history-title"><div class="section-heading"><h2 id="request-history-title">Requests</h2><span>@Model.Requests.Count total</span></div>
-@if (Model.Requests.Count == 0)
-{ <div class="history-empty">No requests yet.</div> }
+<section class="plan-history" aria-labelledby="request-history-title"><div class="section-heading"><h2 id="request-history-title">Requests</h2></div>
+@if (Model.Listing.Items.Count == 0)
+{ <div class="history-empty">@((string?)ViewData["ListSearch"] is { Length: > 0 } ? "No requests match your search." : "No requests yet.")</div> }
 else
 {
     <div class="table-wrap"><table class="plan-history-table"><thead><tr><th>Plan / request</th><th>Date</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
-    @foreach (var item in Model.Requests)
+    @foreach (var item in Model.Listing.Items)
     {
         <tr><td><strong>@Model.PlanNames.GetValueOrDefault(item.RequestedPlanId,"Unavailable plan")</strong><span class="sub">@(item.Action == "Cancel" ? "Cancellation" : item.Action == "Subscribe" ? "New subscription" : "Plan change")</span>
             @if (!string.IsNullOrWhiteSpace(item.Reason) || !string.IsNullOrWhiteSpace(item.DecisionReason)) { <details class="request-note"><summary>Details</summary>@if (!string.IsNullOrWhiteSpace(item.Reason)) { <p><span>Your message</span>@item.Reason</p> }@if (!string.IsNullOrWhiteSpace(item.DecisionReason)) { <p><span>Decision</span>@item.DecisionReason</p> }</details> }
@@ -35,5 +35,6 @@ else
         </td></tr>
     }
     </tbody></table></div>
+    <partial name="_Pager" model="Model.Listing.Info" />
 }
 </section>
