@@ -41,6 +41,8 @@
                 </label>
                 <button type="submit" class="button secondary">Apply</button>
             </form>
+            <a class="button secondary" asp-controller="Reports" asp-action="Index"
+               asp-route-kind="@DieselManagement.Web.Reporting.ReportReader.DemandForecastKind">Demand forecast</a>
             <a class="button" asp-controller="Orders" asp-action="Create"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg> New order</a>
         }
         else if (customer)

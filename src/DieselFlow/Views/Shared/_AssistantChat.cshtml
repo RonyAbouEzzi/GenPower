@@ -1,0 +1,55 @@
+@using DieselManagement.Web.Controllers
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var isConfigured = !string.IsNullOrWhiteSpace(Configuration["Assistant:ApiKey"]);
+}
+<a class="assistant-launcher" asp-controller="Assistant" asp-action="Index" data-assistant-open hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg>
+    <span>Ask DieselFlow</span>
+</a>
+
+<dialog id="assistant-chat" class="assistant-chat" aria-labelledby="assistant-chat-title"
+        data-open-on-load="@(ViewData["OpenAssistantChat"] is true ? "true" : "false")">
+    <div class="assistant-chat-frame">
+        <header class="assistant-chat-header">
+            <span class="assistant-chat-mark"><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg></span>
+            <div>
+                <h2 id="assistant-chat-title">DieselFlow assistant</h2>
+                <p>Orders, deliveries &amp; fuel forecasts</p>
+            </div>
+            <button type="button" class="icon-button assistant-chat-close" aria-label="Close assistant" data-assistant-close>
+                <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
+        </header>
+
+        <div class="assistant-chat-thread" role="log" aria-label="Conversation" aria-live="polite" data-assistant-thread>
+            <div class="assistant-message">
+                <span class="assistant-message-author">DieselFlow</span>
+                <p>What would you like to check?</p>
+            </div>
+            <div class="assistant-chat-examples">
+                @foreach (var prompt in AssistantController.ExampleQuestions)
+                {
+                    <button type="button" data-assistant-example="@prompt">@prompt</button>
+                }
+            </div>
+            @if (!isConfigured)
+            {
+                <div class="assistant-message">
+                    <span class="assistant-message-author">DieselFlow</span>
+                    <p>Order tracking is available. Set <code>Assistant__ApiKey</code> on the DieselFlow server for other questions.</p>
+                </div>
+            }
+        </div>
+
+        <form class="assistant-chat-composer" asp-controller="Assistant" asp-action="Ask" method="post" data-assistant-form>
+            <label for="assistant-chat-question" class="visually-hidden">Your question</label>
+            <div class="assistant-chat-input">
+                <input id="assistant-chat-question" name="question" placeholder="Ask a question…" autocomplete="off" required
+                       maxlength="@AssistantPage.MaxQuestionLength" aria-describedby="assistant-chat-help" />
+                <button class="button" type="submit">Send</button>
+            </div>
+            <p id="assistant-chat-help">Questions that need AI are sent to OpenRouter. Leave out customer details and passwords.</p>
+        </form>
+    </div>
+</dialog>

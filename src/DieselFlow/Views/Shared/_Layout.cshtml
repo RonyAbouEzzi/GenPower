@@ -1,6 +1,7 @@
 @{
     var signed = User.Identity?.IsAuthenticated == true;
     var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
+    var showAssistant = signed && op;
     var warehouse = User.IsInRole(Roles.Warehouse);
     var driver = User.IsInRole(Roles.Driver);
     var customer = User.IsInRole(Roles.Customer);
@@ -34,6 +35,10 @@
     @if (signed)
     {
         <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+    }
+    @if (showAssistant)
+    {
+        <link rel="stylesheet" href="~/css/assistant-chat.css" asp-append-version="true" />
     }
 </head>
 <body class="@(signed ? "workspace" : "account-page")">
@@ -90,6 +95,7 @@
             @if (op)
             {
                 <a aria-current="@Current("Reports")" asp-controller="Reports" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg> Reports</a>
+                <a aria-current="@Current("Assistant")" asp-controller="Assistant" asp-action="Index" data-assistant-open><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg> AI assistant</a>
             }
             @if (admin)
             {
@@ -189,6 +195,10 @@ else
         </main>
     </div>
 }
+@if (showAssistant)
+{
+    <partial name="_AssistantChat" />
+}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
@@ -198,6 +208,10 @@ else
     <script src="~/lib/signalr/signalr.min.js"></script>
 }
 <script src="~/js/dieselflow.js" asp-append-version="true" defer></script>
+@if (showAssistant)
+{
+    <script src="~/js/assistant-chat.js" asp-append-version="true" defer></script>
+}
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

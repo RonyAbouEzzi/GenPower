@@ -51,4 +51,13 @@ public sealed record Dashboard(
     OperationsOverview? Operations);
 public sealed record ReportRow(string Date,string Reference,string Customer,string Status,decimal Litres,decimal Sales,decimal Payments,decimal Balance,decimal EstimatedCost);
 public sealed record PublicDieselPrice(decimal Rate, decimal Fee, decimal UsdToLbp);
-public sealed record ReportPage(DateTime From,DateTime To,string Kind,string? CustomerId,string? Status,IReadOnlyList<ReportRow> Rows,DemandForecast? Forecast=null);
+public sealed record ReportPage(DateTime From,DateTime To,string Kind,string? CustomerId,string? Status,IReadOnlyList<ReportRow> Rows,DemandPlan? DemandPlan = null);
+
+public sealed record DemandPlan(DemandForecast Forecast, DateTime FirstPlanningMonth, decimal AvailableLitres, bool IsDemo)
+{
+    public const string StockBasis = "Available stock excludes reservations. Each month uses the same stock snapshot, before future deliveries or stock movements.";
+
+    public IEnumerable<ForecastPoint> PlanningMonths => Forecast.Forecast.Where(point => point.Month >= FirstPlanningMonth);
+
+    public decimal ShortfallFor(ForecastPoint month) => Math.Max(0, month.Litres - AvailableLitres);
+}

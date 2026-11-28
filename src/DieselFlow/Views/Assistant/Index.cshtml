@@ -1,0 +1,89 @@
+@model AssistantPage
+@using DieselManagement.Web.Controllers
+@{
+    ViewData["Title"] = "AI assistant";
+}
+
+<div class="page-head">
+    <div>
+        <h1>AI assistant</h1>
+        <p>Track an order, check today’s deliveries, or look up the diesel forecast.</p>
+    </div>
+</div>
+
+<section class="panel panel-pad form-panel" aria-labelledby="ask-heading">
+    <h2 id="ask-heading">Ask DieselFlow</h2>
+    <form asp-action="Index" method="post">
+        <div class="field">
+            <label for="question">Your question</label>
+            <textarea id="question" name="question" rows="3" maxlength="@AssistantPage.MaxQuestionLength" required
+                      aria-describedby="question-help" placeholder="How many orders are awaiting approval?">@Model.Question</textarea>
+            <small id="question-help">Questions that need AI are sent to OpenRouter. Leave out customer details and passwords.</small>
+        </div>
+        <div class="actions">
+            <button type="submit" class="button">Ask assistant</button>
+        </div>
+        <div class="field">
+            <label>Example questions</label>
+            <div class="actions">
+                @foreach (var prompt in AssistantController.ExampleQuestions)
+                {
+                    <button type="submit" class="button secondary small" name="example" value="@prompt" formnovalidate>@prompt</button>
+                }
+            </div>
+        </div>
+    </form>
+</section>
+@if (!Model.IsConfigured)
+{
+    <div class="notice info">Order tracking is available. Set <code>Assistant__ApiKey</code> on the DieselFlow server for other questions.</div>
+}
+
+@if (Model.Error is not null)
+{
+    <div class="notice warning" role="status">@Model.Error</div>
+}
+
+@if (Model.Answer is { } answer)
+{
+    <section class="panel" aria-labelledby="answer-heading">
+        <div class="panel-title">
+            <div><h2 id="answer-heading">DieselFlow answer</h2><p>@answer.Summary</p></div>
+            @if (answer.SourceUrl is not null && answer.SourceLabel is not null)
+            {
+                <a class="button secondary small" href="@answer.SourceUrl">@answer.SourceLabel</a>
+            }
+        </div>
+        @if (answer.Records is { Count: > 0 })
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Order</th><th>Status</th><th class="numeric">Litres</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in answer.Records)
+                        {
+                            <tr>
+                                <td><a class="table-link" href="@row.DetailsUrl">@row.OrderNumber</a></td>
+                                <td>@row.Status</td>
+                                <td class="numeric">@Ui.Q(row.Litres)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (answer.Note is not null || answer.GeneratedBy is not null)
+        {
+            <div class="panel-pad">
+                @if (answer.Note is not null)
+                {
+                    <p>@answer.Note</p>
+                }
+                @if (answer.GeneratedBy is not null)
+                {
+                    <p class="help">AI reply via @answer.GeneratedBy</p>
+                }
+            </div>
+        }
+    </section>
+}
