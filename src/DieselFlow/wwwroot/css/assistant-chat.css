@@ -1,0 +1,144 @@
+.assistant-launcher {
+    position: fixed;
+    z-index: 15;
+    inset-inline-end: clamp(16px, 2.5vw, 36px);
+    bottom: max(24px, env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border: 1px solid #f5ab23;
+    border-radius: 100px;
+    background: #ffbf47;
+    color: #102137;
+    font-weight: 750;
+    box-shadow: 0 7px 22px #10213726;
+}
+
+.assistant-launcher:hover { background: #ffca65; }
+.assistant-launcher .icon { width: 19px; height: 19px; }
+
+.assistant-chat {
+    position: fixed;
+    inset: 12px 12px 12px auto;
+    margin: 0;
+    padding: 0;
+    width: min(440px, calc(100% - 24px));
+    height: calc(100% - 24px);
+    max-height: none;
+    max-width: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 14px 55px #10213736;
+    overflow: hidden;
+}
+
+.assistant-chat::backdrop { background: #10213724; }
+
+.assistant-chat-frame {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.assistant-chat-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    border-bottom: 1px solid var(--line);
+}
+
+.assistant-chat-mark {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    background: #fff1cf;
+    color: #724500;
+    border-radius: 11px;
+}
+
+.assistant-chat-mark .icon { width: 21px; height: 21px; }
+.assistant-chat-header h2 { margin: 0; font-size: 17px; }
+.assistant-chat-header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.assistant-chat-close { justify-self: end; }
+
+.assistant-chat-thread {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 14px;
+    padding: 18px;
+    background: #f4f7f9;
+}
+
+.assistant-message {
+    max-width: 92%;
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 3px 13px 13px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+}
+
+.assistant-message p { margin: 0; }
+.assistant-message p + p { margin-top: 8px; }
+.assistant-message-author { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 750; color: var(--muted); }
+
+.assistant-message-user {
+    align-self: flex-end;
+    color: #14213d;
+    background: #fff1cf;
+    border-color: #f2d79c;
+    border-radius: 13px 3px 13px 13px;
+}
+
+.assistant-chat-examples { display: flex; flex-wrap: wrap; gap: 7px; }
+.assistant-chat-examples button {
+    border: 1px solid var(--input-line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 6px 10px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 12px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.assistant-chat-examples button:hover:not(:disabled) { border-color: #d59221; background: #fff8e9; }
+.assistant-chat-examples button:disabled { opacity: .62; cursor: wait; }
+
+.assistant-message a {
+    display: inline-block;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.assistant-message ul { margin: 8px 0; padding-inline-start: 18px; }
+.assistant-message li + li { margin-top: 5px; }
+.assistant-message > a { margin-top: 8px; }
+.assistant-message-note { color: var(--muted); font-size: 12px; }
+
+.assistant-chat-composer { padding: 15px 17px max(15px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.assistant-chat-input { display: flex; gap: 8px; }
+.assistant-chat-input input { flex: 1; min-width: 0; }
+.assistant-chat-input .button { flex-shrink: 0; }
+.assistant-chat-composer p { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
+.assistant-chat :focus-visible, .assistant-launcher:focus-visible { outline: 2px solid #2267b2; outline-offset: 2px; }
+
+@media (max-width: 550px) {
+    .assistant-chat {
+        inset: auto 0 0;
+        width: 100%;
+        height: min(650px, 92dvh);
+        border-radius: 17px 17px 0 0;
+    }
+}

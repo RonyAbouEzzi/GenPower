@@ -48,9 +48,15 @@ Publish a new price from Pricing whenever required. Order rates remain unchanged
 
 ## Forecast API
 
-The `Forecast:ApiKey` setting belongs to your own Nixtla TimeGPT account. The adapter sends only aggregate monthly delivered-litre totals to `POST https://api.nixtla.io/v2/forecast` with bearer authentication, `freq=MS`, a single series and a three-month horizon. It does not send customer names, addresses or account records. The request follows the [official Nixtla OpenAPI specification](https://github.com/Nixtla/nixtla/blob/main/timegpt-docs/openapi.json).
+The `Forecast:ApiKey` setting belongs to your own Nixtla TimeGPT account. The adapter sends only aggregate monthly delivered-litre totals to `POST https://api.nixtla.io/v2/forecast` with bearer authentication, `freq=MS`, a single series and a four-month horizon (the current month and the next three). It does not send customer names, addresses or account records. The request follows the [official Nixtla OpenAPI specification](https://github.com/Nixtla/nixtla/blob/main/timegpt-docs/openapi.json).
 
-At least six complete months of sales are needed. Before that, the screen explains the missing history. Without a key or when the service fails, the report explicitly identifies a local moving-average/trend estimate. Suggested replenishment compares estimated monthly demand with current available stock; forecasts are estimates rather than guarantees.
+At least six complete months of sales are needed. Before that, the screen explains the missing history. Without a key or when the service fails, the report explicitly identifies a local moving-average/trend estimate. Open **Demand forecast** from the operator dashboard. For each of the next three months, DieselFlow shows the estimated demand and compares it with today’s unreserved stock. The comparisons are independent and do not account for future stock movements or incoming deliveries. **Try demo data** runs the same planner with six sample monthly totals and 1,200 L of sample stock without changing any database records.
+
+## AI assistant
+
+Create a key in [OpenRouter](https://openrouter.ai/settings/keys) and set the `Assistant__ApiKey` environment variable on the DieselFlow server. The default model is `google/gemma-4-26b-a4b-it:free`. Set `Assistant__Model` to use another compatible OpenRouter model.
+
+Admins and managers can open **AI assistant** from the sidebar. OpenRouter writes conversational replies and recognizes operational questions. DieselFlow retrieves order status, pending orders, today's deliveries or next month's forecast locally. Direct order lookups also work without OpenRouter. OpenRouter receives no order records or customer details from the database. Forecast questions use the normal TimeGPT configuration. The assistant has no write actions.
 
 ## Containers
 

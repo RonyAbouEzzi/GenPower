@@ -2,6 +2,7 @@ using DieselManagement.Application.Abstractions;
 using DieselManagement.Infrastructure.Repositories;
 using DieselManagement.Infrastructure.Messaging;
 using DieselManagement.Infrastructure.Forecasting;
+using DieselManagement.Infrastructure.Assistant;
 using DieselManagement.Web.Infrastructure;
 using DieselManagement.Web.Hubs;
 using DieselManagement.Web.Infrastructure.Authentication;
@@ -30,11 +31,16 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddAntiforgery(o=>o.Cookie.Name="DieselFlow.Antiforgery");builder.Services.AddSignalR();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("accounts",c=>RateLimitPartition.GetFixedWindowLimiter(c.Connection.RemoteIpAddress?.ToString()??"local",_=>new FixedWindowRateLimiterOptions{PermitLimit=20,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});
+builder.Services.AddRateLimiter(options => options.AddPolicy("assistant", context =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1) })));
+builder.Services.AddHttpClient<OpenRouterQuestionRouter>(http => http.Timeout = TimeSpan.FromSeconds(25));
 builder.Services.AddScoped<IDieselRepository,DieselRepository>();builder.Services.AddScoped<IDieselEvents,DieselEvents>();builder.Services.AddScoped<IEmployeeDirectory,EmployeeDirectory>();
 builder.Services.AddScoped<InventoryService>();builder.Services.AddScoped<OrderService>();builder.Services.AddScoped<DeliveryService>();builder.Services.AddScoped<BillingService>();
 builder.Services.AddHttpClient<IDemandForecaster,TimeGptForecaster>(http=>http.Timeout=TimeSpan.FromSeconds(20));
 builder.Services.AddScoped<IMessageHandler,DieselMessageHandler>();builder.Services.AddScoped<IMessageStore,DieselMessageStore>();builder.Services.Configure<RabbitOptions>(builder.Configuration.GetSection("RabbitMQ"));builder.Services.AddSingleton<RabbitConnection>();builder.Services.AddHostedService<OutboxDispatcher>();builder.Services.AddHostedService<InboxConsumer>();builder.Services.AddHostedService<NotificationDispatcher>();
 builder.Services.AddScoped<DieselManagement.Web.Reporting.ReportReader>();builder.Services.AddSingleton<GenPower.Documents.BusinessDocumentRenderer>();
 builder.Services.PostConfigure<GenPower.Messaging.Configuration.RabbitOptions>(o=>o.AppName="Diesel");
-var app=builder.Build();app.UseExceptionHandler("/Home/Error");if(!app.Environment.IsDevelopment())app.UseHsts();if(app.Configuration.GetValue<bool>("Security:RequireHttps"))app.UseHttpsRedirection();app.UseStatusCodePagesWithReExecute("/Home/Problem","?code={0}");app.UseStaticFiles();app.UseRouting();app.UseRateLimiter();app.UseAuthentication();app.UseAuthorization();app.MapHub<UpdatesHub>("/hubs/updates", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();app.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}").RequireAuthorization();app.MapGet("/health/live",()=>Results.Ok(new{status="Healthy"})).AllowAnonymous();await DieselBootstrap.InitializeAsync(app.Services,app.Configuration);await app.RunAsync();
+var app=builder.Build();app.UseExceptionHandler("/Home/Error");if(!app.Environment.IsDevelopment())app.UseHsts();if(app.Configuration.GetValue<bool>("Security:RequireHttps"))app.UseHttpsRedirection();app.UseStatusCodePagesWithReExecute("/Home/Problem","?code={0}");app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.MapHub<UpdatesHub>("/hubs/updates", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();app.MapControllerRoute("default","{controller=Home}/{action=Index}/{id?}").RequireAuthorization();app.MapGet("/health/live",()=>Results.Ok(new{status="Healthy"})).AllowAnonymous();await DieselBootstrap.InitializeAsync(app.Services,app.Configuration);await app.RunAsync();
 public partial class Program{}

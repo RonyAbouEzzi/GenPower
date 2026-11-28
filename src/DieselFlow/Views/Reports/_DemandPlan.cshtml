@@ -1,0 +1,83 @@
+@model DemandPlan
+@using DieselManagement.Web.Reporting
+@{
+    var forecast = Model.Forecast;
+    var months = Model.PlanningMonths.ToArray();
+    var nextMonth = months.FirstOrDefault();
+    var shortfall = nextMonth is null ? 0m : Model.ShortfallFor(nextMonth);
+}
+@if (Model.IsDemo)
+{
+    <div class="notice warning"><strong>Demo data.</strong> This example uses six months of sample deliveries and 1,200 L of sample stock.</div>
+}
+
+<section class="panel" aria-labelledby="demand-plan-heading">
+    <div class="panel-title">
+        <div>
+            <h2 id="demand-plan-heading">Demand planning</h2>
+            <p>@forecast.Source · @forecast.Note</p>
+        </div>
+        @if (Model.IsDemo)
+        {
+            <a class="button secondary small" asp-action="Index" asp-route-kind="@ReportReader.DemandForecastKind">Use actual deliveries</a>
+        }
+        else
+        {
+            <a class="button secondary small" asp-action="Index" asp-route-kind="@ReportReader.DemandForecastKind" asp-route-demo="true">Try demo data</a>
+        }
+    </div>
+    <div class="panel-pad">
+        @if (nextMonth is not null)
+        {
+            <h3>Next month · @nextMonth.Month.ToString("MMMM yyyy")</h3>
+        }
+        <div class="metrics">
+            <div class="metric"><span class="metric-label">Forecast demand</span><strong>@(nextMonth is null ? "—" : $"{Ui.Q(nextMonth.Litres)} L")</strong></div>
+            <div class="metric"><span class="metric-label">Available stock</span><strong>@Ui.Q(Model.AvailableLitres) L</strong></div>
+            <div class="metric"><span class="metric-label">Projected shortfall</span><strong>@(nextMonth is null ? "—" : $"{Ui.Q(shortfall)} L")</strong></div>
+        </div>
+        @if (nextMonth is not null)
+        {
+            @if (shortfall > 0)
+            {
+                <div class="notice warning">Review planned supplier deliveries. Based on current stock, the estimated gap for @nextMonth.Month.ToString("MMMM") is <strong>@Ui.Q(shortfall) L</strong>.</div>
+            }
+            else
+            {
+                <div class="notice success">Available stock covers the estimated demand for @nextMonth.Month.ToString("MMMM").</div>
+            }
+        }
+        <p class="help">@DemandPlan.StockBasis</p>
+
+        @if (forecast.History.Count > 0)
+        {
+            <div class="chart-box">
+                <canvas id="forecast-chart"
+                        data-history="@System.Text.Json.JsonSerializer.Serialize(forecast.History.Select(point => new { label = point.Month.ToString("MMM yy"), value = point.Litres }))"
+                        data-forecast="@System.Text.Json.JsonSerializer.Serialize(forecast.Forecast.Select(point => new { label = point.Month.ToString("MMM yy"), value = (decimal?)(point.Month < Model.FirstPlanningMonth ? null : point.Litres) }))"
+                        role="img" aria-label="Monthly delivered litres and forecast demand"></canvas>
+            </div>
+        }
+    </div>
+    @if (months.Length > 0)
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Month</th><th class="numeric">Forecast demand (L)</th><th class="numeric">Available stock (L)</th><th class="numeric">Projected shortfall (L)</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var month in months)
+                    {
+                        <tr>
+                            <td>@month.Month.ToString("MMM yyyy")</td>
+                            <td class="numeric">@Ui.Q(month.Litres)</td>
+                            <td class="numeric">@Ui.Q(Model.AvailableLitres)</td>
+                            <td class="numeric">@Ui.Q(Model.ShortfallFor(month))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
