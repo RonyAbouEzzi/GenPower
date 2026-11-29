@@ -4,6 +4,10 @@
     var op = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Manager);
     var pendingAmount = Model.Payments.Where(p => p.Kind == "Payment" && p.Outcome == "Pending").Sum(p => p.Amount);
     var availableForPayment = Math.Max(0, invoice.BalanceDue - pendingAmount);
+    var stripePending = Model.Payments.Any(p => p.Method == BillingService.StripeMethod && p.Outcome == "Pending");
+    var stripeConfigured = ViewData["StripeConfigured"] is true;
+    var refundableAmount = invoice.PaidAmount - Model.Payments
+        .Where(p => p.Method == BillingService.StripeMethod && p.Outcome == "Success").Sum(p => p.Amount);
     ViewData["Title"] = invoice.Number;
 }
 <a class="back-link" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg> Invoices</a>
@@ -79,13 +83,25 @@
     </div>
 
     <aside>
+        @if (stripeConfigured && Model.Order.Source == "Direct" && (stripePending || pendingAmount == 0
+            && DieselManagement.Application.Abstractions.StripeCheckoutRequest.Supports(invoice.BalanceDue)))
+        {
+            <section class="panel panel-pad">
+                <h2>Pay by card</h2>
+                <p class="help">Stripe Checkout · Test mode</p>
+                <form asp-action="Checkout" method="post">
+                    <input name="id" value="@invoice.Id" type="hidden" />
+                    <button class="button primary" type="submit">@(stripePending ? "Resume or check Stripe checkout" : $"Pay {Ui.Money(invoice.BalanceDue)} USD with Stripe")</button>
+                </form>
+            </section>
+        }
         @if (invoice.BalanceDue > 0)
         {
             <section class="panel panel-pad">
                 <h2>Record a payment</h2>
                 @if (pendingAmount > 0)
                 {
-                    <p class="notice info">@Ui.Money(pendingAmount) USD is pending. Resolve the pending attempts in the ledger to release that amount.</p>
+                    <p class="notice info">@Ui.Money(pendingAmount) USD is pending. @(stripePending ? "Stripe will confirm or close the card checkout." : "Resolve the pending attempts in the ledger to release that amount.")</p>
                 }
                 @if (availableForPayment > 0)
                 {
@@ -128,7 +144,7 @@
                                 <summary>Attempt ID</summary>
                                 <code>@payment.AttemptId</code>
                             </details>
-                            @if (payment.Outcome == "Pending")
+                            @if (payment.Outcome == "Pending" && payment.Method != BillingService.StripeMethod)
                             {
                                 <form asp-action="Confirm" method="post" class="ledger-resolve">
                                     <input name="id" value="@invoice.Id" type="hidden" />
@@ -143,16 +159,16 @@
             }
         </section>
 
-        @if (op && invoice.PaidAmount > 0)
+        @if (op && refundableAmount > 0)
         {
             <section class="panel panel-pad">
                 <details>
                     <summary>Credit and refund</summary>
-                    <p class="help">Recording a refund credits the invoice and reduces net paid.</p>
+                    <p class="help">Recording a cash or simulated refund credits the invoice and reduces net paid.</p>
                     <form asp-action="Refund" method="post" data-confirm="Record this credit and refund?">
                         <input name="id" value="@invoice.Id" type="hidden" />
                         <input name="attempt" value="@Guid.NewGuid()" type="hidden" />
-                        <div class="field"><label for="refundAmount">Refund amount (USD)</label><input name="amount" id="refundAmount" type="number" inputmode="decimal" min="0.01" max="@Ui.InputNumber(invoice.PaidAmount)" step="0.01" required /></div>
+                        <div class="field"><label for="refundAmount">Refund amount (USD)</label><input name="amount" id="refundAmount" type="number" inputmode="decimal" min="0.01" max="@Ui.InputNumber(refundableAmount)" step="0.01" required /></div>
                         <div class="field"><label for="refundReason">Reason</label><textarea name="reason" id="refundReason" maxlength="500" required></textarea></div>
                         <button class="button danger" type="submit">Record refund</button>
                     </form>

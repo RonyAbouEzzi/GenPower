@@ -5,6 +5,8 @@ using GenPower.Contracts;
 namespace DieselManagement.Application.Services;
 public sealed class BillingService(IDieselRepository r,IDieselEvents events)
 {
+    public const string StripeMethod = "Stripe test card";
+
     public async Task CreateInvoiceAsync(DieselOrder o,Delivery d,CancellationToken ct)
     {
         if(await r.AnyAsync(r.Query<Invoice>().Where(i=>i.DeliveryId==d.Id),ct))return;
@@ -29,14 +31,80 @@ public sealed class BillingService(IDieselRepository r,IDieselEvents events)
     {
         a.Require(Roles.Admin,Roles.Manager,Roles.Customer);if(outcome is not ("Success" or "Failed"))throw new RuleException("Choose successful or failed.");
         var snapshot=await r.FirstAsync(r.Query<Payment>().Where(p=>p.Id==id),ct)??throw new RuleException("Payment not found.");await using var tx=await r.BeginAsync(ct);var i=await r.LockAsync<Invoice>(snapshot.InvoiceId,ct);Access.Customer(a,i.CustomerId);var p=await r.LockAsync<Payment>(id,ct);
+        if(p.Method==StripeMethod)throw new RuleException("Only Stripe can confirm this card payment.");
         if(p.Outcome!="Pending")throw new RuleException("This payment has already been confirmed.");if(outcome=="Success"&&p.Amount>i.BalanceDue)throw new RuleException("The payment exceeds the current balance.");
         p.Outcome=outcome;if(outcome=="Success")i.PaidAmount+=p.Amount;Status(i);await r.SaveAsync(ct);var o=await r.FindAsync<DieselOrder>(i.OrderId,ct)??throw new RuleException("Order not found.");Publish(o,i);Confirm(o,p,"Pending payment resolved");events.Audit(a.Id,"Payment confirmed",p.Id,outcome);await r.SaveAsync(ct);await tx.CommitAsync(ct);
     }
+
+    internal async Task<Payment> ReserveStripeAsync(Actor actor, string invoiceId, CancellationToken ct)
+    {
+        await using var tx = await r.BeginAsync(ct);
+        var invoice = await r.LockAsync<Invoice>(invoiceId, ct);
+        Access.Customer(actor, invoice.CustomerId);
+        var order = await r.FindAsync<DieselOrder>(invoice.OrderId, ct) ?? throw new RuleException("Order not found.");
+        if (order.Source != "Direct")
+            throw new RuleException("Stripe checkout is available for direct DieselFlow orders.");
+
+        var pending = await r.ListAsync(r.Query<Payment>()
+            .Where(p => p.InvoiceId == invoiceId && p.Kind == "Payment" && p.Outcome == "Pending"), ct);
+        var existing = pending.SingleOrDefault(p => p.Method == StripeMethod);
+        if (existing is not null)
+            return existing;
+        if (pending.Count > 0)
+            throw new RuleException("Resolve the pending payment attempts before starting card checkout.");
+        StripeCheckoutRequest.UsdCents(invoice.BalanceDue);
+        var payment = new Payment
+        {
+            InvoiceId = invoice.Id,
+            OrderId = invoice.OrderId,
+            CustomerId = invoice.CustomerId,
+            AttemptId = Guid.NewGuid().ToString(),
+            Amount = invoice.BalanceDue,
+            Method = StripeMethod,
+            EmployeeId = actor.Id
+        };
+        r.Add(payment);
+        await r.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return payment;
+    }
+
+    internal async Task<string> FinishStripeAsync(Payment snapshot, string? paymentIntent, CancellationToken ct)
+    {
+        await using var tx = await r.BeginAsync(ct);
+        var invoice = await r.LockAsync<Invoice>(snapshot.InvoiceId, ct);
+        var payment = await r.LockAsync<Payment>(snapshot.Id, ct);
+        if (payment.Method != StripeMethod || payment.Kind != "Payment" || payment.InvoiceId != invoice.Id)
+            throw new RuleException("Card payment attempt not found.");
+        if (payment.Outcome != "Pending")
+            return payment.Outcome;
+
+        var paid = paymentIntent is not null;
+        if (paid && payment.Amount > invoice.BalanceDue)
+            throw new RuleException("The invoice balance changed. Review the Stripe payment before accepting another payment.");
+        payment.Outcome = paid ? "Success" : "Failed";
+        payment.Note = paid ? $"Stripe test payment {paymentIntent}" : "Stripe checkout closed without payment.";
+        if (paid)
+            invoice.PaidAmount += payment.Amount;
+        Status(invoice);
+        await r.SaveAsync(ct);
+        var order = await r.FindAsync<DieselOrder>(invoice.OrderId, ct) ?? throw new RuleException("Order not found.");
+        Publish(order, invoice);
+        Confirm(order, payment, "Stripe checkout resolved");
+        events.Audit("Stripe", "Stripe checkout " + payment.Outcome, payment.Id, payment.Note);
+        await r.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return payment.Outcome;
+    }
+
     public async Task RefundAsync(Actor a,string invoiceId,decimal amount,string reason,string attempt,CancellationToken ct=default)
     {
         a.Require(Roles.Admin,Roles.Manager);reason=Access.Text(reason,"Refund reason",500);if(amount<=0||decimal.Round(amount,2)!=amount||!Guid.TryParse(attempt,out _))throw new RuleException("Enter a valid refund amount.");
         await using var tx=await r.BeginAsync(ct);var i=await r.LockAsync<Invoice>(invoiceId,ct);if(await r.AnyAsync(r.Query<Payment>().Where(p=>p.AttemptId==attempt),ct))throw new RuleException("This refund has already been recorded.");
-        if(amount>i.PaidAmount)throw new RuleException("Refund cannot exceed the net amount paid.");i.PaidAmount-=amount;i.CreditedAmount+=amount;
+        if(amount>i.PaidAmount)throw new RuleException("Refund cannot exceed the net amount paid.");
+        var cardPayments=await r.ListAsync(r.Query<Payment>().Where(p=>p.InvoiceId==i.Id&&p.Method==StripeMethod&&p.Outcome=="Success"),ct);
+        if(amount>i.PaidAmount-cardPayments.Sum(p=>p.Amount))throw new RuleException("This form can only refund cash or simulated payments. Stripe refunds are unavailable in DieselFlow.");
+        i.PaidAmount-=amount;i.CreditedAmount+=amount;
         var p=new Payment{InvoiceId=i.Id,OrderId=i.OrderId,CustomerId=i.CustomerId,AttemptId=attempt,Amount=amount,Method="Refund",Outcome="Success",Kind="Refund",EmployeeId=a.Id,Note=reason};r.Add(p);Status(i);await r.SaveAsync(ct);
         var o=await r.FindAsync<DieselOrder>(i.OrderId,ct)??throw new RuleException("Order not found.");Publish(o,i);events.Audit(a.Id,"Refund recorded",p.Id,reason);events.Notify("Refund recorded",i.Number,o.Id,customerId:i.CustomerId);await r.SaveAsync(ct);await tx.CommitAsync(ct);
     }

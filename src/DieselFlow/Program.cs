@@ -14,7 +14,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 var builder=WebApplication.CreateBuilder(args);
-builder.Configuration.AddJsonFile("appsettings.Local.json",true,true).AddEnvironmentVariables();
+builder.Configuration.AddJsonFile("appsettings.Local.json",true,true)
+    .AddJsonFile("appsettings.Stripe.local.json",optional:true,reloadOnChange:true).AddEnvironmentVariables();
+builder.Services.AddScoped<IStripeCheckoutGateway,DieselManagement.Infrastructure.Payments.StripeCheckoutGateway>();
+builder.Services.AddScoped<StripeCheckoutService>();
 builder.Services.AddDbContext<DieselDbContext>(o=>o.UseMySQL(builder.Configuration.GetConnectionString("DefaultConnection")??throw new InvalidOperationException("Supplier database connection missing.")));
 builder.Services.AddIdentity<DieselUser,IdentityRole>(o=>{o.User.RequireUniqueEmail=true;o.Password.RequiredLength=10;o.Lockout.MaxFailedAccessAttempts=5;o.Lockout.DefaultLockoutTimeSpan=TimeSpan.FromMinutes(5);}).AddEntityFrameworkStores<DieselDbContext>().AddDefaultTokenProviders();
 builder.Services.AddScoped<SupplierCookieEvents>();builder.Services.ConfigureApplicationCookie(o=>{o.Cookie.Name="DieselFlow.Auth";o.Cookie.HttpOnly=true;o.LoginPath="/Account/Login";o.AccessDeniedPath="/Home/Denied";o.EventsType=typeof(SupplierCookieEvents);});
