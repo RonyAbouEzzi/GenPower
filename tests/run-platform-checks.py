@@ -359,7 +359,7 @@ try:
  (fixture/'test-counts.json').write_text(json.dumps(totals,indent=2))
  appenv=dict(env);appenv.update({'ASPNETCORE_ENVIRONMENT':'Development','Stripe__SecretKey':'','Stripe__WebhookSecret':'','Ocr__Endpoint':'','Ocr__ApiKey':'','Forecast__ApiKey':'','RabbitMQ__HostName':'127.0.0.1','RabbitMQ__Port':os.environ.get('PLATFORM_TEST_RABBIT_PORT','5672'),'RabbitMQ__UserName':'genpower','RabbitMQ__Password':broker,'RabbitMQ__VirtualHost':vhost,'RabbitMQ__Enabled':'true'})
  def app(name):
-  if name=='genpower':folder='GenPower';assembly='Genpower.clientapp';database='GenPowerDb';http_port=5117;extra={'Demo__Enabled':'true','Demo__Password':testpassword}
+  if name=='genpower':folder='GenPower';assembly='Genpower.clientapp';database='GenPowerDb';http_port=5117;extra={'Demo__Enabled':'true','Demo__Password':testpassword,'Stripe__SecretKey':'sk_test_localfixture_not_a_real_key','Stripe__PublicBaseUrl':'http://127.0.0.1:5117'}
   else:folder='DieselFlow';assembly='diesel.adminapp';database='DieselSupplyDb';http_port=5118;extra={'Bootstrap__AdminEmail':'admin@dieselflow.test','Bootstrap__AdminPassword':testpassword}
   content=fixture/'apps'/name;content.mkdir(parents=True,exist_ok=True);shutil.copy2(source/f'src/{folder}/appsettings.json',content/'appsettings.json');shutil.copytree(source/f'src/{folder}/wwwroot',content/'wwwroot',dirs_exist_ok=True)
   e=dict(appenv);e.update({'ASPNETCORE_URLS':f'http://127.0.0.1:{http_port}','ASPNETCORE_CONTENTROOT':str(content),'ConnectionStrings__DefaultConnection':dbstring(database),**extra});start(['dotnet',str(binary(assembly,f'src/{folder}'))],name,cwd=source/f'src/{folder}',env=e);wait(lambda:Browser(http_port).get('/health/live')[0]==200)
@@ -434,11 +434,24 @@ try:
  warehouse_user.submit('/Deliveries/Return',{'id':delivery,'reason':'Undelivered remainder returned','version':version('deliveries',delivery)},form='/Deliveries/Details/'+delivery)
  check('Physical return restores and reserves the remaining stock',sql(f"SELECT CONCAT(CurrentLitres,':',ReservedLitres) FROM DieselSupplyDb.diesel_tanks WHERE Id='{tank}';")=='4400.000:400.000')
  wait(lambda:sql(f"SELECT COUNT(*) FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='1')
- payment=str(uuid.uuid4());owner.submit('/Fuel/Pay',{'id':fuel,'invoiceId':invoice,'amount':100,'outcome':'Pending','attempt':payment},form='/Fuel/Details/'+fuel);wait(lambda:sql(f"SELECT Outcome FROM GenPowerDb.fuel_payments WHERE Id='{payment}';")=='Pending')
- owner.submit('/Fuel/Resolve',{'id':fuel,'paymentId':payment,'outcome':'Success'},form='/Fuel/Details/'+fuel);wait(lambda:sql(f"SELECT Outcome FROM GenPowerDb.fuel_payments WHERE Id='{payment}';")=='Success');wait(lambda:sql(f"SELECT Paid FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='100.00')
- check('Pending payment confirmation synchronizes the correct invoice',sql(f"SELECT PaidAmount FROM DieselSupplyDb.invoices WHERE Id='{invoice}';")=='100.00')
- manager.submit('/Billing/Pay',{'id':invoice,'amount':640,'method':'Cash','outcome':'Success','attempt':str(uuid.uuid4())},form='/Billing/Details/'+invoice);wait(lambda:sql(f"SELECT Status FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='Paid')
- check('Cash balance settles invoice and synchronizes to owner',True)
+ manager.submit('/Billing/Pay',{'id':invoice,'amount':640,'method':'Cash','outcome':'Success','attempt':str(uuid.uuid4())},form='/Billing/Details/'+invoice)
+ wait(lambda:sql(f"SELECT Paid FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='640.00')
+ check('Supplier cash payment synchronizes to the owner',True)
+ owner.submit('/Fuel/Checkout',{'id':fuel,'invoiceId':invoice},form='/Fuel/Details/'+fuel)
+ wait(lambda:sql(f"SELECT Outcome FROM GenPowerDb.fuel_payments WHERE InvoiceId='{invoice}';")=='Ready')
+ payment=sql(f"SELECT Id FROM GenPowerDb.fuel_payments WHERE InvoiceId='{invoice}';")
+ check('DieselFlow reserves the balance before GenPower opens Stripe',sql(f"SELECT CONCAT(Amount,':',Outcome,':',Method) FROM DieselSupplyDb.payments WHERE AttemptId='{payment}';")=='100.00:Pending:Stripe test card' and 'Continue to Stripe' in owner.get('/Fuel/Details/'+fuel)[1])
+ blocked=manager.post('/Billing/Pay',{'id':invoice,'amount':1,'method':'Cash','outcome':'Success','attempt':str(uuid.uuid4())},form='/Billing/Details/'+invoice)
+ check('The Stripe reservation blocks duplicate collection', 'Pending payments already cover' in blocked[1])
+ # The C# gateway fixture verifies provider-session validation. Supply the same
+ # verified result here to exercise the real RabbitMQ and supplier ledger.
+ sql(f"UPDATE GenPowerDb.fuel_payments SET Outcome='Queued', RequestedOutcome='Success' WHERE Id='{payment}';")
+ message=str(uuid.uuid4())
+ payment_result={'messageId':message,'messageType':'DieselPaymentRecorded','schemaVersion':1,'occurredAtUtc':'2026-11-16T09:00:00Z','correlationId':str(uuid.uuid4()),'payload':{'orderId':fuel,'generatorOwnerId':sql(f"SELECT OwnerId FROM GenPowerDb.fuel_orders WHERE Id='{fuel}';"),'invoiceId':invoice,'paymentId':payment,'amount':100,'paymentMethod':'Stripe test card','timestamp':'2026-11-16T09:00:00Z','outcome':'Success'}}
+ api('POST','/exchanges/'+quote(vhost,safe='')+'/genpower.events/publish',{'properties':{'delivery_mode':2},'routing_key':'genpower.payment.recorded','payload':json.dumps(payment_result),'payload_encoding':'string'})
+ wait(lambda:sql(f"SELECT Outcome FROM GenPowerDb.fuel_payments WHERE Id='{payment}';")=='Success')
+ wait(lambda:sql(f"SELECT Status FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='Paid')
+ check('Verified Stripe payment settles the same invoice in both apps',sql(f"SELECT PaidAmount FROM DieselSupplyDb.invoices WHERE Id='{invoice}';")=='740.00')
  manager.submit('/Billing/Refund',{'id':invoice,'amount':40,'reason':'Delivery fee adjustment','attempt':str(uuid.uuid4())},form='/Billing/Details/'+invoice);wait(lambda:sql(f"SELECT Credited FROM GenPowerDb.fuel_invoices WHERE Id='{invoice}';")=='40.00')
  check('Refund is a credit and leaves immutable invoice total',sql(f"SELECT CONCAT(Total,':',CreditedAmount,':',PaidAmount) FROM DieselSupplyDb.invoices WHERE Id='{invoice}';")=='740.00:40.00:700.00')
  check('Another owner cannot download this supplier invoice',otherowner.get('/Fuel/InvoicePdf/'+invoice)[0]==404)

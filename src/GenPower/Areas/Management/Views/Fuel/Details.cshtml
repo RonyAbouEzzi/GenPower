@@ -1,16 +1,279 @@
 @model GenPower.Admin.Fuel.FuelDetails
-@{var o=Model.Order;ViewData["Title"]="Diesel order "+o.Id[..8];}
-<div class="page-heading"><div><h1>Diesel order @o.Id[..8]</h1><p>@o.Name · @o.CreatedAt.ToString("dd MMM yyyy")</p></div><div class="actions"><span class="badge">@o.Status</span><a class="button secondary" asp-action="Index">All diesel orders</a></div></div><section class="card"><dl class="detail-grid"><div><dt>Requested quantity</dt><dd>@o.RequestedLitres.ToString("#,##0.###") L</dd></div><div><dt>Approved quantity</dt><dd>@o.ApprovedLitres.ToString("#,##0.###") L</dd></div><div><dt>Delivered quantity</dt><dd>@o.DeliveredLitres.ToString("#,##0.###") L</dd></div><div><dt>Scheduled delivery</dt><dd>@(o.ScheduledAt?.ToString("dd MMM yyyy HH:mm")??"Awaiting scheduling")</dd></div><div><dt>Price per litre</dt><dd>@o.Price.ToString("0.####") USD</dd></div><div><dt>Delivery fee</dt><dd>@o.Fee.ToString("N2") USD</dd></div><div><dt>Order value</dt><dd>@o.Total.ToString("N2") USD</dd></div><div><dt>Requested date</dt><dd>@o.RequestedDate.ToString("dd MMM yyyy")</dd></div><div><dt>Delivery address</dt><dd>@o.Address</dd></div>
-@if (o.WarehouseId is not null)
-{
-    <div><dt>Warehouse</dt><dd><a asp-controller="FuelStorage" asp-action="Details" asp-route-id="@o.WarehouseId">@o.WarehouseName</a></dd></div>
+@using GenPower.Admin.Fuel
+@{
+    var order = Model.Order;
+    var reference = order.Id[..8];
+    ViewData["Title"] = $"Diesel order {reference}";
+    var closed = order.Status is "Cancelled" or "Rejected";
+    var cancellationPending = order.CancellationStatus == "Requested";
+    var stage = order.Status switch
+    {
+        "Approved" => 1,
+        "Scheduled" => 2,
+        "In Transit" or "Arrived" => 3,
+        "Delivered" => 4,
+        _ => 0
+    };
+    var steps = new[] { "Placed", "Approved", "Scheduled", "On the way", "Delivered" };
+    var status = cancellationPending ? "Cancellation requested" : order.Status switch
+    {
+        "Queued" => "Awaiting supplier approval",
+        "In Transit" => "In transit",
+        _ => order.Status
+    };
+    var statusTone = cancellationPending ? "Pending" : order.Status switch
+    {
+        "Queued" => "Pending",
+        "Rejected" => "Rejected",
+        "Delivered" => "Confirmed",
+        _ => ""
+    };
+    var destination = order.WarehouseName ?? order.GeneratorName;
+    var mapUrl = order.Latitude is double latitude && order.Longitude is double longitude
+        ? FormattableString.Invariant($"https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map=17/{latitude}/{longitude}")
+        : null;
 }
-else if (o.GeneratorName is not null)
-{
-    <div><dt>Generator</dt><dd>@o.GeneratorName</dd></div>
-}
-@if (o.DistanceKm is decimal distance) { <div><dt>Dispatch location</dt><dd>@o.DispatchLocation</dd></div><div><dt>Straight-line distance</dt><dd>@distance.ToString("0.###") km</dd></div> }
-<div><dt>Delivery pin</dt><dd>@if (o.Latitude is double lat && o.Longitude is double lng) { <a href="@FormattableString.Invariant($"https://www.openstreetmap.org/?mlat={lat}&mlon={lng}#map=17/{lat}/{lng}")" rel="noopener" target="_blank">Open map</a> } else { <span>Unavailable</span> }</dd></div><div><dt>Contact</dt><dd>@o.Phone</dd></div></dl><p class="alert info">@o.Note</p>@if(o.DeliveredLitres>o.AcknowledgedLitres){<form method="post" asp-action="Acknowledge"><input name="id" value="@o.Id" type="hidden"/><input name="version" value="@o.Version" type="hidden"/><p>Confirm receipt only if you received the recorded total. Contact the supplier if it differs.</p><button class="button" type="submit">Confirm @o.DeliveredLitres.ToString("#,##0.###") L received</button></form>}@if(o.Status is not ("Delivered" or "Rejected" or "Cancelled")&&o.CancellationStatus!="Requested"){<details><summary>Request cancellation</summary><form method="post" asp-action="Cancel"><input name="id" value="@o.Id" type="hidden"/><input name="version" value="@o.Version" type="hidden"/><div class="field"><label for="reason">Reason</label><textarea name="reason" id="reason" maxlength="500" required></textarea></div><button class="button danger" type="submit">Send cancellation request</button></form></details>}</section>
-<section class="card"><h2>Supplier invoices</h2><p class="muted">Issued for actual deliveries. Payment simulation does not charge a card. Updates arrive after supplier confirmation.</p>@foreach(var i in Model.Invoices){<article class="card"><div class="page-heading"><div><h3>@i.Number</h3><p>@i.Quantity.ToString("#,##0.###") L · @i.Status</p></div><a class="button secondary" asp-action="InvoicePdf" asp-route-id="@i.Id">Download PDF</a></div><dl class="detail-grid"><div><dt>Invoice total</dt><dd>@i.Total.ToString("N2") USD</dd></div><div><dt>Balance</dt><dd>@i.Balance.ToString("N2") USD</dd></div><div><dt>Net paid</dt><dd>@i.Paid.ToString("N2") USD</dd></div><div><dt>Credits</dt><dd>@i.Credited.ToString("N2") USD</dd></div></dl>@if(i.Balance>0){<form method="post" asp-action="Pay"><input name="id" value="@o.Id" type="hidden"/><input name="invoiceId" value="@i.Id" type="hidden"/><input name="attempt" value="@Guid.NewGuid()" type="hidden"/><div class="field"><label>Amount (USD)</label><input name="amount" type="number" min="0.01" step="0.01" max="@i.Balance" value="@i.Balance" required/></div><div class="field"><label>Simulated result</label><select name="outcome"><option>Success</option><option>Failed</option><option>Pending</option></select></div><button class="button" type="submit">Send simulated payment</button></form>}</article>}@if(Model.Invoices.Count==0){<p>No invoice yet. An invoice appears after a delivery is recorded.</p>}</section>
-@if(Model.Payments.Count>0){<section class="card"><h2>Payment attempts</h2><table><thead><tr><th>Sent</th><th>Amount</th><th>Status</th><th>Supplier response</th><th></th></tr></thead><tbody>@foreach(var p in Model.Payments){<tr><td>@p.CreatedAt.ToString("dd MMM HH:mm")</td><td>@p.Amount.ToString("N2") USD</td><td>@p.Outcome</td><td>@p.Note</td><td>@if(p.Outcome=="Pending"){<form method="post" asp-action="Resolve"><input name="id" value="@o.Id" type="hidden"/><input name="paymentId" value="@p.Id" type="hidden"/><select name="outcome" aria-label="Resolve payment"><option>Success</option><option>Failed</option></select><button class="button secondary" type="submit">Confirm result</button></form>}</td></tr>}</tbody></table></section>}
-<section class="card"><h2>Supplier updates</h2><table><thead><tr><th>Date (UTC)</th><th>Update</th><th>Detail</th></tr></thead><tbody>@foreach(var h in Model.History){<tr><td>@h.CreatedAt.ToString("dd MMM yyyy HH:mm")</td><td>@h.Status</td><td>@h.Detail</td></tr>}</tbody></table></section>
+
+<div class="fuel-order-details">
+    <a class="fuel-order-back" asp-action="Index"><gp-icon name="arrow" /> All diesel orders</a>
+    <div class="page-heading">
+        <div>
+            <h1>Diesel order <span class="fuel-order-reference">#@reference</span></h1>
+            <p>@order.Name · Placed @order.CreatedAt.ToString("dd MMM yyyy")</p>
+        </div>
+    </div>
+
+    <section class="panel fuel-order-progress" aria-labelledby="fuel-progress-heading">
+        <div class="fuel-progress-heading">
+            <span class="fuel-order-icon"><gp-icon name="activity" /></span>
+            <div>
+                <h2 id="fuel-progress-heading">Delivery progress</h2>
+                @if (!string.IsNullOrWhiteSpace(order.Note))
+                {
+                    <p>@order.Note</p>
+                }
+            </div>
+            <span class="badge fuel-order-status @statusTone">@status</span>
+        </div>
+        @if (!closed)
+        {
+            <ol class="fuel-order-steps" role="list" aria-label="Delivery stages">
+                @for (var index = 0; index < steps.Length; index++)
+                {
+                    var current = index == stage;
+                    var completed = index < stage || order.Status == "Delivered";
+                    <li class="@(completed ? "is-complete" : current ? "is-current" : null)"
+                        aria-current="@(current ? "step" : null)">
+                        <span class="fuel-step-marker" aria-hidden="true">
+                            @if (completed) { <gp-icon name="check" /> }
+                        </span>
+                        <span>@steps[index]</span>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+
+    <div class="fuel-order-columns">
+        <section class="panel" aria-labelledby="fuel-delivery-heading">
+            <h2 id="fuel-delivery-heading">Delivery details</h2>
+            <dl class="fuel-order-quantities">
+                <div><dt>Requested</dt><dd>@order.RequestedLitres.ToString("#,##0.###") <span>L</span></dd></div>
+                <div><dt>Approved</dt><dd>@order.ApprovedLitres.ToString("#,##0.###") <span>L</span></dd></div>
+                <div><dt>Delivered</dt><dd>@order.DeliveredLitres.ToString("#,##0.###") <span>L</span></dd></div>
+            </dl>
+
+            @if (order.DeliveredLitres > order.AcknowledgedLitres)
+            {
+                <form class="fuel-receipt" method="post" asp-action="Acknowledge">
+                    <input name="id" value="@order.Id" type="hidden" />
+                    <input name="version" value="@order.Version" type="hidden" />
+                    <p>Confirm the total received or contact the supplier if it differs.</p>
+                    <button class="button" type="submit"><gp-icon name="check" /> Confirm @order.DeliveredLitres.ToString("#,##0.###") L received</button>
+                </form>
+            }
+            else if (order.AcknowledgedLitres > 0)
+            {
+                <p class="fuel-receipt-confirmed"><gp-icon name="check" /> Receipt confirmed for @order.AcknowledgedLitres.ToString("#,##0.###") L</p>
+            }
+
+            <div class="fuel-order-destination">
+                <span class="fuel-order-icon"><gp-icon name="location" /></span>
+                <div>
+                    @if (order.WarehouseId is not null && destination is not null)
+                    {
+                        <a asp-controller="FuelStorage" asp-action="Details" asp-route-id="@order.WarehouseId"><strong>@destination</strong></a>
+                    }
+                    else if (destination is not null)
+                    {
+                        <strong>@destination</strong>
+                    }
+                    <p>@order.Address</p>
+                </div>
+                @if (mapUrl is not null)
+                {
+                    <a class="button secondary small" href="@mapUrl" rel="noopener" target="_blank">Open map <gp-icon name="arrow" /></a>
+                }
+            </div>
+            <dl class="definition fuel-order-dates">
+                <div><dt>Requested date</dt><dd>@order.RequestedDate.ToString("dd MMM yyyy")</dd></div>
+                <div>
+                    <dt>Scheduled delivery</dt>
+                    <dd>@(order.ScheduledAt is DateTime scheduled ? $"{scheduled:dd MMM yyyy HH:mm} UTC" : closed ? "—" : "Awaiting scheduling")</dd>
+                </div>
+                @if (order.DispatchLocation is not null)
+                {
+                    <div><dt>Dispatch location</dt><dd>@order.DispatchLocation</dd></div>
+                }
+                @if (order.DistanceKm is decimal distance)
+                {
+                    <div><dt>Straight-line distance</dt><dd>@distance.ToString("0.###") km</dd></div>
+                }
+                <div><dt>Delivery contact</dt><dd><a href="tel:@order.Phone">@order.Phone</a></dd></div>
+            </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="fuel-cost-heading">
+            <h2 id="fuel-cost-heading">Order summary</h2>
+            <div class="fuel-order-total">
+                <span>@(order.Status == "Queued" ? "Estimated total" : "Order value")</span>
+                <strong>@order.Total.ToString("N2") <small>USD</small></strong>
+            </div>
+            <dl class="fuel-order-rates">
+                <div><dt>Price per litre</dt><dd>@order.Price.ToString("0.####") USD</dd></div>
+                <div><dt>Delivery fee</dt><dd>@order.Fee.ToString("N2") USD</dd></div>
+            </dl>
+
+            @if (!cancellationPending && !closed && order.Status != "Delivered")
+            {
+                <details class="fuel-order-cancellation">
+                    <summary>Request cancellation</summary>
+                    <form method="post" asp-action="Cancel">
+                        <input name="id" value="@order.Id" type="hidden" />
+                        <input name="version" value="@order.Version" type="hidden" />
+                        <div class="field">
+                            <label for="reason">Reason</label>
+                            <textarea name="reason" id="reason" maxlength="500" rows="3" required></textarea>
+                        </div>
+                        <button class="button danger" type="submit">Send cancellation request</button>
+                    </form>
+                </details>
+            }
+        </section>
+    </div>
+
+    <div class="fuel-order-columns">
+        <section class="panel" aria-labelledby="fuel-invoices-heading">
+            <h2 id="fuel-invoices-heading">Supplier invoices</h2>
+            @if (Model.Invoices.Count == 0)
+            {
+                <div class="fuel-invoice-empty">
+                    <span class="fuel-order-icon"><gp-icon name="invoice" /></span>
+                    <div><strong>No invoices yet</strong><p>Invoices appear when the supplier records a delivery.</p></div>
+                </div>
+            }
+            @foreach (var invoice in Model.Invoices)
+            {
+                var payment = Model.Payments.FirstOrDefault(p => p.InvoiceId == invoice.Id &&
+                    (p.Outcome is "Reserving" or "Ready" or "Queued" or "Pending" or "Review" ||
+                     p.Method == FuelCheckoutService.Method && p.Outcome == "Success"));
+                <article class="fuel-invoice">
+                    <div class="fuel-invoice-heading">
+                        <div>
+                            <h3>@invoice.Number</h3>
+                            <p>@invoice.Quantity.ToString("#,##0.###") L <span class="badge @invoice.Status">@invoice.Status</span></p>
+                        </div>
+                        <a class="button secondary small" asp-action="InvoicePdf" asp-route-id="@invoice.Id"><gp-icon name="download" /> Download PDF</a>
+                    </div>
+                    <dl class="definition fuel-invoice-amounts">
+                        <div><dt>Invoice total</dt><dd>@invoice.Total.ToString("N2") USD</dd></div>
+                        <div><dt>Balance</dt><dd>@invoice.Balance.ToString("N2") USD</dd></div>
+                        <div><dt>Net paid</dt><dd>@invoice.Paid.ToString("N2") USD</dd></div>
+                        <div><dt>Credits</dt><dd>@invoice.Credited.ToString("N2") USD</dd></div>
+                    </dl>
+                    @if (invoice.Balance > 0)
+                    {
+                        <div class="fuel-invoice-payment">
+                            @if (payment is not null && payment.Outcome != "Ready")
+                            {
+                                <p class="muted">@payment.Note</p>
+                            }
+                            else if (ViewData["FuelStripeConfigured"] is true)
+                            {
+                                <p class="muted">Stripe Checkout · Test mode</p>
+                                <form method="post" asp-action="Checkout">
+                                    <input name="id" value="@order.Id" type="hidden" />
+                                    <input name="invoiceId" value="@invoice.Id" type="hidden" />
+                                    <button class="button" type="submit">
+                                        <gp-icon name="card" />
+                                        @(payment is null ? $"Pay {invoice.Balance:N2} USD with Stripe" : "Continue to Stripe")
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <p class="muted">Stripe test checkout is not configured in GenPower.</p>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="fuel-updates-heading">
+            <h2 id="fuel-updates-heading">Order activity</h2>
+            @if (Model.History.Count == 0)
+            {
+                <p class="muted">No updates yet.</p>
+            }
+            else
+            {
+                <ol class="fuel-order-timeline" role="list">
+                    @foreach (var item in Model.History)
+                    {
+                        <li>
+                            <strong>@item.Status</strong>
+                            <span class="muted">@item.CreatedAt.ToString("dd MMM yyyy HH:mm") UTC</span>
+                            @if (!string.IsNullOrWhiteSpace(item.Detail)) { <p>@item.Detail</p> }
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    </div>
+
+    @if (Model.Payments.Count > 0)
+    {
+        <section class="panel" aria-labelledby="fuel-payments-heading">
+            <h2 id="fuel-payments-heading">Payment attempts</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Sent (UTC)</th><th>Amount</th><th>Method</th><th>Status</th><th>Details</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    @foreach (var payment in Model.Payments)
+                    {
+                        <tr>
+                            <td>@payment.CreatedAt.ToString("dd MMM HH:mm")</td>
+                            <td>@payment.Amount.ToString("N2") USD</td>
+                            <td>@payment.Method</td>
+                            <td><span class="badge @(payment.Outcome == "Success" ? "Succeeded" : payment.Outcome)">@payment.Outcome</span></td>
+                            <td>@payment.Note</td>
+                            <td>
+                                @if (payment.Method == "Simulation" && payment.Outcome == "Pending")
+                                {
+                                    <form class="actions fuel-payment-result" method="post" asp-action="Resolve">
+                                        <input name="id" value="@order.Id" type="hidden" />
+                                        <input name="paymentId" value="@payment.Id" type="hidden" />
+                                        <select name="outcome" aria-label="Payment outcome"><option>Success</option><option>Failed</option></select>
+                                        <button class="button secondary small" type="submit">Confirm result</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>

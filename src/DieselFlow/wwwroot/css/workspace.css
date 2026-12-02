@@ -15,6 +15,29 @@
     color: var(--ink);
 }
 
+.location-picker { margin: 18px 0 20px; }
+.location-picker h2 { margin: 0 0 6px; font-size: 17px; }
+.location-picker p { margin: 0 0 10px; font-size: 13px; }
+.location-picker .map-editor {
+    width: 100%;
+    height: 352px;
+    border: 1px solid var(--input-line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    z-index: 0;
+}
+.location-picker .map-editor:focus-visible { outline: 2px solid var(--navy2); outline-offset: 2px; }
+.location-picker .map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.location-picker .map-actions button:disabled { opacity: .55; cursor: default; }
+.location-picker .map-status { min-height: 18px; margin-bottom: 0; }
+.location-picker .location-pin svg { width: 32px; height: 42px; overflow: visible; filter: drop-shadow(0 2px 2px #11223766); }
+.location-picker .location-pin path { fill: var(--navy); stroke: white; stroke-width: 2; }
+.location-picker .location-pin circle { fill: var(--amber); }
+@media (max-width: 600px) {
+    .location-picker .map-editor { height: 285px; }
+    .location-picker .map-actions .button { flex: 1 0 auto; }
+}
+
 .sidebar { padding: 0; overflow: hidden; background: var(--navy); border: 0; color: #c6d2df; }
 .sidebar-brand { flex: 0 0 auto; min-height: 80px; margin: 0; padding: 14px 22px; }
 .sidebar .brand { color: white; font-size: clamp(26px, 2.1vw, 31px); letter-spacing: -.065em; }

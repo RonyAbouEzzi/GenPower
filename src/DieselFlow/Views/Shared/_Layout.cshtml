@@ -40,6 +40,10 @@
     {
         <link rel="stylesheet" href="~/css/assistant-chat.css" asp-append-version="true" />
     }
+    @if (ViewData["Map"] is true)
+    {
+        <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+    }
 </head>
 <body class="@(signed ? "workspace" : "account-page")">
 <partial name="_Icons" />
@@ -213,5 +217,10 @@ else
     <script src="~/js/assistant-chat.js" asp-append-version="true" defer></script>
 }
 @await RenderSectionAsync("Scripts", required: false)
+@if (ViewData["Map"] is true)
+{
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/location-map.js" asp-append-version="true"></script>
+}
 </body>
 </html>

@@ -62,7 +62,34 @@ public sealed class FuelMessageHandler(FuelDbContext db, FuelStorageService stor
         case nameof(DieselInvoiceUpdated):
             var invoice=e.Read<DieselInvoiceUpdated>();var i=await db.Invoices.FindAsync([invoice.InvoiceId],ct);if(i is not null&&(i.OwnerId!=owner||i.OrderId!=id))throw new PermanentMessageException("Invoice ownership mismatch.");
             if(i is null){i=new FuelInvoice{Id=invoice.InvoiceId,OrderId=o.Id,OwnerId=o.OwnerId};db.Invoices.Add(i);}if(invoice.Version>i.SupplierVersion){i.Number=invoice.InvoiceNumber;i.DeliveryId=invoice.DeliveryId;i.Quantity=invoice.QuantityLiters;i.Price=invoice.PricePerLiter;i.Fee=invoice.DeliveryFee;i.Total=invoice.Total;i.Paid=invoice.PaidAmount;i.Credited=invoice.CreditedAmount;i.Status=invoice.Status;i.IssuedAt=invoice.IssuedAt;i.DueAt=invoice.DueAt;i.SupplierVersion=invoice.Version;i.UsdToLbp=invoice.UsdToLbp;}status="Invoice updated";detail=invoice.InvoiceNumber+": "+invoice.Status;break;
-        case nameof(DieselPaymentConfirmed):var payment=e.Read<DieselPaymentConfirmed>();var p=await db.Payments.SingleOrDefaultAsync(p=>p.Id==payment.PaymentId&&p.OwnerId==owner&&p.InvoiceId==payment.InvoiceId,ct);if(p is not null&&(p.Outcome is "Queued" or "Pending")){p.Outcome=payment.Outcome;p.Note=payment.Reason;}status="Payment "+payment.Outcome;detail=payment.Reason;break;
+        case nameof(DieselPaymentConfirmed):
+            var payment = e.Read<DieselPaymentConfirmed>();
+            var attempt = await db.Payments.SingleOrDefaultAsync(p => p.Id == payment.PaymentId &&
+                p.OwnerId == owner && p.InvoiceId == payment.InvoiceId && p.Amount == payment.Amount, ct);
+            if (attempt?.Method == FuelCheckoutService.Method)
+            {
+                if (attempt.Outcome == "Reserving" && payment.Outcome is "Pending" or "Failed")
+                {
+                    attempt.Outcome = payment.Outcome == "Pending" ? "Ready" : "Failed";
+                    attempt.Note = attempt.Outcome == "Ready" ? "Balance reserved. Continue to Stripe Checkout." : payment.Reason;
+                }
+                else if (attempt.Outcome == "Queued" && payment.Outcome is "Success" or "Failed")
+                {
+                    attempt.Outcome = attempt.RequestedOutcome == "Success" && payment.Outcome == "Failed"
+                        ? "Review" : payment.Outcome;
+                    attempt.Note = attempt.Outcome == "Review"
+                        ? "Stripe confirmed the payment. DieselFlow could not post it. Contact the supplier before paying again."
+                        : payment.Reason;
+                }
+            }
+            else if (attempt is not null && attempt.Outcome is "Queued" or "Pending")
+            {
+                attempt.Outcome = payment.Outcome;
+                attempt.Note = payment.Reason;
+            }
+            status = "Payment " + payment.Outcome;
+            detail = payment.Reason;
+            break;
         default:throw new PermanentMessageException("Unsupported GenPower supplier event.");}
         if(fresh&&e.MessageType is not (nameof(DieselInvoiceUpdated) or nameof(DieselPaymentConfirmed)))o.SupplierVersion=version;
         if(status is not null)db.History.Add(new FuelHistory{OrderId=o.Id,Status=status,Detail=detail??"",CreatedAt=e.OccurredAtUtc});

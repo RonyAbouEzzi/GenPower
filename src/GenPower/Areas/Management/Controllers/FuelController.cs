@@ -7,7 +7,8 @@ using GenPower.Client.Infrastructure;
 namespace GenPower.Admin.Controllers;
 
 [Area("Management"), Authorize(Roles = "Admin,Manager")]
-public sealed class FuelController(FuelDbContext db, FuelService service, FuelStorageService storage, BusinessDocumentRenderer pdf) : OperationController
+public sealed class FuelController(FuelDbContext db, FuelService service, FuelStorageService storage,
+    FuelCheckoutService checkout, BusinessDocumentRenderer pdf) : OperationController
 {
     public async Task<IActionResult> Index(string? status, string? q, int page = 1, CancellationToken ct = default)
     {
@@ -72,6 +73,7 @@ public sealed class FuelController(FuelDbContext db, FuelService service, FuelSt
         if (o is null)
             return NotFound();
         ViewData["Live"] = true;
+        ViewData["FuelStripeConfigured"] = checkout.Configured;
         var invoices = await db.Invoices.AsNoTracking().Where(i => i.OrderId == id).ToListAsync(ct);
         return View(new FuelDetails(o, await db.History.AsNoTracking().Where(h => h.OrderId == id).OrderByDescending(h => h.CreatedAt).ToListAsync(ct), invoices, await db.Payments.AsNoTracking().Where(p => p.OwnerId == o.OwnerId && db.Invoices.Any(i => i.Id == p.InvoiceId && i.OrderId == id)).OrderByDescending(p => p.CreatedAt).ToListAsync(ct)));
     }
@@ -100,18 +102,38 @@ public sealed class FuelController(FuelDbContext db, FuelService service, FuelSt
         });
     }
     [HttpPost]
-    public async Task<IActionResult> Pay(string id, string invoiceId, decimal amount, string outcome, string attempt, CancellationToken ct)
+    public async Task<IActionResult> Checkout(string id, string invoiceId, CancellationToken ct)
     {
-        if (!await service.Orders.AnyAsync(o => o.Id == id && db.Invoices.Any(i => i.Id == invoiceId && i.OrderId == id), ct))
-            return NotFound();
-        if (await ExecuteAsync(() => service.PayAsync(invoiceId, amount, outcome, attempt, ct)))
-            TempData["Success"] = "Payment simulation sent. The invoice updates after supplier confirmation.";
-        else
+        string? url = null;
+        if (!await CheckoutActionAsync(async () => url = await checkout.StartAsync(id, invoiceId, ct)))
             FlashErrors();
-        return RedirectToAction(nameof(Details), new
-        {
-            id
-        });
+        return url is null ? RedirectToAction(nameof(Details), new { id }) : Redirect(url);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Complete(string id, string sessionId, CancellationToken ct)
+    {
+        var orderId = await checkout.OwnedOrderAsync(id, ct);
+        if (orderId is null)
+            return NotFound();
+        if (!await CheckoutActionAsync(() => checkout.RefreshAsync(id, sessionId, ct)))
+            FlashErrors();
+        return RedirectToAction(nameof(Details), new { id = orderId });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> CancelCheckout(string id, CancellationToken ct)
+    {
+        var orderId = await checkout.OwnedOrderAsync(id, ct);
+        return orderId is null ? NotFound() : RedirectToAction(nameof(Details), new { id = orderId });
+    }
+
+    private async Task<bool> CheckoutActionAsync(Func<Task> action)
+    {
+        try { return await ExecuteAsync(action); }
+        catch (GenPower.Client.Services.BusinessRuleException ex) { ModelState.AddModelError("", ex.Message); }
+        catch (Stripe.StripeException) { ModelState.AddModelError("", "Stripe Checkout is temporarily unavailable. Try again from this invoice."); }
+        return false;
     }
     [HttpPost]
     public async Task<IActionResult> Resolve(string id, string paymentId, string outcome, CancellationToken ct)

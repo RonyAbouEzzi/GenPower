@@ -6,7 +6,7 @@ Topic exchange: `genpower.events`. Durable inboxes: `genpower.inbox` (binds `die
 | --- | --- | --- | --- |
 | DieselOrderPlaced | GenPower → DieselFlow | genpower.order.placed | Create/link external customer and order; no supplier login. |
 | DieselOrderCancellationRequested | GenPower → DieselFlow | genpower.order.cancellation | Ask supplier to cancel the eligible remaining quantity. |
-| DieselPaymentRecorded | GenPower → DieselFlow | genpower.payment.recorded | Record a unique simulated attempt or resolve a pending attempt. |
+| DieselPaymentRecorded | GenPower → DieselFlow | genpower.payment.recorded | Reserve the invoice balance for Stripe Checkout, then post the verified payment or release the balance when checkout expires. |
 | DieselDeliveryAcknowledged | GenPower → DieselFlow | genpower.delivery.acknowledged | Confirm cumulative recorded litres received. |
 | DieselOrderApproved | DieselFlow → GenPower | diesel.order.approved | Approved quantity and agreed price/fee/rate snapshot. |
 | DieselOrderRejected | DieselFlow → GenPower | diesel.order.rejected | Rejection with reason. |

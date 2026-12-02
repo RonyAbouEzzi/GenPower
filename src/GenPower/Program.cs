@@ -45,6 +45,7 @@ builder.Services.AddScoped<CardCheckoutService>();
 builder.Services.AddHostedService<CardCheckoutReconciler>();
 builder.Services.AddScoped<GenPower.Admin.Fuel.FuelMessageHandler>();
 builder.Services.AddScoped<GenPower.Admin.Fuel.FuelService>();
+builder.Services.AddScoped<GenPower.Admin.Fuel.FuelCheckoutService>();
 builder.Services.AddScoped<GenPower.Admin.Fuel.FuelStorageService>();
 builder.Services.AddDbContext<GenPower.Admin.Fuel.FuelDbContext>(o=>o.UseMySQL(connection));
 builder.Services.AddScoped<IMessageStore,GenPower.Admin.Fuel.FuelMessageStore>();

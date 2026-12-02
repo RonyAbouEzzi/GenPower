@@ -47,7 +47,7 @@ The supplier administrator creates a warehouse, tank, incoming stock, employee a
 
 Approval reserves available stock. A Manager schedules a truck and driver; the assigned warehouse records physical loading. The assigned driver progresses through In Transit, Arrived and Delivered, recording the actual quantity. Undelivered fuel remains on the truck until a warehouse employee records its return. Partial deliveries can be completed in further trips.
 
-Each actual delivery creates one invoice, with the delivery fee charged once per order. Cash and simulated online payments support partial, failed and pending results. Credits/refunds retain the original invoice total. Price changes apply to new orders. PDF invoices and filtered PDF/Excel reports are available.
+Each actual delivery creates one invoice, with the delivery fee charged once per order. GenPower owners can pay diesel invoices with hosted Stripe test checkout. DieselFlow reserves the balance and receives the verified result through RabbitMQ. Credits and eligible refunds retain the original invoice total. Price changes apply to new orders. PDF invoices and filtered PDF/Excel reports are available.
 
 ## Roles and integrations
 
@@ -55,6 +55,6 @@ DieselFlow has Admin, Manager, Warehouse Employee, Delivery Driver and Customer 
 
 The two businesses exchange events **only through RabbitMQ**. Each keeps its own database, transactional outbox, duplicate inbox keys, logs and dead-letter queue. Either app can operate while the other is offline. GenPower's resident/management coordination happens locally within its own host and database.
 
-Existing GenPower Stripe checkout, map coverage, OCR, plans, maintenance pricing, invoices and collector workflows remain in the combined application. DieselFlow payments are clearly labeled simulations. Forecasting uses the Nixtla TimeGPT API when configured; missing/unavailable API access is labeled as a local statistical estimate, and insufficient history produces no invented forecast.
+GenPower uses Stripe test checkout for resident invoices and diesel supply invoices. Direct DieselFlow invoices also support Stripe test checkout. Forecasting uses the Nixtla TimeGPT API when configured. When API access is unavailable, the forecast labels its local statistical estimate and shows when there is insufficient history.
 
 See [setup](docs/SETUP.md), [migration](docs/MIGRATION.md), [message contracts](docs/MESSAGE-CATALOGUE.md), [architecture](docs/ARCHITECTURE.md) and [testing](docs/TESTING.md) and [verification results](docs/VERIFICATION.md). `docker compose up --build` provides a separate fresh demonstration environment after replacing `.env.example` values; it does not import an existing workstation database.

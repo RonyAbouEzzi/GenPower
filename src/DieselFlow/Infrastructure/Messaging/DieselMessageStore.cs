@@ -1,3 +1,4 @@
+using System.Data;
 using DieselManagement.Domain.Entities;
 using DieselManagement.Infrastructure.Data;
 using GenPower.Contracts;
@@ -11,7 +12,10 @@ public sealed class DieselMessageStore(DieselDbContext db,IMessageHandler handle
     public async Task PublishFailedAsync(string id,string error,CancellationToken ct){var o=await db.Set<OutboxMessage>().FindAsync([id],ct);if(o is null)return;o.Attempts++;o.LastError=Trim(error);await LogAsync(id,o.MessageType,"Outgoing","Failed",error,ct);}
     public async Task ProcessAsync(MessageEnvelope e,CancellationToken ct)
     {
-        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        // Re-read the pending balance after obtaining the invoice lock, even if the inbox was read first.
+        await using var tx = e.MessageType == nameof(DieselPaymentRecorded)
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+            : await db.Database.BeginTransactionAsync(ct);
         if(await db.Set<ProcessedMessage>().AnyAsync(p=>p.Id==e.MessageId,ct)){await LogAsync(e.MessageId,e.MessageType,"Incoming","Duplicate",null,ct);await tx.CommitAsync(ct);return;}
         db.Add(new ProcessedMessage{Id=e.MessageId,MessageType=e.MessageType});await db.SaveChangesAsync(ct);
         await handler.HandleAsync(e,ct);await LogAsync(e.MessageId,e.MessageType,"Incoming","Processed",null,ct);await tx.CommitAsync(ct);

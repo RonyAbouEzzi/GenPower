@@ -285,6 +285,9 @@ CREATE TABLE `fuel_payments` (
     `RequestedOutcome` varchar(255) NOT NULL,
     `Note` varchar(500) NOT NULL,
     `CreatedAt` datetime(6) NOT NULL,
+    `Method` varchar(255) NOT NULL DEFAULT 'Simulation',
+    `ProviderSessionId` varchar(255) NULL,
+    `CheckoutStartedAt` datetime(6) NULL,
     PRIMARY KEY (`Id`),
     CONSTRAINT `FK_fuel_payments_fuel_invoices_InvoiceId` FOREIGN KEY (`InvoiceId`) REFERENCES `fuel_invoices` (`Id`) ON DELETE RESTRICT
 );
@@ -329,3 +332,4 @@ INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261123101500_AutomaticGene
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261124120000_CollectionAndLocalDelivery','10.0.14');
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261124130000_ManagementBusinessNames','10.0.14');
 INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261202100000_PlanGeneratorAssignments','10.0.14');
+INSERT IGNORE INTO `__EFMigrationsHistory` VALUES ('20261202120000_FuelStripeCheckout','10.0.14');

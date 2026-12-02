@@ -25,16 +25,17 @@ public sealed class StripePaymentGateway(IConfiguration config) : IPaymentGatewa
         var service = Service();
         var amount = Cents(request.Amount, request.Currency);
         var url = config["Stripe:PublicBaseUrl"]!.TrimEnd('/');
+        var invoicePath = request.IsFuelInvoice ? "/Management/Fuel" : "/Invoices";
         var session = await service.CreateAsync(new SessionCreateOptions
         {
             Mode = "payment",
             AllowedPaymentMethodTypes = ["card"],
             ClientReferenceId = request.Id,
-            SuccessUrl = url + "/Invoices/Complete?id=" + request.Id + "&sessionId={CHECKOUT_SESSION_ID}",
-            CancelUrl = url + "/Invoices/CancelCheckout?id=" + request.Id,
+            SuccessUrl = url + invoicePath + "/Complete?id=" + request.Id + "&sessionId={CHECKOUT_SESSION_ID}",
+            CancelUrl = url + invoicePath + "/CancelCheckout?id=" + request.Id,
             Metadata = new() { { "invoice_id", request.InvoiceId }, { "customer_id", request.CustomerId } },
             LineItems = [new SessionLineItemOptions {Quantity=1,PriceData=new SessionLineItemPriceDataOptions {
-                Currency="usd",UnitAmount=amount,ProductData=new SessionLineItemPriceDataProductDataOptions {Name="GenPower invoice"}}}]
+                Currency="usd",UnitAmount=amount,ProductData=new SessionLineItemPriceDataProductDataOptions {Name=request.IsFuelInvoice ? "DieselFlow delivery invoice" : "GenPower invoice"}}}]
         }, new RequestOptions { IdempotencyKey = "genpower-card-" + request.Id }, ct);
         return Convert(session);
     }

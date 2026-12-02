@@ -1,3 +1,54 @@
 @model AddressForm
-@{ViewData["Title"]="Delivery address";}
-<div class="page-head"><div><h1>Delivery address</h1><p>Use a clear address so the driver can find your location.</p></div></div><section class="panel panel-pad form-panel"><form method="post"><div asp-validation-summary="ModelOnly"></div><input asp-for="Id" type="hidden"/><input asp-for="Version" type="hidden"/><input asp-for="CustomerId" type="hidden"/><div class="field"><label asp-for="Label">Address label</label><input asp-for="Label" /><span asp-validation-for="Label"></span><small>For example: home, workshop or generator site.</small></div><div class="field"><label asp-for="Address">Full address</label><textarea asp-for="Address" ></textarea><span asp-validation-for="Address"></span></div><div class="form-grid"><div class="field"><label asp-for="Latitude">Latitude</label><input asp-for="Latitude" step="any"/><span asp-validation-for="Latitude"></span><small>Optional coordinates, entered together.</small></div><div class="field"><label asp-for="Longitude">Longitude</label><input asp-for="Longitude" step="any"/><span asp-validation-for="Longitude"></span></div></div><div class="field"><label><input asp-for="IsActive"/> Active</label></div><div class="form-actions"><button type="submit" class="button">Save changes</button><a class="button secondary" asp-action="Index">Cancel</a></div></form></section>
+@using System.Globalization
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    ViewData["Title"] = "Delivery address";
+    ViewData["Map"] = true;
+}
+<div class="page-head">
+    <div>
+        <h1>Delivery address</h1>
+        <p>Use a clear address so the driver can find your location.</p>
+    </div>
+</div>
+<section class="panel panel-pad form-panel">
+    <form method="post">
+        <div asp-validation-summary="ModelOnly"></div>
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="Version" type="hidden" />
+        <input asp-for="CustomerId" type="hidden" />
+        <div class="field">
+            <label asp-for="Label">Address label</label>
+            <input asp-for="Label" />
+            <span asp-validation-for="Label"></span>
+            <small>For example: home, workshop or generator site.</small>
+        </div>
+        <div class="field">
+            <label asp-for="Address">Full address</label>
+            <textarea asp-for="Address"></textarea>
+            <span asp-validation-for="Address"></span>
+        </div>
+        <section class="location-picker" data-location-picker
+                 data-tile-url="@(Configuration["Maps:TileUrlTemplate"] ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png")"
+                 aria-labelledby="delivery-pin-heading">
+            <input type="hidden" name="Latitude" id="Latitude" data-map-lat value="@Model.Latitude?.ToString("R", CultureInfo.InvariantCulture)" />
+            <input type="hidden" name="Longitude" id="Longitude" data-map-lng value="@Model.Longitude?.ToString("R", CultureInfo.InvariantCulture)" />
+            <h2 id="delivery-pin-heading">Delivery pin (optional)</h2>
+            <p>Click the map or drag the pin to mark the delivery entrance.</p>
+            <div class="map-editor" data-map-canvas tabindex="0" role="application" aria-label="Choose a delivery location on the map"></div>
+            <div class="map-actions">
+                <button type="button" class="button secondary small" data-map-center>Set pin at map center</button>
+                <button type="button" class="button secondary small" data-map-locate>Use my location</button>
+                <button type="button" class="button secondary small" data-map-clear disabled>Remove pin</button>
+            </div>
+            <p class="map-status" data-map-status role="status" aria-live="polite"></p>
+            <span asp-validation-for="Latitude"></span>
+            <span asp-validation-for="Longitude"></span>
+        </section>
+        <div class="field"><label><input asp-for="IsActive" /> Active</label></div>
+        <div class="form-actions">
+            <button type="submit" class="button">Save changes</button>
+            <a class="button secondary" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</section>

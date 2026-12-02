@@ -11,6 +11,8 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options):DbCon
         m.Entity<FuelOrder>().Property(o => o.WarehouseName).HasMaxLength(100);
         m.Entity<FuelWarehouse>().Property(w => w.Name).HasMaxLength(100);
         m.Entity<FuelWarehouse>().Property(w => w.Address).HasMaxLength(480);
+        m.Entity<FuelPayment>().Property(p => p.Method).HasDefaultValue("Simulation");
+        m.Entity<FuelPayment>().Property(p => p.ProviderSessionId).HasMaxLength(255);
         m.Entity<FuelOrder>().Property(o=>o.Address).HasMaxLength(600);m.Entity<FuelOrder>().Property(o=>o.Note).HasMaxLength(500);m.Entity<FuelOrder>().Property(o=>o.Version).IsConcurrencyToken();m.Entity<FuelOrder>().HasIndex(o=>new{o.OwnerId,o.CreatedAt});m.Entity<FuelPrice>().Property(o=>o.Version).IsConcurrencyToken();m.Entity<FuelInvoice>().Ignore(i=>i.Balance);m.Entity<FuelInvoice>().HasOne<FuelOrder>().WithMany().HasForeignKey(i=>i.OrderId).OnDelete(DeleteBehavior.Restrict);m.Entity<FuelInvoice>().HasIndex(i=>i.Number).IsUnique();m.Entity<FuelPayment>().HasOne<FuelInvoice>().WithMany().HasForeignKey(p=>p.InvoiceId).OnDelete(DeleteBehavior.Restrict);m.Entity<FuelPayment>().Property(p=>p.Note).HasMaxLength(500);m.Entity<FuelHistory>().HasOne<FuelOrder>().WithMany().HasForeignKey(h=>h.OrderId).OnDelete(DeleteBehavior.Restrict);m.Entity<FuelHistory>().Property(h=>h.Detail).HasMaxLength(1000);m.Entity<FuelOutbox>().Property(o=>o.Payload).HasColumnType("longtext");m.Entity<FuelOutbox>().Property(o=>o.LastError).HasMaxLength(1000);m.Entity<FuelLog>().Property(o=>o.Detail).HasMaxLength(1000);}
     private static void ConfigureStorage(ModelBuilder model)
     {

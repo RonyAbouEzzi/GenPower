@@ -14,10 +14,15 @@ public sealed class BillingService(IDieselRepository r,IDieselEvents events)
         var i=new Invoice{Number=await r.NumberAsync("INV","DF-",ct),OrderId=o.Id,DeliveryId=d.Id,CustomerId=o.CustomerId,CustomerName=o.CustomerName,DeliveryAddress=o.DeliveryAddress,QuantityLitres=d.DeliveredLitres,PricePerLitre=o.PricePerLitre,DeliveryFee=fee,Total=Quantities.Total(d.DeliveredLitres,o.PricePerLitre,fee),UsdToLbp=o.UsdToLbp,DueAt=DateTime.UtcNow.AddDays(15)};
         r.Add(i);Publish(o,i);events.Notify("Invoice issued",i.Number,o.Id,customerId:o.CustomerId);
     }
-    public async Task<string> PayAsync(Actor a,string invoiceId,decimal amount,string method,string outcome,string attempt,string note,CancellationToken ct=default)
+    public Task<string> PayAsync(Actor a,string invoiceId,decimal amount,string method,string outcome,string attempt,string note,CancellationToken ct=default)
     {
         if(method is not ("Cash" or "Simulation" or "GenPower simulation"))throw new RuleException("Choose a valid payment method.");
         if(method=="Cash")a.Require(Roles.Admin,Roles.Manager);else if(!a.IsOperator&&a.Role!=Roles.Customer)throw new RuleException("You cannot record payments.");
+        return RecordPaymentAsync(a,invoiceId,amount,method,outcome,attempt,note,ct);
+    }
+
+    private async Task<string> RecordPaymentAsync(Actor a,string invoiceId,decimal amount,string method,string outcome,string attempt,string note,CancellationToken ct)
+    {
         if(outcome is not ("Success" or "Failed" or "Pending"))throw new RuleException("Choose a valid simulated result.");if(method=="Cash")outcome="Success";
         if(amount<=0||decimal.Round(amount,2)!=amount)throw new RuleException("Enter a positive amount with at most two decimal places.");if(!Guid.TryParse(attempt,out _))throw new RuleException("Invalid payment attempt. Refresh the invoice and try again.");
         await using var tx=await r.BeginAsync(ct);var i=await r.LockAsync<Invoice>(invoiceId,ct);Access.Customer(a,i.CustomerId);
@@ -27,12 +32,17 @@ public sealed class BillingService(IDieselRepository r,IDieselEvents events)
         var p=new Payment{InvoiceId=i.Id,OrderId=i.OrderId,CustomerId=i.CustomerId,AttemptId=attempt,Amount=amount,Method=method,Outcome=outcome,EmployeeId=a.Id,Note=note??""};if(p.Note.Length>500)throw new RuleException("Payment note is too long.");r.Add(p);if(outcome=="Success")i.PaidAmount+=amount;
         Status(i);await r.SaveAsync(ct);var o=await r.FindAsync<DieselOrder>(i.OrderId,ct)??throw new RuleException("Order not found.");Publish(o,i);Confirm(o,p,"Payment recorded");events.Audit(a.Id,"Payment "+outcome,p.Id,$"USD {amount}");await r.SaveAsync(ct);await tx.CommitAsync(ct);return p.Id;
     }
-    public async Task ConfirmAsync(Actor a,string id,string outcome,CancellationToken ct=default)
+    public Task ConfirmAsync(Actor a,string id,string outcome,CancellationToken ct=default) =>
+        SettlePaymentAsync(a,id,outcome,false,ct);
+
+    private async Task SettlePaymentAsync(Actor a,string id,string outcome,bool verifiedStripe,CancellationToken ct)
     {
         a.Require(Roles.Admin,Roles.Manager,Roles.Customer);if(outcome is not ("Success" or "Failed"))throw new RuleException("Choose successful or failed.");
         var snapshot=await r.FirstAsync(r.Query<Payment>().Where(p=>p.Id==id),ct)??throw new RuleException("Payment not found.");await using var tx=await r.BeginAsync(ct);var i=await r.LockAsync<Invoice>(snapshot.InvoiceId,ct);Access.Customer(a,i.CustomerId);var p=await r.LockAsync<Payment>(id,ct);
-        if(p.Method==StripeMethod)throw new RuleException("Only Stripe can confirm this card payment.");
+        if((p.Method==StripeMethod)!=verifiedStripe)throw new RuleException("Only a verified Stripe result can confirm this card payment.");
         if(p.Outcome!="Pending")throw new RuleException("This payment has already been confirmed.");if(outcome=="Success"&&p.Amount>i.BalanceDue)throw new RuleException("The payment exceeds the current balance.");
+        if (verifiedStripe)
+            p.Note = outcome == "Success" ? "Stripe test payment verified in GenPower." : "Stripe checkout closed without a payment.";
         p.Outcome=outcome;if(outcome=="Success")i.PaidAmount+=p.Amount;Status(i);await r.SaveAsync(ct);var o=await r.FindAsync<DieselOrder>(i.OrderId,ct)??throw new RuleException("Order not found.");Publish(o,i);Confirm(o,p,"Pending payment resolved");events.Audit(a.Id,"Payment confirmed",p.Id,outcome);await r.SaveAsync(ct);await tx.CommitAsync(ct);
     }
 
@@ -114,6 +124,22 @@ public sealed class BillingService(IDieselRepository r,IDieselEvents events)
         if(i is null)throw new RuleException("Invoice not found for this order.");
         try{var actor=new Actor("GenPower",Roles.Customer,CustomerId:o.CustomerId);var previous=await r.FirstAsync(r.Query<Payment>().Where(p=>p.AttemptId==m.PaymentId&&p.InvoiceId==i.Id),ct);
             if(previous is not null&&previous.Amount!=m.Amount)throw new RuleException("Payment amount does not match the original attempt.");
+            if (m.PaymentMethod == StripeMethod)
+            {
+                if (previous is not null && previous.Method != StripeMethod)
+                    throw new RuleException("This attempt belongs to a different payment method.");
+                if (previous is null)
+                {
+                    if (m.Outcome != "Pending")
+                        throw new RuleException("Reserve the invoice balance before opening Stripe Checkout.");
+                    await RecordPaymentAsync(actor,i.Id,m.Amount,StripeMethod,"Pending",m.PaymentId,"Stripe checkout started in GenPower.",ct);
+                }
+                else if (previous.Outcome == "Pending" && m.Outcome is "Success" or "Failed")
+                    await SettlePaymentAsync(actor,previous.Id,m.Outcome,true,ct);
+                else
+                    Confirm(o,previous,"Existing Stripe payment");
+                return;
+            }
             if(previous?.Outcome=="Pending"&&m.Outcome is "Success" or "Failed")await ConfirmAsync(actor,previous.Id,m.Outcome,ct);
             else if(previous is not null)Confirm(o,previous,"Existing recorded result");
             else await PayAsync(actor,i.Id,m.Amount,"GenPower simulation",m.Outcome,m.PaymentId,"GenPower simulated payment",ct);}

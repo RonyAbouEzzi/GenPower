@@ -16,7 +16,7 @@ External API documentation: [Azure Image Analysis Read](https://learn.microsoft.
 GenPower uses Stripe-hosted checkout with the user’s own private settings. DieselFlow’s payment simulation is project code and does not charge a bank card.
 
 
-Leaflet 1.9.4 (BSD 2-Clause) is vendored under GenPower's resident and management static assets. License files are included. Interactive map backgrounds use OpenStreetMap tiles with visible contributor attribution. Browser caching/referrer behavior is retained; no tile prefetch or offline downloading is implemented. Tile provider URL is configurable under Maps:TileUrlTemplate.
+Leaflet 1.9.4 (BSD 2-Clause) is vendored under GenPower's resident and management static assets and DieselFlow's delivery address static assets. License files are included. Interactive map backgrounds use OpenStreetMap tiles with visible contributor attribution. Browser caching/referrer behavior is retained; no tile prefetch or offline downloading is implemented. Tile provider URL is configurable under Maps:TileUrlTemplate.
 
 
 Stripe.net 53.1.0 is restored from NuGet under its MIT license. Its SDK license and dependencies are available in the NuGet package. Stripe-hosted checkout and API access require the user's own test credentials; no account secrets are distributed.

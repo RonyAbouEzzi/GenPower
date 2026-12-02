@@ -319,6 +319,140 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 10px; }
 .fuel-order-form { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 20px; }
 .fuel-transfer-quantity { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 @media (max-width: 1000px) { .fuel-order-form { grid-template-columns: minmax(0, 1fr); } }
+
+.fuel-order-details { --order-gap: 18px; }
+.fuel-order-details .page-heading { margin-bottom: var(--order-gap); }
+.fuel-order-reference { color: var(--muted); font-weight: 600; }
+.fuel-order-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 10px; font-weight: 650; }
+.fuel-order-back .icon { width: 15px; height: 15px; transform: rotate(180deg); }
+.fuel-order-columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--order-gap); }
+.fuel-order-details .panel { margin-bottom: var(--order-gap); }
+.fuel-order-details h2 { margin: 0 0 14px; }
+.fuel-order-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--teal-soft);
+    color: var(--primary);
+}
+.fuel-order-icon .icon { width: 19px; height: 19px; }
+.fuel-order-progress { border-top: 3px solid var(--primary); }
+.fuel-progress-heading, .fuel-order-destination {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+.fuel-progress-heading h2 { margin: 0; }
+.fuel-progress-heading p, .fuel-order-destination p, .fuel-invoice-empty p { margin: 2px 0 0; color: var(--muted); }
+.fuel-order-status { justify-self: start; padding: 6px 10px; font-size: 12px; white-space: normal; }
+.fuel-order-status::before { content: ""; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: currentColor; }
+.fuel-order-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    margin: 20px 0 0;
+    padding: 17px 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+}
+.fuel-order-steps li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    color: var(--muted);
+    text-align: center;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.fuel-order-steps li + li::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: calc(-50% + 12px);
+    right: calc(50% + 12px);
+    height: 2px;
+    background: var(--line);
+}
+.fuel-step-marker {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    background: var(--soft);
+}
+.fuel-step-marker .icon { width: 15px; height: 15px; stroke-width: 2.5; }
+.fuel-order-steps .is-current, .fuel-order-steps .is-complete { color: var(--ink); font-weight: 650; }
+.is-complete .fuel-step-marker { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+.is-current .fuel-step-marker { border-color: var(--primary); background: var(--surface); color: var(--primary); }
+.is-current .fuel-step-marker::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.fuel-order-steps :is(.is-current, .is-complete)::before { background: var(--primary); }
+
+.fuel-order-quantities {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 15px;
+}
+.fuel-order-quantities > div { padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); }
+.fuel-order-quantities dt, .fuel-order-total > span, .fuel-order-rates dt { color: var(--muted); font-size: 12px; }
+.fuel-order-quantities dd { margin: 3px 0 0; font-size: clamp(17px, 1.7vw, 25px); font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+.fuel-order-quantities dd span, .fuel-order-total small { color: var(--muted); font-size: 12px; font-weight: 650; }
+.fuel-order-destination { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 13px 0; overflow-wrap: anywhere; }
+.fuel-order-destination .button .icon { width: 14px; height: 14px; }
+.fuel-order-dates { margin: 14px 0 0; gap: 12px 16px; }
+.fuel-order-details .definition dt { font-size: 12px; }
+.fuel-receipt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 15px; }
+.fuel-receipt p { margin: 0; color: var(--muted); }
+.fuel-receipt-confirmed { display: flex; gap: 7px; align-items: center; color: var(--success); font-weight: 650; }
+.fuel-receipt-confirmed .icon { width: 16px; height: 16px; }
+
+.fuel-order-total { display: grid; gap: 4px; padding: 15px; border-radius: 11px; background: var(--teal-soft); }
+.fuel-order-total strong { font-size: clamp(23px, 2.5vw, 34px); line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.fuel-order-rates { margin: 8px 0 0; }
+.fuel-order-rates > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.fuel-order-rates > div:last-child { border-bottom: 0; }
+.fuel-order-rates dd { margin: 0; font-weight: 650; text-align: right; }
+.fuel-order-cancellation, .fuel-invoice-payment { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
+.fuel-order-details summary { cursor: pointer; font-weight: 650; color: var(--primary); }
+.fuel-order-details summary + form { margin-top: 12px; }
+
+.fuel-invoice-empty, .fuel-invoice-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.fuel-invoice-empty { padding: 13px; border-radius: 11px; background: var(--soft); }
+.fuel-invoice { border: 1px solid var(--line); border-radius: 11px; padding: 14px; }
+.fuel-invoice + .fuel-invoice { margin-top: 12px; }
+.fuel-invoice-heading { justify-content: space-between; }
+.fuel-invoice-heading h3 { margin: 0; overflow-wrap: anywhere; }
+.fuel-invoice-heading p { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--muted); }
+.fuel-invoice-amounts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.fuel-invoice-payment p { margin: 8px 0 12px; }
+.fuel-payment-result { min-width: 145px; }
+
+.fuel-order-timeline { list-style: none; padding: 0; margin: 0; }
+.fuel-order-timeline li { position: relative; margin-left: 5px; padding: 0 0 15px 16px; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
+.fuel-order-timeline li:last-child { padding-bottom: 0; border-color: transparent; }
+.fuel-order-timeline li::before { content: ""; position: absolute; top: 5px; left: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.fuel-order-timeline li:first-child::before { background: var(--primary); }
+.fuel-order-timeline strong, .fuel-order-timeline span { display: block; }
+.fuel-order-timeline span { font-size: 12px; }
+.fuel-order-timeline p { margin: 3px 0 0; }
+
+@media (max-width: 1000px) {
+    .fuel-order-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 525px) {
+    .fuel-progress-heading, .fuel-order-destination { grid-template-columns: auto minmax(0, 1fr); }
+    .fuel-progress-heading .fuel-order-status, .fuel-order-destination .button { grid-column: 2; justify-self: start; }
+    .fuel-order-steps li { font-size: 11px; }
+    .fuel-order-quantities { gap: 7px; }
+    .fuel-order-quantities > div { padding: 9px 7px; }
+    .fuel-invoice-amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .scan-upload-card, .scan-batch { max-width: 1120px; }
 .scan-upload-card { max-width: 720px; }
 .scan-upload-card .scan-month { max-width: 245px; }

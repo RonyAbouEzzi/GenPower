@@ -1,3 +1,4 @@
+using GenPower.Admin.Fuel;
 using GenPower.Client.Data;
 using Microsoft.EntityFrameworkCore;
 namespace GenPower.Client.Services;
@@ -13,6 +14,7 @@ public sealed class CardCheckoutReconciler(IServiceScopeFactory scopes, ILogger<
             {
                 await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
                 List<string> pending;
+                List<string> fuelPending;
                 using (var scope = scopes.CreateScope())
                 {
                     if (!scope.ServiceProvider.GetRequiredService<CardCheckoutService>().Configured)
@@ -22,15 +24,20 @@ public sealed class CardCheckoutReconciler(IServiceScopeFactory scopes, ILogger<
                     pending = await db.CardCheckouts.AsNoTracking().Where(c => c.ActiveInvoiceId != null &&
                             (c.Status == "Ready" || c.Status == "Creating" && c.CreatedAt <= cutoff))
                         .OrderBy(c => c.CreatedAt).Select(c => c.Id).ToListAsync(stoppingToken);
+                    fuelPending = await scope.ServiceProvider.GetRequiredService<FuelCheckoutService>()
+                        .ReconciliationIdsAsync(stoppingToken);
                 }
-                foreach (var checkout in pending)
+                foreach (var (checkout, fuel) in pending.Select(id => (id, false)).Concat(fuelPending.Select(id => (id, true))))
                 {
                     using var scope = scopes.CreateScope();
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                     timeout.CancelAfter(TimeSpan.FromSeconds(20));
                     try
                     {
-                        await scope.ServiceProvider.GetRequiredService<CardCheckoutService>().ReconcileAsync(checkout, timeout.Token);
+                        if (fuel)
+                            await scope.ServiceProvider.GetRequiredService<FuelCheckoutService>().ReconcileAsync(checkout, timeout.Token);
+                        else
+                            await scope.ServiceProvider.GetRequiredService<CardCheckoutService>().ReconcileAsync(checkout, timeout.Token);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                     {

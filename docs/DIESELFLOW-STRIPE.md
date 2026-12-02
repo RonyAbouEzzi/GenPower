@@ -1,6 +1,6 @@
 # DieselFlow test card checkout
 
-DieselFlow uses the same hosted Stripe Checkout flow and Stripe.net version as GenPower. It accepts test card payments in USD on direct DieselFlow invoices. Orders sent by GenPower keep their original payment workflow. The card button pays the remaining balance and appears when the local test key and app URL are configured.
+DieselFlow uses hosted Stripe Checkout for USD test card payments on direct DieselFlow invoices. For orders sent through RabbitMQ, open **GenPower → Diesel supply → Supplier invoices** to pay. GenPower's existing Stripe configuration and `/stripe/webhook` endpoint serve this checkout. DieselFlow reserves the balance before GenPower opens Stripe and posts the verified result when it arrives through RabbitMQ.
 
 ## Configure on Windows
 
