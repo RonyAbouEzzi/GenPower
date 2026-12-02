@@ -36,7 +36,7 @@
 </section>
 @if (!Model.IsConfigured)
 {
-    <div class="notice info">Order tracking is available. Set <code>Assistant__ApiKey</code> on the DieselFlow server for other questions.</div>
+    <div class="notice info">Order tracking and the suggested questions are available. Set <code>Assistant__ApiKey</code> on the DieselFlow server to enable AI replies.</div>
 }
 
 @if (Model.Error is not null)

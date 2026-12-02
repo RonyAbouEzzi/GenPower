@@ -23,13 +23,26 @@ public sealed class AssistantController(DieselDbContext db, OpenRouterQuestionRo
     };
     private const string TrackingPrompt = "What’s your order number? It looks like ORD-000123.";
     private const string Topics = "I can track an order, check pending orders or today’s deliveries, and show next month’s fuel forecast.";
+    private const string PendingOrdersPrompt = "Which orders are waiting for approval?";
+    private const string TodayDeliveriesPrompt = "What deliveries are scheduled today?";
+    private const string DemandForecastPrompt = "What is the projected diesel shortfall next month?";
     private static readonly string[] Prompts =
     [
         "Where is my order?",
-        "Which orders are waiting for approval?",
-        "What deliveries are scheduled today?",
-        "What is the projected diesel shortfall next month?"
+        PendingOrdersPrompt,
+        TodayDeliveriesPrompt,
+        DemandForecastPrompt
     ];
+    private static readonly Dictionary<string, AssistantTopic> LocalQuestions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [PendingOrdersPrompt.TrimEnd('?')] = AssistantTopic.PendingOrders,
+        ["How many orders are awaiting approval"] = AssistantTopic.PendingOrders,
+        ["Pending orders"] = AssistantTopic.PendingOrders,
+        [TodayDeliveriesPrompt.TrimEnd('?')] = AssistantTopic.TodayDeliveries,
+        ["Today's deliveries"] = AssistantTopic.TodayDeliveries,
+        [DemandForecastPrompt.TrimEnd('?')] = AssistantTopic.DemandForecast,
+        ["Next month's diesel forecast"] = AssistantTopic.DemandForecast
+    };
 
     [HttpGet]
     public IActionResult Index()
@@ -59,16 +72,15 @@ public sealed class AssistantController(DieselDbContext db, OpenRouterQuestionRo
         var orderNumbers = OrderReference.Matches(question)
             .Select(match => "ORD-" + match.Value[4..].PadLeft(6, '0')).Distinct().ToArray();
         var wording = OrderReference.Replace(question, "").Trim().TrimEnd('?', '!', '.', ':').TrimEnd();
-        if (!page.IsConfigured && orderNumbers.Length == 0 && Greetings.Contains(wording))
+        if (orderNumbers.Length == 0 && Greetings.Contains(wording))
             return page with { Answer = new AssistantAnswer($"Hi! {Topics}") };
 
         if (TrackingQuestions.Contains(wording) || (wording.Length == 0 && orderNumbers.Length > 0))
             return page with { Answer = await TrackOrderAsync(orderNumbers, ct) };
 
-        if (!page.IsConfigured)
-            return page with { Error = "Order tracking is available. Connect OpenRouter on the DieselFlow server for other questions." };
-
-        var decision = await router.RouteAsync(OrderReference.Replace(question, "[order number]"), ct);
+        var decision = orderNumbers.Length == 0 && LocalQuestions.TryGetValue(wording, out var localTopic)
+            ? new AssistantDecision(localTopic)
+            : await router.RouteAsync(OrderReference.Replace(question, "[order number]"), ct);
         return decision?.Topic switch
         {
             AssistantTopic.PendingOrders => page with { Answer = await PendingOrdersAsync(ct) },
@@ -78,7 +90,7 @@ public sealed class AssistantController(DieselDbContext db, OpenRouterQuestionRo
                 page with { Answer = new AssistantAnswer(reply, GeneratedBy: decision.Model) },
             AssistantTopic.OrderTracking => page with { Answer = await TrackOrderAsync(orderNumbers, ct) },
             AssistantTopic.Unsupported => page with { Error = Topics },
-            _ => page with { Error = "OpenRouter did not return a usable answer. Try again shortly." }
+            _ => page with { Error = page.IsConfigured ? $"The AI reply is temporarily unavailable. {Topics}" : Topics }
         };
     }
 

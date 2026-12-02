@@ -56,7 +56,7 @@ At least six complete months of sales are needed. Before that, the screen explai
 
 Create a key in [OpenRouter](https://openrouter.ai/settings/keys) and set the `Assistant__ApiKey` environment variable on the DieselFlow server. The default model is `google/gemma-4-26b-a4b-it:free`. Set `Assistant__Model` to use another compatible OpenRouter model.
 
-Admins and managers can open **AI assistant** from the sidebar. OpenRouter writes conversational replies and recognizes operational questions. DieselFlow retrieves order status, pending orders, today's deliveries or next month's forecast locally. Direct order lookups also work without OpenRouter. OpenRouter receives no order records or customer details from the database. Forecast questions use the normal TimeGPT configuration. The assistant has no write actions.
+Admins and managers can open **AI assistant** from the sidebar. Greetings, direct order lookups and the suggested questions work without OpenRouter. For other wording, OpenRouter writes conversational replies and recognizes operational questions. The default setup tries the free Gemma and Liquid models, then uses OpenRouter’s Free Models Router if neither returns a usable result. DieselFlow retrieves operational data locally and sends no order records or customer details from the database to OpenRouter. Forecast questions use the normal TimeGPT configuration. The assistant has no write actions.
 
 ## Containers
 
