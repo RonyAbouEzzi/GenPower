@@ -7,7 +7,7 @@ namespace GenPower.Admin.Repositories;
 public sealed class AdminRepository(AdminDbContext db) : IAdminRepository
 {
     public Task<List<Generator>> GeneratorsAsync(CancellationToken ct = default) => db.Generators.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct);
-    public Task<List<Plan>> PlansAsync(CancellationToken ct = default) => db.Plans.AsNoTracking().OrderBy(x => x.BillingType).ThenBy(x => x.Amps).ToListAsync(ct);
+    public Task<List<Plan>> PlansAsync(CancellationToken ct = default) => db.Plans.AsNoTracking().Include(x => x.Generator).OrderBy(x => x.BillingType).ThenBy(x => x.Amps).ToListAsync(ct);
     public Task<List<Customer>> CustomersAsync(CancellationToken ct = default) => db.Customers.AsNoTracking().OrderBy(x => x.FullName).ToListAsync(ct);
     public IQueryable<Subscription> SubscriptionRecords() => db.Subscriptions.AsNoTracking()
         .Include(x => x.Customer).Include(x => x.Plan).Include(x => x.Generator).Include(x => x.Meter);

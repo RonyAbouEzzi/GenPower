@@ -33,6 +33,8 @@ public sealed class ClientMessageHandler(ClientDbContext db) : IMessageHandler
                             db.PlanCopies.Add(row);
                         }
                         row.ManagerId = p.ManagerId;
+                        // Older catalogue messages omit the generator. Keep any assignment already imported by the migration.
+                        row.GeneratorId = p.GeneratorId ?? row.GeneratorId;
                         row.Name = p.Name;
                         row.BillingType = p.BillingType;
                         row.Amps = p.Amps;

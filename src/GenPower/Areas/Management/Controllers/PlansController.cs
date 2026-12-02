@@ -1,12 +1,12 @@
 using GenPower.Admin.Data;
 using GenPower.Admin.Security;
-using Microsoft.EntityFrameworkCore;
 using GenPower.Admin.Repositories;
 using GenPower.Admin.Services;
 using GenPower.Admin.ViewModels;
 using GenPower.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 namespace GenPower.Admin.Controllers;
 
 [Authorize(Roles = "Admin,Manager")]
@@ -21,7 +21,7 @@ public sealed class PlansController(IAdminRepository repo, CatalogueService serv
         if (id is null)
             return View(new PlanViewModel());
         var r = (await repo.PlansAsync(ct)).SingleOrDefault(x => x.Id == id);
-        return r is null ? NotFound() : View(new PlanViewModel { Id = r.Id, ManagerId = r.ManagerId, Name = r.Name, ImageUrl = PlanImageUrls.IsStored(r.ImageUrl) ? null : r.ImageUrl, ExistingImageUrl = r.ImageUrl, Version = r.Version, Maintenance = r.Maintenance, BillingType = r.BillingType, Amps = r.Amps, PricePerKwh = r.PricePerKwh, FixedMonthlyAmount = r.FixedMonthlyAmount, IsActive = r.IsActive });
+        return r is null ? NotFound() : View(new PlanViewModel { Id = r.Id, GeneratorId = r.GeneratorId, Name = r.Name, ImageUrl = PlanImageUrls.IsStored(r.ImageUrl) ? null : r.ImageUrl, ExistingImageUrl = r.ImageUrl, Version = r.Version, Maintenance = r.Maintenance, BillingType = r.BillingType, Amps = r.Amps, PricePerKwh = r.PricePerKwh, FixedMonthlyAmount = r.FixedMonthlyAmount, IsActive = r.IsActive });
     }
     [HttpPost, RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<IActionResult> Edit(PlanViewModel model, CancellationToken ct)
@@ -58,8 +58,18 @@ public sealed class PlansController(IAdminRepository repo, CatalogueService serv
     }
     private async Task Populate(CancellationToken ct)
     {
-        ViewBag.Managers = User.IsInRole("Admin") ? await OwnerOptions.ManagersAsync(db, ct) : [];
-        ViewBag.Areas = await db.Areas.Where(a => a.IsActive).OrderBy(a => a.Name).ToListAsync(ct);
+        var owners = User.IsInRole("Admin")
+            ? (await OwnerOptions.ManagersAsync(db, ct)).ToDictionary(m => m.Value, m => m.Text)
+            : new Dictionary<string, string>();
+        ViewBag.Generators = (await repo.GeneratorsAsync(ct))
+            .Where(g => g.ManagerId is not null)
+            .Select(g =>
+            {
+                var location = $"{g.Name} · {g.Location}";
+                var label = owners.TryGetValue(g.ManagerId!, out var owner) ? $"{location} · {owner}" : location;
+                if (!g.IsActive) label += " (inactive)";
+                return new SelectListItem(label, g.Id);
+            }).ToList();
     }
 
 }

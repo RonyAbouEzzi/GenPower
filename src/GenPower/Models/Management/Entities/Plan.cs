@@ -22,6 +22,9 @@ public partial class Plan
         get; set;
     }
 
+    public string? GeneratorId { get; set; }
+    public Generator? Generator { get; set; }
+
     public string Id { get; set; } = null!;
 
     public string Name { get; set; } = null!;

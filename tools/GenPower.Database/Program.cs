@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using GenPower.Admin.Fuel;
+using GenPower.Client.Infrastructure.Fuel.Migrations;
 using DieselManagement.Infrastructure.Data;
 using MySql.Data.MySqlClient;
 
@@ -39,6 +40,7 @@ foreach(var group in mappings){var source=group.Key=="Admin"?admin:resident;fore
             using var existing=target.CreateCommand();existing.Transaction=(MySqlTransaction)tx;existing.CommandText="SELECT MessageType"+(destination=="genpower_local_outbox"?",Payload":"")+" FROM "+name+" WHERE Id=@id";existing.Parameters.AddWithValue("@id",rows["Id"]);await using var match=await existing.ExecuteReaderAsync();if(await match.ReadAsync()){if((string)match["MessageType"]!=(string)rows["MessageType"]||(destination=="genpower_local_outbox"&&(string)match["Payload"]!=(string)rows["Payload"]))throw new InvalidOperationException("Conflicting legacy event identifiers. No migration was committed.");copied++;continue;}}
         await insert.ExecuteNonQueryAsync();copied++;}
     counts[group.Key+"."+sourceTable]=copied;Console.WriteLine(group.Key+"."+sourceTable+": "+copied+" records verified");}}
+await Execute(target, PlanGeneratorAssignments.BackfillSql, tx);
 // A broker-confirmed legacy message may still be waiting in an old inbox. Replay
 // source outbox entries missing from both imported processed-key tables locally.
 var waiting=Convert.ToInt64(await Scalar(target,"SELECT COUNT(*) FROM genpower_local_outbox o LEFT JOIN genpower_local_processed p ON p.Id=o.Id WHERE p.Id IS NULL",tx));

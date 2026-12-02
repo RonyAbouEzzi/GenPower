@@ -60,9 +60,13 @@ public sealed class PlanRequestEligibilityTests
     [Fact]
     public async Task Plans_from_an_owner_without_a_covering_generator_are_not_offered()
     {
-        var repo = new RequestRepository { Plans = [.. Catalogue(), new() { Id = "elsewhere", ManagerId = "other-owner", BillingType = "Metered", Amps = 5, IsActive = true }] };
+        var repo = new RequestRepository
+        {
+            Plans = [.. Catalogue(), new() { Id = "elsewhere", ManagerId = "other-owner", GeneratorId = "generator-c", BillingType = "Metered", Amps = 5, IsActive = true },
+                new() { Id = "unassigned", ManagerId = "owner-a", BillingType = "Metered", Amps = 5, IsActive = true }]
+        };
         var model = await new PlanCatalogueService(repo).GetAsync("resident-a", "All", default);
-        Assert.DoesNotContain(model.Groups.SelectMany(g => g.Offers), o => o.Plan.Id == "elsewhere");
+        Assert.DoesNotContain(model.Groups.SelectMany(g => g.Offers), o => o.Plan.Id is "elsewhere" or "unassigned");
     }
     [Fact]
     public async Task Missing_location_and_pending_request_have_clear_non_selectable_states()
@@ -82,10 +86,15 @@ public sealed class PlanRequestEligibilityTests
             new() { Id = "generator-a", ManagerId = "owner-a", CapacityAmps = 10, AvailableAmps = 5, IsActive = true },
             new() { Id = "generator-b", ManagerId = "owner-a", CapacityAmps = 100, AvailableAmps = 100, IsActive = true }
         };
-        var model = await new PlanCatalogueService(new RequestRepository { Plans = Catalogue(), Generators = generators, Subscription = Current("Metered", "metered-5") }).GetAsync("resident-a", "All", default);
+        List<PlanCopy> plans = [.. Catalogue(),
+            new() { Id = "fixed-b", Name = "Generator B plan", ManagerId = "owner-a", GeneratorId = "generator-b", BillingType = "Fixed", Amps = 5, IsActive = true }];
+        var model = await new PlanCatalogueService(new RequestRepository { Plans = plans, Generators = generators, Subscription = Current("Metered", "metered-5") }).GetAsync("resident-a", "All", default);
         Assert.True(model.Groups.Single(g => g.Generator.Id == "generator-a").Offers.Single(o => o.Plan.Id == "metered-10").CanChoose);
-        Assert.All(model.Groups.Single(g => g.Generator.Id == "generator-b").Offers, o => Assert.False(o.CanChoose));
-        var initial = await new PlanCatalogueService(new RequestRepository { Plans = Catalogue(), Generators = generators }).GetAsync("resident-a", "All", default);
+        var other = Assert.Single(model.Groups.Single(g => g.Generator.Id == "generator-b").Offers);
+        Assert.Equal("fixed-b", other.Plan.Id);
+        Assert.False(other.CanChoose);
+        Assert.All(model.Groups, group => Assert.All(group.Offers, offer => Assert.Equal(group.Generator.Id, offer.Plan.GeneratorId)));
+        var initial = await new PlanCatalogueService(new RequestRepository { Plans = plans, Generators = generators }).GetAsync("resident-a", "All", default);
         Assert.False(initial.Groups.Single(g => g.Generator.Id == "generator-a").Offers.Single(o => o.Plan.Id == "metered-10").CanChoose);
     }
     [Fact]
@@ -113,10 +122,10 @@ public sealed class PlanRequestEligibilityTests
     private static ControllerContext Context() => new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "resident-a")], "Test")) } };
     private static List<PlanCopy> Catalogue() =>
     [
-        new() { Id = "metered-5", ManagerId = "owner-a", Name = "Metered Essential", BillingType = "Metered", Amps = 5, IsActive = true },
-        new() { Id = "metered-10", ManagerId = "owner-a", Name = "Metered Plus", BillingType = "Metered", Amps = 10, IsActive = true },
-        new() { Id = "fixed-5", ManagerId = "owner-a", Name = "Fixed Essential", BillingType = "Fixed", Amps = 5, IsActive = true },
-        new() { Id = "fixed-10", ManagerId = "owner-a", Name = "Fixed Plus", BillingType = "Fixed", Amps = 10, IsActive = true }
+        new() { Id = "metered-5", ManagerId = "owner-a", GeneratorId = "generator-a", Name = "Metered Essential", BillingType = "Metered", Amps = 5, IsActive = true },
+        new() { Id = "metered-10", ManagerId = "owner-a", GeneratorId = "generator-a", Name = "Metered Plus", BillingType = "Metered", Amps = 10, IsActive = true },
+        new() { Id = "fixed-5", ManagerId = "owner-a", GeneratorId = "generator-a", Name = "Fixed Essential", BillingType = "Fixed", Amps = 5, IsActive = true },
+        new() { Id = "fixed-10", ManagerId = "owner-a", GeneratorId = "generator-a", Name = "Fixed Plus", BillingType = "Fixed", Amps = 10, IsActive = true }
     ];
     private sealed class RequestRepository : IClientRepository
     {

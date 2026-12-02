@@ -5,7 +5,7 @@
 1. Admin creates a Manager. The Manager opens **Service areas**, chooses a map point and a radius in meters, and saves. Admin can do the same but must select the Manager. The coverage label is optional.
 2. In **Generators**, select the coverage circles belonging to that owner. Each circle uses the generator location as its center. Multiple circles can be attached where needed; eligibility uses their union. The text location is a display address, not a matching key.
 3. Residents choose an explicit pin during registration. The map initially displays Beirut without selecting a location. They can click the map, drag a pin, place it at the map center, or explicitly request browser location access.
-4. **My plan** lists active generators with an active coverage circle containing the resident's coordinates. Plans remain scoped to the selected generator owner. The resident submits the choice for approval.
+4. **My plan** lists active generators with an active coverage circle containing the resident's coordinates. Each generator shows its assigned plans. The resident submits the choice for approval.
 5. Admin independently checks geographic coverage, ownership and available amperage before activating the requested plan. Posted generator IDs cannot bypass these rules.
 
 ## Locked location

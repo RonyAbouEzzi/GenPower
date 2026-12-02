@@ -32,7 +32,7 @@ public sealed class PlanCatalogueService(IClientRepository repo)
             var active = subscription?.Status == "Active";
             var sameConnection = active && subscription!.GeneratorId == generator.Id;
             var capacity = Math.Min(generator.CapacityAmps, generator.AvailableAmps + (sameConnection ? subscription!.Amps : 0));
-            var offers = plans.Where(p => p.IsActive && p.ManagerId == generator.ManagerId
+            var offers = plans.Where(p => p.IsActive && p.GeneratorId == generator.Id && p.ManagerId == generator.ManagerId
                     && (filter == "All" || p.BillingType == filter))
                 .OrderBy(p => p.BillingType).ThenBy(p => p.Amps).ThenBy(p => p.Name)
                 .Select(p => new PlanOfferViewModel(p, generator, sameConnection && p.Id == subscription!.PlanId,

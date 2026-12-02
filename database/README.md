@@ -28,6 +28,8 @@ For an existing combined GenPower database, apply `CollectionAndLocalDelivery` b
 
 The same command applies `ManagementBusinessNames` to existing databases. Older manager accounts use their saved display name as the business label until they have a separate business name. Back up `App_Data/PlanImages` alongside the GenPower database. Plan records store URLs that reference the files in that directory.
 
+The `PlanGeneratorAssignments` migration links existing plans when their subscription and request records identify a single generator, or when the owner has a single generator and the plan has no assignment history. Plans with an unclear assignment show **Unassigned** in the management catalogue. Set their generator in **Edit** to offer them to new residents.
+
 ## Collector assignments and monthly collections
 
 For an existing GenPower database, select `GenPowerDb` in Workbench and run `migrations/20261123_collector_workflow.sql` before starting the updated app. Fresh setups include this schema. Managers assign collectors to active service areas in **Team accounts**. Collector access follows the subscriber pin, the generator's coverage and the collector's assignments. A legacy subscriber without a pin can still appear if their saved area matches, with directions available once a pin is saved.

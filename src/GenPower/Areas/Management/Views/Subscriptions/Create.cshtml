@@ -20,15 +20,15 @@
 </div>
 <div class="field">
 <label asp-for="GeneratorId">Generator</label>
-<select asp-for="GeneratorId">
+<select asp-for="GeneratorId" data-subscription-generator>
 <option value="">Select generator</option>@foreach(var g in Model.Generators.Where(x=>x.IsActive)){<option value="@g.Id">@g.Name · @(g.CapacityAmps-g.AllocatedAmps) A available</option>}</select>
 <span asp-validation-for="GeneratorId">
 </span>
 </div>
 <div class="field">
 <label asp-for="PlanId">Plan</label>
-<select asp-for="PlanId">
-<option value="">Select plan</option>@foreach(var p in Model.Plans.Where(x=>x.IsActive)){<option value="@p.Id">@p.Name · @p.BillingType · @p.Amps A</option>}</select>
+<select asp-for="PlanId" data-subscription-plan>
+<option value="">Select plan</option>@foreach(var p in Model.Plans){<option value="@p.Id" data-generator-id="@p.GeneratorId">@p.Name · @p.BillingType · @p.Amps A</option>}</select>
 <span asp-validation-for="PlanId">
 </span>
 </div>
@@ -51,4 +51,7 @@
 </div>
 </form>
 </section>
-@section Scripts{<partial name="_ValidationScriptsPartial"/>}
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/management/js/subscription-plans.js" asp-append-version="true"></script>
+}

@@ -40,11 +40,8 @@ public sealed class PlanViewModel : IValidatableObject
         get; set;
     }
 
-    [StringLength(255)]
-    public string? ManagerId
-    {
-        get; set;
-    }
+    [Required(ErrorMessage = "Choose a generator for this plan."), StringLength(36)]
+    public string? GeneratorId { get; set; }
 
     public string? Id
     {

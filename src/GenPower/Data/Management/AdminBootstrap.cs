@@ -89,7 +89,8 @@ public static class AdminBootstrap
             db.Generators.Add(new Generator { Id = Guid.NewGuid().ToString(), ManagerId = manager.Id, Name = "Hamra station", Location = "Hamra, Beirut", CapacityAmps = 100, AllocatedAmps = 0, IsActive = true, Version = 1 });
             await db.SaveChangesAsync();
         }
-        foreach (var g in await db.Generators.Where(g => g.ManagerId == manager.Id).ToListAsync())
+        var generators = await db.Generators.Where(g => g.ManagerId == manager.Id).OrderBy(g => g.Name).ThenBy(g => g.Id).ToListAsync();
+        foreach (var g in generators)
             if (!await db.GeneratorCoverages.AnyAsync(c => c.GeneratorId == g.Id))
                 db.GeneratorCoverages.Add(new()
                 {
@@ -97,11 +98,11 @@ public static class AdminBootstrap
                     AreaId = "demo-hamra"
                 });
         await db.SaveChangesAsync();
-        if (!await db.Plans.AnyAsync())
+        if (generators.FirstOrDefault() is { } generator && !await db.Plans.AnyAsync())
         {
             await using var tx = await db.Database.BeginTransactionAsync();
             foreach (var (name, type, amps, rate, fixedAmount) in new[] { ("Metered Essential", "Metered", 5, (decimal?)0.35, (decimal?)null), ("Metered Plus", "Metered", 10, (decimal?)0.35, (decimal?)null), ("Fixed Essential", "Fixed", 5, (decimal?)null, (decimal?)50), ("Fixed Plus", "Fixed", 10, (decimal?)null, (decimal?)90) })
-                db.Plans.Add(new Plan { Id = Guid.NewGuid().ToString(), ManagerId = manager.Id, Name = name, BillingType = type, Amps = amps, PricePerKwh = rate, FixedMonthlyAmount = fixedAmount, IsActive = true });
+                db.Plans.Add(new Plan { Id = Guid.NewGuid().ToString(), ManagerId = manager.Id, GeneratorId = generator.Id, Name = name, BillingType = type, Amps = amps, PricePerKwh = rate, FixedMonthlyAmount = fixedAmount, IsActive = true });
             await db.SaveChangesAsync();
             await scope.ServiceProvider.GetRequiredService<CatalogueService>().PublishCatalogueAsync(default);
             await db.SaveChangesAsync();

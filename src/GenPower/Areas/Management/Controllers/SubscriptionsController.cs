@@ -51,6 +51,7 @@ public sealed class SubscriptionsController(IAdminRepository repo, SubscriptionS
         var assigned = (await repo.SubscriptionsAsync(ct)).Select(x => x.CustomerId).ToHashSet();
         m.Customers = (await repo.CustomersAsync(ct)).Where(x => !assigned.Contains(x.Id)).ToList();
         m.Generators = (await repo.GeneratorsAsync(ct)).Where(x => x.IsActive).ToList();
-        m.Plans = (await repo.PlansAsync(ct)).Where(x => x.IsActive).ToList();
+        var generatorIds = m.Generators.Select(g => g.Id).ToHashSet();
+        m.Plans = (await repo.PlansAsync(ct)).Where(p => p.IsActive && p.GeneratorId is { } id && generatorIds.Contains(id)).ToList();
     }
 }

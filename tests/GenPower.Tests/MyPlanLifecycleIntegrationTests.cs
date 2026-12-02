@@ -29,10 +29,13 @@ public sealed class MyPlanLifecycleIntegrationTests
             foreach (var id in ids)
             {
                 db.Generators.Add(new() { Id = id, Name = "Lifecycle " + id, Location = "Beirut", CapacityAmps = 20, IsActive = true, Version = 1 });
-                db.Plans.Add(new() { Id = id, Name = "Lifecycle plan " + id, BillingType = "Fixed", Amps = id == first ? 5 : 10,
+                db.Plans.Add(new() { Id = id, GeneratorId = id, Name = "Lifecycle plan " + id, BillingType = "Fixed", Amps = id == first ? 5 : 10,
                     FixedMonthlyAmount = id == first ? 50 : 90, IsActive = true });
             }
             await db.SaveChangesAsync();
+            var mismatch = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                service.AssignAsync(new() { CustomerId = first, GeneratorId = second, PlanId = first }, actor, default));
+            Assert.Contains("not assigned to this generator", mismatch.Message);
             await service.AssignAsync(new() { CustomerId = first, GeneratorId = first, PlanId = first }, actor, default);
             var subscription = await db.Subscriptions.SingleAsync(s => s.CustomerId == first);
             var subscriptionId = subscription.Id;

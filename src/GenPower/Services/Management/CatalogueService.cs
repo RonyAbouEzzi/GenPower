@@ -26,8 +26,13 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         var g = m.Id is null ? new Generator { Id = Guid.NewGuid().ToString(), Version = 1 } : await repo.LockGeneratorAsync(m.Id, ct);
         if (m.Id is not null && g.Version != m.Version)
             throw new BusinessRuleException("This generator changed. Reload and try again.");
-        if (m.Id is not null && g.ManagerId != manager && (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.GeneratorId == g.Id, ct) || await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.GeneratorId == g.Id, ct)))
-            throw new BusinessRuleException("A generator with subscriber history cannot change owners.");
+        if (m.Id is not null && g.ManagerId != manager)
+        {
+            if (await db.Plans.IgnoreQueryFilters().AnyAsync(p => p.GeneratorId == g.Id, ct))
+                throw new BusinessRuleException("A generator with assigned plans cannot change owners.");
+            if (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.GeneratorId == g.Id, ct) || await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.GeneratorId == g.Id, ct))
+                throw new BusinessRuleException("A generator with subscriber history cannot change owners.");
+        }
         var currentAreaIds = await db.GeneratorCoverages.Where(c => c.GeneratorId == g.Id).Select(c => c.AreaId).ToListAsync(ct);
         if (!currentAreaIds.ToHashSet().SetEquals(areas))
         {
@@ -87,6 +92,8 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockCatalogueAsync(ct);
         var g = await repo.LockGeneratorAsync(id, ct);
+        if (await db.Plans.IgnoreQueryFilters().AnyAsync(p => p.GeneratorId == id, ct))
+            throw new BusinessRuleException("Remove or reassign the linked plans before deleting this generator.");
         if (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.GeneratorId == id, ct) || await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.GeneratorId == id, ct))
             throw new BusinessRuleException("Referenced generators must be archived.");
         db.Generators.Remove(g);
@@ -100,19 +107,27 @@ public sealed class CatalogueService(AdminDbContext db, IAdminRepository repo, [
     {
         if (!PlanImageUrls.IsExternalAllowed(m.ImageUrl))
             throw new BusinessRuleException("Enter a full HTTPS image URL without a username or password, or leave it blank.");
-        var manager = await new OwnershipRules(db).ResolveManagerAsync(m.ManagerId, ct);
+        if (string.IsNullOrWhiteSpace(m.GeneratorId))
+            throw new BusinessRuleException("Choose a generator for this plan.");
         if (m.BillingType == "Metered" && (m.PricePerKwh is null || m.PricePerKwh <= 0 || m.FixedMonthlyAmount is not null) || m.BillingType == "Fixed" && (m.FixedMonthlyAmount is null || m.FixedMonthlyAmount <= 0 || m.PricePerKwh is not null))
             throw new BusinessRuleException("Select one billing method with its applicable price.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockCatalogueAsync(ct);
+        var generator = await repo.LockGeneratorAsync(m.GeneratorId, ct);
+        var manager = await new OwnershipRules(db).ResolveManagerAsync(generator.ManagerId, ct);
         var p = m.Id is null ? new Plan { Id = Guid.NewGuid().ToString() } : (await db.Plans.FromSqlInterpolated($"SELECT * FROM plans WHERE Id={m.Id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault() ?? throw new BusinessRuleException("Plan not found.");
         if (m.Id is not null && p.Version != m.Version)
             throw new BusinessRuleException("This plan changed. Reload before saving its prices.");
         if (m.Maintenance < 0 || m.Maintenance > 1000000 || decimal.Round(m.Maintenance, 2) != m.Maintenance)
             throw new BusinessRuleException("Maintenance must be between 0 and 1,000,000 USD, with at most two decimal places.");
-        if (m.Id is not null && (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.PlanId == p.Id, ct) || await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.RequestedPlanId == p.Id, ct) || await db.PlanMonthlyPrices.IgnoreQueryFilters().AnyAsync(x => x.PlanId == p.Id, ct)) && (p.ManagerId != manager || p.Amps != m.Amps || p.BillingType != m.BillingType))
-            throw new BusinessRuleException("Create a new plan to change the owner, amperage or billing type of a referenced plan.");
+        if (m.Id is not null &&
+            (p.ManagerId != manager || p.GeneratorId is not null && p.GeneratorId != generator.Id || p.Amps != m.Amps || p.BillingType != m.BillingType) &&
+            (await db.Subscriptions.IgnoreQueryFilters().AnyAsync(s => s.PlanId == p.Id, ct) ||
+                await db.PlanChangeRequests.IgnoreQueryFilters().AnyAsync(r => r.RequestedPlanId == p.Id, ct) ||
+                await db.PlanMonthlyPrices.IgnoreQueryFilters().AnyAsync(x => x.PlanId == p.Id, ct)))
+            throw new BusinessRuleException("Create a new plan to change the generator, owner, amperage or billing type of a referenced plan.");
         p.ManagerId = manager;
+        p.GeneratorId = generator.Id;
         p.Name = m.Name.Trim();
         p.ImageUrl = uploadedUrl ?? (m.RemoveImage ? null : PlanImageUrls.Normalize(m.ImageUrl) ?? p.ImageUrl);
         p.Amps = m.Amps;

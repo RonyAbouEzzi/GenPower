@@ -4,7 +4,7 @@
 
 ## Apply for a plan
 
-Open **Plans** or choose **Apply for a plan** from My plan. Use **All plans**, **Metered**, or **Fixed monthly** to filter the cards. Only generators covering the resident's saved map pin are included, with each generator's owner's active plans grouped beneath it. Each card shows capacity, billing rate, Maintenance per invoice, and the fixed monthly total including Maintenance when applicable. Choose a card, review the selected generator and plan, and optionally add a message. Save a draft, then Submit for approval from My plan. The plan selector dropdown has been removed. Admin or its owner approves the selected generator and, for a first metered assignment, its meter number and starting reading. A decision reason is optional for both approval and rejection. The meter number is unique across all residents, including cancelled connections.
+Open **Plans** or choose **Apply for a plan** from My plan. Use **All plans**, **Metered**, or **Fixed monthly** to filter the cards. Only generators covering the resident's saved map pin are included, with their assigned active plans grouped beneath them. Each card shows capacity, billing rate, Maintenance per invoice, and the fixed monthly total including Maintenance when applicable. Choose a card, review the selected generator and plan, and optionally add a message. Save a draft, then Submit for approval from My plan. The plan selector dropdown has been removed. Admin or its owner approves the selected generator and, for a first metered assignment, its meter number and starting reading. A decision reason is optional for both approval and rejection. The meter number is unique across all residents, including cancelled connections.
 
 ## Replace an active plan
 

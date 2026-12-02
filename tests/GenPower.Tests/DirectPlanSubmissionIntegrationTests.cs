@@ -104,7 +104,7 @@ public sealed class DirectPlanSubmissionIntegrationTests
             db.AreaCopies.Add(new() { Id = fixture.Id, Name = "Test coverage", Latitude = 33.89, Longitude = 35.5, RadiusMeters = 1000, IsActive = true });
             db.GeneratorCopies.Add(new() { Id = fixture.Id, Name = "Test generator", Location = "Test location", ManagerId = fixture.Id, ManagerName = "Test owner", CapacityAmps = 100, AvailableAmps = 100, IsActive = true });
             db.GeneratorAreaCopies.Add(new() { GeneratorId = fixture.Id, AreaId = fixture.Id });
-            db.PlanCopies.Add(new() { Id = fixture.Id, Name = "Test plan", ManagerId = fixture.Id, BillingType = "Fixed", Amps = 5, FixedMonthlyAmount = 50, Maintenance = 5, IsActive = true });
+            db.PlanCopies.Add(new() { Id = fixture.Id, Name = "Test plan", ManagerId = fixture.Id, GeneratorId = fixture.Id, BillingType = "Fixed", Amps = 5, FixedMonthlyAmount = 50, Maintenance = 5, IsActive = true });
             await db.SaveChangesAsync(); return fixture;
         }
         public async ValueTask DisposeAsync()

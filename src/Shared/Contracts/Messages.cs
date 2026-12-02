@@ -3,7 +3,7 @@ namespace GenPower.Contracts;
 public sealed record CustomerProfileUpdated(string CustomerId, string FullName, string Email, string Phone, string Address, long Version, string? AreaId = null, double? Latitude = null, double? Longitude = null);
 public sealed record PlanChangeRequested(string RequestId, string CustomerId, string? SubscriptionId, string RequestedPlanId, string Reason, DateTime SubmittedAt, string Action = "Change", string? GeneratorId = null);
 public sealed record PaymentResultRecorded(string PaymentAttemptId, string TransactionId, string InvoiceId, string CustomerId, decimal Amount, string Currency, string Outcome, DateTime OccurredAt);
-public sealed record PlanSnapshot(string Id, string Name, string BillingType, int Amps, decimal? PricePerKwh, decimal? FixedMonthlyAmount, bool IsActive, string? ManagerId = null, decimal Maintenance = 0, string? ImageUrl = null);
+public sealed record PlanSnapshot(string Id, string Name, string BillingType, int Amps, decimal? PricePerKwh, decimal? FixedMonthlyAmount, bool IsActive, string? ManagerId = null, decimal Maintenance = 0, string? ImageUrl = null, string? GeneratorId = null);
 public sealed record PlanCatalogueUpdated(long CatalogueVersion, IReadOnlyList<PlanSnapshot> Plans, IReadOnlyList<AreaSnapshot>? Areas = null, IReadOnlyList<GeneratorSnapshot>? Generators = null);
 public sealed record SubscriptionUpdated(string SubscriptionId, string CustomerId, string GeneratorId, string GeneratorName,
     string PlanId, string PlanName, int Amps, string BillingType, decimal? PricePerKwh, decimal? FixedMonthlyAmount,

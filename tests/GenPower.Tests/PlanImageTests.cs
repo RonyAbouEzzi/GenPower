@@ -37,7 +37,7 @@ public sealed class PlanImageTests
     [Fact]
     public async Task Plan_editor_and_service_both_reject_invalid_urls()
     {
-        var model = new PlanViewModel { Name = "Test plan", BillingType = "Fixed", FixedMonthlyAmount = 50, ImageUrl = "javascript:alert(1)" };
+        var model = new PlanViewModel { Name = "Test plan", GeneratorId = "test-generator", BillingType = "Fixed", FixedMonthlyAmount = 50, ImageUrl = "javascript:alert(1)" };
         var results = new List<ValidationResult>();
         Assert.False(Validator.TryValidateObject(model, new ValidationContext(model), results, true));
         Assert.Contains(results, r => r.MemberNames.Contains(nameof(model.ImageUrl)));

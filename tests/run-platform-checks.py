@@ -248,12 +248,18 @@ def run_pagination_checks(owner,resident,admin,resident_id,other_owner):
 def check_plan_upload(owner):
  code,body,_=owner.get('/Plans/Edit')
  token=Inputs(body).values['__RequestVerificationToken']
+ generator=sql("SELECT Id FROM GenPowerDb.generators WHERE Name='Hamra station';")
+ check('Plan editor requires a searchable generator',code==200 and
+       'id="plan-generator-search"' in body and generator in body)
  check('Plan form offers device upload and camera capture',code==200 and 'name="ImageUpload"' in body and
        'name="CameraPhoto"' in body and 'capture="environment"' in body)
  png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQXVMPAAJKAVEMTrvFAAAAAElFTkSuQmCC')
  boundary='genpower-'+uuid.uuid4().hex
  fields={'__RequestVerificationToken':token,'Name':'Uploaded plan image','BillingType':'Fixed','Amps':5,
          'FixedMonthlyAmount':20,'Maintenance':0,'IsActive':'true','Version':0}
+ code,body,_=owner.post('/Plans/Edit',fields)
+ check('A plan cannot be saved without a generator',code==200 and 'Choose a generator for this plan.' in body)
+ fields['GeneratorId']=generator
  parts=[f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode() for name,value in fields.items()]
  parts.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="ImageUpload"; filename="plan.png"\r\nContent-Type: image/png\r\n\r\n'.encode(),
                png,f'\r\n--{boundary}--\r\n'.encode()])
@@ -264,11 +270,14 @@ def check_plan_upload(owner):
    (fixture/'last-http-error.html').write_text(html,encoding='utf-8')
   check('Plan image saves successfully through the multipart form',urlsplit(response.url).path=='/Management/Plans')
  image=sql("SELECT ImageUrl FROM GenPowerDb.plans WHERE Name='Uploaded plan image';")
+ check('Plan stores its selected generator',
+       sql("SELECT GeneratorId FROM GenPowerDb.plans WHERE Name='Uploaded plan image';")==generator)
  check('Plan stores a URL to the uploaded file',image.startswith('/plan-images/') and image.endswith('.png'))
  code,data,_=Browser(5117).get(image,True)
  check('The plan image URL serves the original upload',code==200 and data==png)
- wait(lambda:sql("SELECT ImageUrl FROM GenPowerDb.plan_copies WHERE Name='Uploaded plan image';")==image)
- check('Resident catalogue receives the same plan image URL',True)
+ wait(lambda:sql("SELECT CONCAT(ImageUrl,'|',GeneratorId) FROM GenPowerDb.plan_copies WHERE Name='Uploaded plan image';")
+      ==f'{image}|{generator}')
+ check('Resident catalogue receives the plan generator and image URL',True)
 
 class PageLinks(HTMLParser):
  def __init__(self,html):

@@ -4,16 +4,17 @@
 <div>
 <div class="eyebrow">GenPower</div>
 <h1>Plan catalogue</h1>
-<p>Each plan uses either consumption billing or a fixed monthly amount.</p>
+<p>Manage the plans and prices offered by each generator.</p>
 </div>
 <a class="button" asp-action="Edit">Add plan</a>
 </div>
 <section class="panel">
 <div class="table-wrap">@if(Model.Count==0){<div class="empty">
-<strong>Nothing here yet</strong>New records will appear here automatically.</div>}else{<table>
+<strong>No plans yet</strong>Add a plan and choose its generator.</div>}else{<table>
 <thead>
 <tr>
 <th>Plan</th>
+<th>Generator</th>
 <th>Option</th>
 <th>Capacity</th>
 <th>Price</th>
@@ -25,6 +26,7 @@
 <td>
 <div class="plan-table-title"><div class="plan-table-image"><partial name="_PlanImage" model="@(new PlanImageViewModel(item.ImageUrl, item.Name, item.BillingType))" /></div><strong>@item.Name</strong></div>
 </td>
+<td>@if (item.Generator is { } generator) { @generator.Name <small class="sub">@generator.Location</small> } else { <span class="badge Pending">Unassigned</span> }</td>
 <td>@item.BillingType</td>
 <td>@item.Amps A</td>
 <td>@if(item.BillingType=="Metered"){@item.PricePerKwh?.ToString("N4")<text> USD / kWh</text>}else{@item.FixedMonthlyAmount?.ToString("N2")<text> USD / month</text>}</td>

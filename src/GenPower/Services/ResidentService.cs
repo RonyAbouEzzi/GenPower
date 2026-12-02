@@ -185,8 +185,8 @@ public sealed class ResidentService(ClientDbContext db, IClientRepository repo, 
             ?? throw new BusinessRuleException("Choose an active generator covering your map location.");
         if (subscription?.Status == "Active" && generator.Id != subscription.GeneratorId)
             throw new BusinessRuleException("A replacement uses your current generator. Cancel the connection before applying to another generator.");
-        if (generator.ManagerId is null || plan.ManagerId != generator.ManagerId)
-            throw new BusinessRuleException("Choose a plan offered by this generator's owner.");
+        if (plan.GeneratorId != generator.Id || generator.ManagerId is null || plan.ManagerId != generator.ManagerId)
+            throw new BusinessRuleException("Choose a plan assigned to this generator.");
         return generator;
     }
 }

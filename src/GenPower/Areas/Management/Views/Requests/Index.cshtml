@@ -11,6 +11,7 @@ var plan = plans.SingleOrDefault(p => p.Id == item.RequestedPlanId);
 var current = subscriptions.SingleOrDefault(s => s.CustomerId == item.CustomerId);
 var needsActivation = item.Action != "Cancel" && current?.Status != "Active";
 var needsMeter = item.Action != "Cancel" && plan?.BillingType == "Metered";
+var approvalGenerator = generators.SingleOrDefault(g => g.Id == plan?.GeneratorId && (item.GeneratorId is null || item.GeneratorId == g.Id));
 <details class="request-card"><summary><span class="request-date">@item.SubmittedAt.ToString("dd MMM yyyy")</span><span><strong>@(item.CustomerName ?? customers.SingleOrDefault(c => c.Id == item.CustomerId)?.FullName ?? "Resident")</strong><small>@plan?.Name · @plan?.Amps A · @(item.Action=="Cancel"?"Cancellation":item.Action=="Subscribe"?"Application":"Replacement")</small></span><span class="badge @item.Status">@item.Status</span><span class="request-toggle">Review <span aria-hidden="true">⌄</span></span></summary><div class="request-body"><div class="request-info">
 <span class="sub">@(item.Action == "Cancel" ? "Cancellation" : current?.Status == "Active" ? "Plan replacement" : "Plan application")</span>
 <span class="sub">Selected: @plan?.Name &#183; @plan?.Amps A</span>
@@ -23,7 +24,22 @@ var needsMeter = item.Action != "Cancel" && plan?.BillingType == "Metered";
 <form asp-action="Decide" asp-route-page="@Model.Info.Page" asp-route-q="@ViewData["ListSearch"]" method="post" data-request-review><input name="Id" value="@item.Id" type="hidden" />
 <div class="field"><label for="outcome-@item.Id">Decision</label><select id="outcome-@item.Id" name="Outcome"><option>Approved</option><option>Rejected</option></select></div>
 <div data-approval-fields>
-@if (needsActivation) { <div class="field"><label for="generator-@item.Id">Generator for approval</label><select id="generator-@item.Id" name="GeneratorId" required data-required-for-approval><option value="">Choose a generator</option>@foreach (var g in generators.Where(g=>item.GeneratorId is null || g.Id==item.GeneratorId)) { <option value="@g.Id" selected="@(g.Id == item.GeneratorId)" disabled="@(plan is not null && g.CapacityAmps-g.AllocatedAmps < plan.Amps)">@g.Name &#183; @(g.CapacityAmps-g.AllocatedAmps) A available</option> }</select></div> }
+@if (needsActivation)
+{
+    <div class="field">
+        <label for="generator-@item.Id">Plan generator</label>
+        <select id="generator-@item.Id" name="GeneratorId" required data-required-for-approval>
+            @if (approvalGenerator is { } g && g.CapacityAmps - g.AllocatedAmps >= plan!.Amps)
+            {
+                <option value="@g.Id">@g.Name &#183; @(g.CapacityAmps - g.AllocatedAmps) A available</option>
+            }
+            else
+            {
+                <option value="">@(approvalGenerator is null ? "No eligible generator for this plan" : "Insufficient generator capacity")</option>
+            }
+        </select>
+    </div>
+}
 @if (needsMeter) {
 if (current?.Meter is {} meter) { <div class="field"><label for="meter-@item.Id">Meter number</label><input id="meter-@item.Id" name="MeterNumber" value="@meter.MeterNumber" readonly /></div><p class="muted small">Keep the resident's existing meter and confirmed history.</p> }
 else { <div class="field"><label for="meter-@item.Id">Meter number</label><input id="meter-@item.Id" name="MeterNumber" maxlength="80" required data-required-for-approval /></div><div class="field"><label for="reading-@item.Id">Starting meter reading (kWh)</label><input id="reading-@item.Id" name="InitialReading" type="number" min="0" max="99999999999" step="0.001" value="0" /></div> }

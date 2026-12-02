@@ -23,6 +23,8 @@ public sealed class OwnershipRules(AdminDbContext db)
     {
         if (generator.ManagerId != plan.ManagerId)
             throw new BusinessRuleException("The selected plan belongs to a different generator owner.");
+        if (plan.GeneratorId != generator.Id)
+            throw new BusinessRuleException("The selected plan is not assigned to this generator.");
         if (generator.ManagerId is null && db.IsSystemContext)
             return;
 

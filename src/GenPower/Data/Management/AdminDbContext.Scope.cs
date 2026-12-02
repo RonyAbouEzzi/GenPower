@@ -41,6 +41,8 @@ public partial class AdminDbContext
         model.Entity<Generator>().Property(x => x.FuelTrackingSinceUtc).HasColumnType("datetime(6)");
         Owned<Plan>(model);
         model.Entity<Plan>().Property(x => x.ImageUrl).HasMaxLength(GenPower.Contracts.PlanImageUrls.MaxLength);
+        model.Entity<Plan>().Property(x => x.GeneratorId).HasMaxLength(36);
+        model.Entity<Plan>().HasOne(x => x.Generator).WithMany().HasForeignKey(x => x.GeneratorId).OnDelete(DeleteBehavior.Restrict);
         Owned<Subscription>(model);
         Owned<PlanChangeRequest>(model);
         Owned<MeterReading>(model);

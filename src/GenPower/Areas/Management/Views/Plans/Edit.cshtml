@@ -4,7 +4,7 @@
 <div>
 <div class="eyebrow">GenPower</div>
 <h1>Plan details</h1>
-<p>Choose one billing option and set the agreed price.</p>
+<p>Choose the generator that offers this plan and set its price.</p>
 </div>
 </div>
 <section class="panel form-panel">
@@ -12,15 +12,16 @@
 <div asp-validation-summary="All">
 </div>
 <input asp-for="Id" type="hidden"/><input asp-for="Version" type="hidden"/>
-@if (User.IsInRole("Admin"))
-{
-    <div class="field">
-        <label asp-for="ManagerId">Generator owner</label>
-        <select asp-for="ManagerId" asp-items="ViewBag.Managers" required><option value="">Choose a manager</option></select>
-        <partial name="_SearchableSelect" model='@(("ManagerId", "plan-owner", "Search by business or manager name", (string?)null))' />
-        <span asp-validation-for="ManagerId"></span>
-    </div>
-}
+<div class="field">
+    <label asp-for="GeneratorId">Generator</label>
+    <select asp-for="GeneratorId" asp-items="ViewBag.Generators" required><option value="">Choose a generator</option></select>
+    <partial name="_SearchableSelect" model='@(("GeneratorId", "plan-generator", "Search by generator name or location", (string?)null))' />
+    <span asp-validation-for="GeneratorId"></span>
+    @if (Model.Id is not null && Model.GeneratorId is null)
+    {
+        <small>Assign a generator to make this plan available for new requests.</small>
+    }
+</div>
 
 <div class="field">
 <label asp-for="Name">Name</label>
@@ -93,7 +94,7 @@
 <p class="muted">Prices and Maintenance can be updated whenever needed, including weekly. New invoices use the rates effective on their issue date, without prorating. Issued invoices keep their original prices.</p>
 <div class="actions">
 <button class="button">Save changes</button>
-<a class="button secondary" asp-controller="Dashboard" asp-action="Index">Cancel</a>
+<a class="button secondary" asp-action="Index">Cancel</a>
 </div>
 </form>
 </section>

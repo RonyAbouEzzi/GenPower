@@ -24,10 +24,10 @@ Invoices and readings retain their recorded owner and resident name. Cancellatio
 1. Sign in as Admin. Under **Team accounts**, add each Manager with a business/display name.
 2. Under **Service areas**, place the pin at the generator location and set its coverage radius in meters. Admin must select a Manager; Managers create and edit their own coverage. A label is optional and is not used for matching.
 3. Add a generator, choose its owner, enter its physical location and total capacity in amperes, and select active service areas assigned to that same owner.
-4. Add that owner's Fixed and/or Metered plans with amperage and default prices. Each generator offers plans belonging to its owner.
+4. Add Fixed and/or Metered plans to each generator with amperage and default prices. Owners select one of their generators when creating or editing a plan.
 5. Create Staff/Collector accounts and assign their Manager, or let that Manager create their own team members.
 6. Residents register with their map pin and full address. In **My plan**, select a generator whose coverage circle contains that pin, choose a billing option and plan, save a draft and submit it.
-7. Admin or the selected owner expands the compact request row and approves/rejects it. Reasons are optional. Approval validates the selected generator, plan ownership, current coverage and remaining capacity. Metered activation also requires a globally unique meter number and starting reading.
+7. Admin or the selected owner expands the compact request row and approves/rejects it. Reasons are optional. Approval validates the plan's generator assignment, ownership, current coverage and remaining capacity. Metered activation also requires a globally unique meter number and starting reading.
 
 An active plan replacement remains on its current generator. To move to another generator or owner, request cancellation first and apply again after approval. Coverage changes must keep all active residents inside the generator's remaining circles. A resident cannot change their pin or service address while a plan is active or a submitted request is awaiting a decision.
 
